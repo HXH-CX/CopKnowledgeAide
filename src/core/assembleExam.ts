@@ -1,4 +1,4 @@
-import type { Question } from '../content/schema';
+import { isSubjectiveType, type Question } from '../content/schema';
 import { shuffle } from './shuffle';
 
 export interface AssembleExamInput {
@@ -20,6 +20,7 @@ export function assembleExam({ chapterIds, count, pool, rng = Math.random }: Ass
   const selected = new Set(chapterIds);
   const groups = new Map<number, Question[]>();
   for (const question of pool) {
+    if (isSubjectiveType(question.type)) continue;
     if (!selected.has(question.chapterId)) continue;
     const list = groups.get(question.chapterId) ?? [];
     list.push(question);

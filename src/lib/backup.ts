@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { PersistedState } from '../store/useAppStore';
 
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 const userAnswerSchema = z.union([z.string(), z.array(z.string()), z.boolean()]);
 
@@ -15,7 +15,17 @@ const answerLogEntrySchema = z
   })
   .strict();
 
-const mistakeEntrySchema = z
+const mistakeEntryV2Schema = z
+  .object({
+    wrongCount: z.number().int().nonnegative(),
+    streak: z.union([z.literal(0), z.literal(1)]),
+    firstWrongAt: z.number().int().nonnegative(),
+    lastWrongAt: z.number().int().nonnegative(),
+    manual: z.boolean().optional(),
+  })
+  .strict();
+
+const mistakeEntryV1Schema = z
   .object({
     wrongCount: z.number().int().min(1),
     streak: z.union([z.literal(0), z.literal(1)]),
@@ -62,11 +72,24 @@ const examRecordSchema = z
   })
   .strict();
 
-export const backupSchema = z
+const backupV2Schema = z
   .object({
     version: z.literal(BACKUP_VERSION),
     answerLog: z.array(answerLogEntrySchema),
-    mistakes: z.record(z.string(), mistakeEntrySchema),
+    mistakes: z.record(z.string(), mistakeEntryV2Schema),
+    favorites: z.array(z.string().min(1)),
+    subjectiveViewed: z.record(z.string(), z.number().int().nonnegative()),
+    activeExam: examSessionSchema.nullable(),
+    examRecords: z.array(examRecordSchema),
+    settings: z.record(z.string(), z.never()),
+  })
+  .strict();
+
+const backupV1Schema = z
+  .object({
+    version: z.literal(1),
+    answerLog: z.array(answerLogEntrySchema),
+    mistakes: z.record(z.string(), mistakeEntryV1Schema),
     favorites: z.array(z.string().min(1)),
     activeExam: examSessionSchema.nullable(),
     examRecords: z.array(examRecordSchema),
@@ -80,6 +103,7 @@ export function buildBackup(state: PersistedState): PersistedState {
     answerLog: state.answerLog,
     mistakes: state.mistakes,
     favorites: state.favorites,
+    subjectiveViewed: state.subjectiveViewed,
     activeExam: state.activeExam,
     examRecords: state.examRecords,
     settings: {},
@@ -97,20 +121,35 @@ export function parseBackup(text: string): PersistedState {
   } catch {
     throw new Error('文件不是有效的 JSON');
   }
-  const result = backupSchema.safeParse(raw);
-  if (!result.success) {
-    const issue = result.error.issues[0];
-    const path = issue && issue.path.length > 0 ? issue.path.join('.') : '根节点';
-    throw new Error(`数据结构不符合备份格式（${path}）`);
+  const current = backupV2Schema.safeParse(raw);
+  if (current.success) {
+    const data = current.data;
+    return {
+      version: BACKUP_VERSION,
+      answerLog: data.answerLog,
+      mistakes: data.mistakes,
+      favorites: data.favorites,
+      subjectiveViewed: data.subjectiveViewed,
+      activeExam: data.activeExam,
+      examRecords: data.examRecords,
+      settings: {},
+    };
   }
-  const data = result.data;
-  return {
-    version: data.version,
-    answerLog: data.answerLog,
-    mistakes: data.mistakes,
-    favorites: data.favorites,
-    activeExam: data.activeExam,
-    examRecords: data.examRecords,
-    settings: {},
-  };
+  const legacy = backupV1Schema.safeParse(raw);
+  if (legacy.success) {
+    const data = legacy.data;
+    return {
+      version: BACKUP_VERSION,
+      answerLog: data.answerLog,
+      mistakes: data.mistakes,
+      favorites: data.favorites,
+      subjectiveViewed: {},
+      activeExam: data.activeExam,
+      examRecords: data.examRecords,
+      settings: {},
+    };
+  }
+  const issue = current.error.issues[0];
+  const path = issue && issue.path.length > 0 ? issue.path.join('.') : '根节点';
+  throw new Error(`数据结构不符合备份格式（${path}）`);
 }

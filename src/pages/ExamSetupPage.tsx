@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Check, Clock, FileText, PlayCircle, RotateCcw, Timer } from 'lucide-react';
 import { CHAPTERS } from '../content/chapters';
 import { getQuestionsByChapter } from '../content';
+import { isSubjectiveType } from '../content/schema';
 import { useAppStore } from '../store/useAppStore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { cn } from '../lib/cn';
@@ -25,7 +26,7 @@ export function ExamSetupPage() {
   const chapterQuestionCounts = useMemo(() => {
     const map = new Map<number, number>();
     for (const chapter of CHAPTERS) {
-      map.set(chapter.id, getQuestionsByChapter(chapter.id).length);
+      map.set(chapter.id, getQuestionsByChapter(chapter.id).filter((q) => !isSubjectiveType(q.type)).length);
     }
     return map;
   }, []);
@@ -101,7 +102,9 @@ export function ExamSetupPage() {
   return (
     <div className="mx-auto max-w-[960px]">
       <h1 className="text-2xl font-semibold">模拟考试</h1>
-      <p className="mt-1 text-sm text-ink-secondary">勾选章节模块、选择题量与时长，一键生成一份随机模拟卷。</p>
+      <p className="mt-1 text-sm text-ink-secondary">
+        勾选章节模块、选择题量与时长，一键生成一份随机模拟卷。模拟考试仅从客观题中抽题，简答 / 计算题不参与组卷。
+      </p>
 
       <div className="mt-5 rounded-card border border-line bg-surface p-6 shadow-card">
         <section>

@@ -75,9 +75,10 @@
 ### 4.2 题目 Schema（`src/content/schema.ts`，Zod）
 
 ```ts
-type QuestionType = 'single' | 'multiple' | 'judge' | 'fill';
+type QuestionType = 'single' | 'multiple' | 'judge' | 'fill' | 'short' | 'calc';
 type Difficulty = 'basic' | 'intermediate' | 'challenge'; // 基础/进阶/挑战
 
+// 客观题：single/multiple/judge/fill；主观题：short（简答，含名词解释/论述）/ calc（计算，含设计/应用/综合）
 interface Question {
   id: string;              // 唯一，如 "ch3-001"（章节前缀 + 三位序号）
   chapterId: 1|2|3|4|5|6|7|8;
@@ -86,17 +87,18 @@ interface Question {
   topics: string[];        // ≥1 个知识点标签
   stem: string;            // 题干，Markdown + $LaTeX$（无图时纯文本即可）
   options?: { key: 'A'|'B'|'C'|'D'|'E'|'F'; text: string }[]; // single/multiple 必填，2–6 项
-  answer: string | string[] | boolean; // single: "A"；multiple: ["A","C"]；judge: true/false；fill: 不单独存（用 acceptedAnswers）
+  answer: string | string[] | boolean; // single: "A"；multiple: ["A","C"]；judge: true/false；fill: 不单独存（用 acceptedAnswers）；主观题禁用
   acceptedAnswers?: string[];          // fill 必填（≥1 个可接受字符串）
-  answerDisplay: string;   // 展示用标准答案，如 "C"、"1152"、"对"
+  answerDisplay?: string;  // 客观题必填，展示用标准答案，如 "C"、"1152"、"对"
+  referenceAnswer?: string; // 主观题必填，参考答案（Markdown + $LaTeX$）
   hint?: string;           // ① 思路提示（不剧透答案）
-  steps: string[];         // ② 关键步骤（≥1 条，每条一步，逐条揭示）
+  steps: string[];         // ② 关键步骤（客观题 ≥1 条，每条一步逐条揭示；主观题可为空数组）
   analysis?: string;       // ③ 完整解答/补充说明（可选；无则用 steps 汇总）
   pitfalls?: string[];     // ④ 易错点（可选）
 }
 ```
 
-- 类型联动校验（Zod `superRefine`）：`single` 的 `answer` 必须是存在的选项 key；`multiple` 至少 2 个不重复 key；`fill` 必须有 `acceptedAnswers`；`judge` 的 `answer` 为布尔；`id` 全局唯一、以 `ch{chapterId}-` 开头。
+- 类型联动校验（Zod `superRefine`）：`single` 的 `answer` 必须是存在的选项 key；`multiple` 至少 2 个不重复 key；`fill` 必须有 `acceptedAnswers`；`judge` 的 `answer` 为布尔；客观题必须有 `answerDisplay` 且 `steps` ≥1；主观题（`short`/`calc`）必须有 `referenceAnswer`、不得带 `options`/`answer`/`acceptedAnswers`/`answerDisplay`；`id` 全局唯一、以 `ch{chapterId}-` 开头。
 - 样例（单选题）：
 
 ```json
@@ -143,13 +145,13 @@ src/content/
 - 开发模式校验失败直接 `throw`（带题目 id 与字段路径）；生产模式记录 `console.error` 并跳过非法题。
 - `npm run validate:bank`（`scripts/validate-bank.mjs`，用 `tsx` 运行）对 `bank/*.json` 全量校验并输出每章题量、题型/难度分布统计，录题后必跑。
 
-### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`）
+### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`，数据结构 version 2）
 
 ```ts
 interface PersistedState {
-  version: 1;
+  version: 2;
 
-  // 答题流水：每次提交一条，统计唯一数据源（上限 5000 条，超出丢弃最旧）
+  // 答题流水：客观题每次提交一条，统计唯一数据源（上限 5000 条，超出丢弃最旧）
   answerLog: {
     questionId: string;
     chapterId: number;
@@ -158,17 +160,21 @@ interface PersistedState {
     ts: number;            // epoch ms
   }[];
 
-  // 错题本
+  // 错题本（客观题自动收录；主观题手动加入，wrongCount=0、manual=true）
   mistakes: Record<string, {
-    wrongCount: number;    // 累计答错次数
-    streak: 0 | 1;         // 错题重练连续答对次数（达到 2 即移出）
+    wrongCount: number;    // 累计答错次数（主观题为 0）
+    streak: 0 | 1;         // 错题重练连续答对次数（达到 2 即移出；主观题恒为 0）
     firstWrongAt: number;
     lastWrongAt: number;
+    manual?: boolean;      // true 表示主观题手动加入
   }>;
 
-  favorites: string[];     // questionId 列表（保持收藏时间顺序）
+  favorites: string[];     // questionId 列表（保持收藏时间顺序，含主观题）
 
-  // 模拟考试
+  // 主观题看答案进度：questionId -> 最近一次点击「显示答案」的时间；仅用于进度，不计正确率
+  subjectiveViewed: Record<string, number>;
+
+  // 模拟考试（只抽客观题）
   activeExam: ExamSession | null;    // 最多 1 场未交卷
   examRecords: ExamRecord[];         // 已交卷记录（用于结果页刷新回看）
 
@@ -200,8 +206,9 @@ interface ExamRecord {
 }
 ```
 
-- 持久化使用 `zustand/middleware` 的 `persist`，`version` + `migrate` 占位便于后续升级。
-- 不持久化派生态（正确率、进度等一律由 `answerLog`/`mistakes` 实时计算）。
+- 持久化使用 `zustand/middleware` 的 `persist`，key 仍为 `copknow:v1`，内部 `version: 2`；`migrate` 将 v1 数据补 `subjectiveViewed: {}` 并保留既有记录。
+- 备份文件 `BACKUP_VERSION = 2`，包含 `subjectiveViewed`；`parseBackup` 兼容导入 v1 旧备份并升级为 v2（`subjectiveViewed: {}`）。
+- 不持久化派生态（正确率、进度等一律由 `answerLog`/`mistakes`/`subjectiveViewed` 实时计算）。
 
 ## 5. 核心业务逻辑（纯函数模块，全部配 Vitest 单测）
 
@@ -212,6 +219,7 @@ interface ExamRecord {
   - `multiple`：集合完全相等（排序后比较），少选/多选/错选判错。
   - `judge`：布尔相等。
   - `fill`：`normalize(userAnswer)` 后与 `acceptedAnswers.map(normalize)` 任一匹配。
+  - `short`/`calc`：主观题不自动判分，`judge` 返回 `false`；UI 不调用判分，改为展示 `referenceAnswer`。
 - `normalizeFill(s)`：`trim` → 全角转半角（可选，做）→ 去掉全部空白 → 小写；不做数值容差（保证与题库预置可接受答案一致）。
 - `formatUserAnswer(question, userAnswer)`：用于结果页/错题本展示（如多选 "A、C"，判断 "对/错"）。
 
@@ -219,8 +227,8 @@ interface ExamRecord {
 
 - 输入：`{ chapterIds, count, pool }`，输出：`questionIds`（长度 ≤ count）。
 - 抽题规则：
-  1. 过滤出所选章节的题目；若不足 count，先用全部并在返回中带 `actualCount` 供 UI 提示。
-  2. **名额分配**：按各章节题量占比计算 `quota_i = count * n_i / N`，取整数部分，剩余名额按小数部分从大到小（最大余数法）分配；某章题量小于名额则封顶并把多余名额再按余数分给其他章。
+  1. 过滤出所选章节的**客观题**（跳过 `short`/`calc` 主观题）；若不足 count，先用全部并在返回中带 `actualCount` 供 UI 提示；组卷设置页也只统计客观题。
+  2. **名额分配**：按各章节客观题题量占比计算 `quota_i = count * n_i / N`，取整数部分，剩余名额按小数部分从大到小（最大余数法）分配；某章题量小于名额则封顶并把多余名额再按余数分给其他章。
   3. 每章内部 Fisher–Yates 洗牌后取前 `quota_i` 题；最后整体洗牌得到试卷题序。
 - 纯函数、注入随机源（默认 `Math.random`）便于单测。
 
@@ -234,16 +242,21 @@ interface ExamRecord {
 | `recordRetryCorrect(qid)` | 在错题本 `streak=1` | **移出错题本**，返回 `{ removed: true }` 供 UI 提示「已掌握」 |
 | `removeManually(qid)` | 在错题本 | 移出 |
 | 收藏/章节练习/模拟考中答对同一错题 | 在错题本 | 不改变状态（只有「错题重练」计入连对；避免非重练场景误清错题） |
+| `addManual(qid)`（主观题「加入错题本」） | 不在错题本 | 入本：`wrongCount=0, streak=0, manual=true` |
+| `addManual(qid)` | 已在错题本 | 不改变状态 |
+| 主观题错题重练点「我已掌握」 | 在错题本 | 直接移出（不走连对计数） |
 
 ### 5.4 `core/stats.ts`（口径与 PRD F7 一致）
 
-- `chapterStats(state, bank)`：每章 `{ total, uniqueDone, attempts, correctAttempts, accuracy, mistakeCount }`；
-  - `attempts/correctAttempts/accuracy` 来自 `answerLog`（按 `chapterId` 聚合，`accuracy = correct/attempts`，无作答为 `null`）；
-  - `uniqueDone` = 该章在 `answerLog` 中出现过的不同 `questionId` 数；
-  - `mistakeCount` = 该章当前错题本中的题目数。
-- `topicStats(state, bank)`：按题目的 `topics` 展开聚合（一题多标签分别计入）→ `{ topic, chapterId, attempts, wrongCount, accuracy }[]`；过滤 `attempts ≥ 3`，按 `wrongCount` 降序取 Top 10 给 UI。
-- `weakChapters(state, bank)`：`attempts ≥ 5 && accuracy < 0.6`，按 `accuracy` 升序。
-- `overview(state, bank)`：`{ uniqueDoneTotal, attempts, accuracy, mistakeCount, favoriteCount }` 供首页卡片。
+- `chapterStats(state, bank)`：每章 `{ total, uniqueDone, attempts, correctAttempts, accuracy, mistakeCount, subjectiveTotal, subjectiveViewed }`；
+  - `total` = 该章全部题目数（客观 + 主观）；`subjectiveTotal` = 该章主观题数；
+  - `attempts/correctAttempts/accuracy` 仅来自客观题的 `answerLog`（按 `chapterId` 聚合，`accuracy = correct/attempts`，无作答为 `null`）；主观题不进入正确率；
+  - `uniqueDone` = 该章客观题在 `answerLog` 中出现过的不同题目数 + 主观题在 `subjectiveViewed` 中出现过的不同题目数；
+  - `subjectiveViewed` = 该章主观题已看答案的不同题目数；
+  - `mistakeCount` = 该章当前错题本中的题目数（含主观题手动加入）。
+- `topicStats(state, bank)`：按客观题题目的 `topics` 展开聚合（一题多标签分别计入）→ `{ topic, chapterId, attempts, wrongCount, accuracy }[]`；过滤 `attempts ≥ 3`，按 `wrongCount` 降序取 Top 10 给 UI；主观题不计入。
+- `weakChapters(state, bank)`：`attempts ≥ 5 && accuracy < 0.6`，按 `accuracy` 升序（仅客观题口径）。
+- `overview(state, bank)`：`{ uniqueDoneTotal, attempts, correctAttempts, accuracy, mistakeCount, favoriteCount, objectiveTotal, subjectiveTotal, subjectiveViewedTotal }` 供首页卡片；`uniqueDoneTotal` 口径同章节进度（客观已做 + 主观已看答案去重）。
 
 ### 5.5 `core/tutor.ts`（规则版助手 + 预留接口）
 
@@ -280,7 +293,8 @@ interface TutorProvider {
 **共享组件（`src/components/`）**
 
 - `AppShell`：顶部导航 + 内容容器（max-width 1200px）。
-- `QuestionCard`：题干（Markdown/KaTeX 渲染）+ `AnswerInput`（单选/多选/判断/填空）+ 提交按钮。
+- `QuestionCard`：题干（Markdown/KaTeX 渲染）+ `AnswerInput`（单选/多选/判断/填空）+ 提交按钮；仅用于客观题。
+- `SubjectiveCard`：主观题（简答/计算）题干 + 「显示答案/收起答案」（MarkdownView 渲染 `referenceAnswer`）+ 「加入错题本/移出错题本」+ 收藏按钮；错题重练场景提供「我已掌握，移出错题本」。
 - `MarkdownView`：`react-markdown` + remark-math + rehype-katex + rehype-sanitize 封装。
 - `ExplanationPanel`：判分结果条 + 正确答案 + `LayeredHint` + 收藏按钮。
 - `LayeredHint`：四级折叠条（思路提示 / 关键步骤[逐条揭示] / 完整答案 / 易错点），对接 `TutorProvider`。
@@ -292,9 +306,10 @@ interface TutorProvider {
 - 一个 store，按领域暴露 actions：
   - 答题：`submitAnswer({ questionId, chapterId, userAnswer, source })` → 内部调 `judge`，写 `answerLog`；若错则 `recordWrong`；若 `source==='mistake-retry'` 且对则 `recordRetryCorrect`。返回 `{ correct }`。
   - 收藏：`toggleFavorite(qid)`、`removeFavorite(qid)`。
-  - 错题：`removeMistake(qid)`。
+  - 错题：`removeMistake(qid)`、`restoreMistake(qid, record)`、`addManualMistake(qid)`（主观题手动加入，已存在则不重复添加）。
+  - 主观题：`markSubjectiveViewed(qid)`（记录看答案进度，仅主观题有效）。
   - 考试：`startExam(config)` → 调 `assembleExam` 建 `activeExam`；`setExamAnswer(qid, ans)`；`toggleMark(qid)`；`submitExam(examId, { auto?: boolean })` → 判分全部题、写 `answerLog`(source='exam')、错题入本、生成 `ExamRecord`、清空 `activeExam`；`abandonExam()`。
-  - 其他：`clearAllData()`（保留版本号，重置为初始态）。
+  - 其他：`clearAllData()`（重置为初始态，含清空 `subjectiveViewed`）、`importBackup(data)`（兼容 v1 升级）；`subjectiveViewed` 随 persist 持久化。
 - 考试提交的持久化顺序：先生成 record 并写入 `examRecords`，再清 `activeExam`，避免中途失败丢结果。
 - 选择器 hooks：`useChapterStats`、`useOverview`、`useWeakChapters`、`useTopicTop` 封装 `stats` 计算（用 `useMemo` 按 `answerLog`/`mistakes` 引用缓存）。
 

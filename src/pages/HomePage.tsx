@@ -12,10 +12,14 @@ export function HomePage() {
   const answerLog = useAppStore((state) => state.answerLog);
   const mistakes = useAppStore((state) => state.mistakes);
   const favorites = useAppStore((state) => state.favorites);
-  const stats = useMemo(() => overview({ answerLog, mistakes, favorites }, QUESTIONS), [answerLog, mistakes, favorites]);
+  const subjectiveViewed = useAppStore((state) => state.subjectiveViewed);
+  const stats = useMemo(
+    () => overview({ answerLog, mistakes, favorites, subjectiveViewed }, QUESTIONS),
+    [answerLog, mistakes, favorites, subjectiveViewed],
+  );
   const weak = useMemo(
-    () => weakChapters({ answerLog, mistakes, favorites }, QUESTIONS),
-    [answerLog, mistakes, favorites],
+    () => weakChapters({ answerLog, mistakes, favorites, subjectiveViewed }, QUESTIONS),
+    [answerLog, mistakes, favorites, subjectiveViewed],
   );
 
   return (
@@ -28,7 +32,7 @@ export function HomePage() {
             </span>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight">期末刷题，一章一章过</h1>
             <p className="mt-2 max-w-[560px] text-[15px] leading-relaxed text-ink-secondary">
-              按章节练习高频考点或组卷模拟考试，作答后即时判分并展示关键步骤与易错点。错题、收藏与答题记录自动保存在本机浏览器中，无需登录。
+              按章节练习高频考点或组卷模拟考试，客观题即时判分并展示关键步骤与易错点，简答 / 计算题可自行作答后核对参考答案。错题、收藏与学习记录自动保存在本机浏览器中，无需登录。
             </p>
             <div className="mt-6 flex items-center gap-4">
               <Link
@@ -51,7 +55,9 @@ export function HomePage() {
         <div className="mb-3 mt-8 flex items-end justify-between">
           <div>
             <h2 className="text-lg font-semibold">学习概览</h2>
-            <p className="mt-1 text-sm text-ink-secondary">数据来自本机全部作答记录，实时更新。</p>
+            <p className="mt-1 text-sm text-ink-secondary">
+              数据来自本机全部作答记录，实时更新；正确率与薄弱章节仅统计客观题。
+            </p>
           </div>
         </div>
         <div className="grid grid-cols-4 gap-4">
@@ -67,15 +73,20 @@ export function HomePage() {
               {stats.uniqueDoneTotal}
               <span className="text-sm font-normal text-ink-secondary"> / {QUESTIONS.length}</span>
             </div>
-            <div className="mt-1 text-xs text-ink-secondary">累计作答 {stats.attempts} 次</div>
+            <div className="mt-1 text-xs text-ink-secondary">
+              累计作答 {stats.attempts} 次
+              {stats.subjectiveTotal > 0 ? ` · 大题看答案 ${stats.subjectiveViewedTotal} 题` : ''}
+            </div>
           </Link>
           <div className="rounded-card border border-line bg-surface p-5 shadow-card">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-ink-secondary">总正确率</span>
+              <span className="text-sm text-ink-secondary">客观题正确率</span>
               <Target size={18} className="text-primary" />
             </div>
             <div className="mt-2 text-2xl font-semibold">{formatPercent(stats.accuracy)}</div>
-            <div className="mt-1 text-xs text-ink-secondary">答对 {stats.correctAttempts} 次</div>
+            <div className="mt-1 text-xs text-ink-secondary">
+              答对 {stats.correctAttempts} 次 · 共作答 {stats.attempts} 次
+            </div>
           </div>
           <Link
             to="/mistakes"

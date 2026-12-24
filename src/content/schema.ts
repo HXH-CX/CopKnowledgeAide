@@ -1,12 +1,18 @@
 import { z } from 'zod';
 
-export const QUESTION_TYPES = ['single', 'multiple', 'judge', 'fill'] as const;
+export const QUESTION_TYPES = ['single', 'multiple', 'judge', 'fill', 'short', 'calc'] as const;
+export const SUBJECTIVE_TYPES = ['short', 'calc'] as const;
 export const DIFFICULTIES = ['basic', 'intermediate', 'challenge'] as const;
 export const OPTION_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];
+export type SubjectiveType = (typeof SUBJECTIVE_TYPES)[number];
 export type Difficulty = (typeof DIFFICULTIES)[number];
 export type OptionKey = (typeof OPTION_KEYS)[number];
+
+export function isSubjectiveType(type: QuestionType): type is SubjectiveType {
+  return type === 'short' || type === 'calc';
+}
 
 export interface QuestionOption {
   key: OptionKey;
@@ -23,7 +29,8 @@ export interface Question {
   options?: QuestionOption[];
   answer?: string | string[] | boolean;
   acceptedAnswers?: string[];
-  answerDisplay: string;
+  answerDisplay?: string;
+  referenceAnswer?: string;
   hint?: string;
   steps: string[];
   analysis?: string;
@@ -48,9 +55,10 @@ export const questionSchema = z
     options: z.array(optionSchema).min(2).max(6).optional(),
     answer: z.union([z.string(), z.array(z.string()), z.boolean()]).optional(),
     acceptedAnswers: z.array(z.string().trim().min(1)).min(1).optional(),
-    answerDisplay: z.string().trim().min(1),
+    answerDisplay: z.string().trim().min(1).optional(),
+    referenceAnswer: z.string().trim().min(1).optional(),
     hint: z.string().trim().min(1).optional(),
-    steps: z.array(z.string().trim().min(1)).min(1, 'steps 至少 1 条'),
+    steps: z.array(z.string().trim().min(1)),
     analysis: z.string().trim().min(1).optional(),
     pitfalls: z.array(z.string().trim().min(1)).optional(),
   })
@@ -63,6 +71,19 @@ export const questionSchema = z
     if (q.id.slice(0, q.id.indexOf('-')) !== `ch${q.chapterId}`) {
       fail(`id 前缀需与 chapterId=${q.chapterId} 一致`, ['id']);
     }
+
+    if (isSubjectiveType(q.type)) {
+      if (!q.referenceAnswer) fail('主观题必须提供 referenceAnswer', ['referenceAnswer']);
+      if (q.options) fail('主观题不应提供 options', ['options']);
+      if (q.answer !== undefined) fail('主观题不应提供 answer', ['answer']);
+      if (q.acceptedAnswers) fail('主观题不应提供 acceptedAnswers', ['acceptedAnswers']);
+      if (q.answerDisplay) fail('主观题不应提供 answerDisplay', ['answerDisplay']);
+      return;
+    }
+
+    if (q.referenceAnswer) fail('客观题不应提供 referenceAnswer', ['referenceAnswer']);
+    if (!q.answerDisplay) fail('客观题必须提供 answerDisplay', ['answerDisplay']);
+    if (q.steps.length === 0) fail('steps 至少 1 条', ['steps']);
 
     const keys: string[] = (q.options ?? []).map((o) => o.key);
     if (new Set(keys).size !== keys.length) {

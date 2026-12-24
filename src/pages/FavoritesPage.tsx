@@ -49,7 +49,7 @@ export function FavoritesPage() {
         <div>
           <h1 className="text-2xl font-semibold">收藏</h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            在解析区或模拟考试结果回顾中收藏题目，按章节筛选后可集中重练。
+            在解析区、主观题参考答案区或模拟考试结果回顾中收藏题目（含简答 / 计算题），按章节筛选后可集中重练。
           </p>
         </div>
         <button type="button" onClick={startRetry} disabled={visible.length === 0} className={PRIMARY_BTN}>
@@ -65,7 +65,7 @@ export function FavoritesPage() {
           </div>
           <h2 className="text-lg font-semibold">还没有收藏题目</h2>
           <p className="mt-2 text-sm text-ink-secondary">
-            做题或回顾解析时点击「收藏」，把需要反复看的题目集中到这里。
+            做题、查看参考答案或回顾解析时点击「收藏」，把需要反复看的题目集中到这里；简答 / 计算题重练时可先自测再显示参考答案。
           </p>
           <Link to="/practice" className={cn(PRIMARY_BTN, 'mt-5')}>
             去章节练习

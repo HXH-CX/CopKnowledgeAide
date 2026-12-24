@@ -1,9 +1,10 @@
-import type { Question } from '../content/schema';
+import { isSubjectiveType, type Question } from '../content/schema';
 
 export interface StatsSource {
   answerLog: readonly { questionId: string; chapterId: number; correct: boolean }[];
   mistakes: Readonly<Record<string, unknown>>;
   favorites: readonly string[];
+  subjectiveViewed: Readonly<Record<string, number>>;
 }
 
 export interface OverviewStats {
@@ -13,6 +14,9 @@ export interface OverviewStats {
   accuracy: number | null;
   mistakeCount: number;
   favoriteCount: number;
+  objectiveTotal: number;
+  subjectiveTotal: number;
+  subjectiveViewedTotal: number;
 }
 
 export interface ChapterStat {
@@ -23,6 +27,8 @@ export interface ChapterStat {
   correctAttempts: number;
   accuracy: number | null;
   mistakeCount: number;
+  subjectiveTotal: number;
+  subjectiveViewed: number;
 }
 
 export interface TopicStat {
@@ -48,23 +54,34 @@ function collectLoggedQuestions(state: StatsSource, bank: readonly Question[]): 
   const byId = new Map(bank.map((question) => [question.id, question]));
   return state.answerLog.flatMap((entry) => {
     const question = byId.get(entry.questionId);
-    return question ? [{ question, correct: entry.correct }] : [];
+    return question && !isSubjectiveType(question.type) ? [{ question, correct: entry.correct }] : [];
   });
+}
+
+function viewedSubjectiveIds(state: StatsSource, bank: readonly Question[]): string[] {
+  const subjectiveIds = new Set(
+    bank.filter((question) => isSubjectiveType(question.type)).map((question) => question.id),
+  );
+  return Object.keys(state.subjectiveViewed).filter((id) => subjectiveIds.has(id));
 }
 
 export function overview(state: StatsSource, bank: readonly Question[]): OverviewStats {
   const validIds = new Set(bank.map((question) => question.id));
   const logged = collectLoggedQuestions(state, bank);
-  const done = new Set(logged.map((item) => item.question.id));
+  const objectiveDone = new Set(logged.map((item) => item.question.id));
+  const viewed = viewedSubjectiveIds(state, bank);
   const correctAttempts = logged.filter((item) => item.correct).length;
   const attempts = logged.length;
   return {
-    uniqueDoneTotal: done.size,
+    uniqueDoneTotal: new Set([...objectiveDone, ...viewed]).size,
     attempts,
     correctAttempts,
     accuracy: attempts > 0 ? correctAttempts / attempts : null,
     mistakeCount: Object.keys(state.mistakes).filter((id) => validIds.has(id)).length,
     favoriteCount: state.favorites.filter((id) => validIds.has(id)).length,
+    objectiveTotal: bank.filter((question) => !isSubjectiveType(question.type)).length,
+    subjectiveTotal: bank.filter((question) => isSubjectiveType(question.type)).length,
+    subjectiveViewedTotal: viewed.length,
   };
 }
 
@@ -74,6 +91,7 @@ export function chapterStats(state: StatsSource, bank: readonly Question[]): Cha
     const existing = rows.get(question.chapterId);
     if (existing) {
       existing.total += 1;
+      if (isSubjectiveType(question.type)) existing.subjectiveTotal += 1;
     } else {
       rows.set(question.chapterId, {
         chapterId: question.chapterId,
@@ -83,25 +101,40 @@ export function chapterStats(state: StatsSource, bank: readonly Question[]): Cha
         correctAttempts: 0,
         accuracy: null,
         mistakeCount: 0,
+        subjectiveTotal: isSubjectiveType(question.type) ? 1 : 0,
+        subjectiveViewed: 0,
       });
     }
   }
 
   const doneByChapter = new Map<number, Set<string>>();
+  const addDone = (chapterId: number, questionId: string) => {
+    let done = doneByChapter.get(chapterId);
+    if (!done) {
+      done = new Set();
+      doneByChapter.set(chapterId, done);
+    }
+    done.add(questionId);
+  };
+
   for (const { question, correct } of collectLoggedQuestions(state, bank)) {
     const row = rows.get(question.chapterId);
     if (!row) continue;
     row.attempts += 1;
     if (correct) row.correctAttempts += 1;
-    let done = doneByChapter.get(question.chapterId);
-    if (!done) {
-      done = new Set();
-      doneByChapter.set(question.chapterId, done);
-    }
-    done.add(question.id);
+    addDone(question.chapterId, question.id);
   }
 
   const byId = new Map(bank.map((question) => [question.id, question]));
+  for (const questionId of Object.keys(state.subjectiveViewed)) {
+    const question = byId.get(questionId);
+    if (!question || !isSubjectiveType(question.type)) continue;
+    const row = rows.get(question.chapterId);
+    if (!row) continue;
+    row.subjectiveViewed += 1;
+    addDone(question.chapterId, question.id);
+  }
+
   for (const questionId of Object.keys(state.mistakes)) {
     const question = byId.get(questionId);
     if (!question) continue;

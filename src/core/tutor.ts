@@ -18,7 +18,7 @@ export const RuleTutorProvider: TutorProvider = {
   getHint: (question) => question.hint ?? null,
   getSteps: (question) => question.steps,
   getSolution: (question) => ({
-    answerDisplay: question.answerDisplay,
+    answerDisplay: question.answerDisplay ?? '',
     ...(question.analysis ? { analysis: question.analysis } : {}),
   }),
   getPitfalls: (question) => question.pitfalls ?? [],

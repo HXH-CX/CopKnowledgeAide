@@ -3,6 +3,7 @@ export interface MistakeRecord {
   streak: 0 | 1;
   firstWrongAt: number;
   lastWrongAt: number;
+  manual?: boolean;
 }
 
 export type MistakeMap = Record<string, MistakeRecord>;
@@ -35,6 +36,14 @@ export function recordRetryCorrect(
   const next = { ...mistakes };
   delete next[questionId];
   return { mistakes: next, removed: true, streak: 0 };
+}
+
+export function addManualMistake(mistakes: MistakeMap, questionId: string, now: number): MistakeMap {
+  if (questionId in mistakes) return mistakes;
+  return {
+    ...mistakes,
+    [questionId]: { wrongCount: 0, streak: 0, firstWrongAt: now, lastWrongAt: now, manual: true },
+  };
 }
 
 export function removeMistake(mistakes: MistakeMap, questionId: string): MistakeMap {

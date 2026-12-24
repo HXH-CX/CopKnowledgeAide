@@ -1155,5 +1155,29 @@
       "机器字长是指 CPU 一次能处理的二进制数据的位数，它影响计算机的运算精度和处理能力，所以正确。"
     ],
     "analysis": "机器字长是指 CPU 一次能处理的二进制数据的位数，它影响计算机的运算精度和处理能力，所以正确。"
+  },
+  {
+    "id": "ch1-034",
+    "chapterId": 1,
+    "type": "calc",
+    "difficulty": "basic",
+    "topics": [
+      "性能指标"
+    ],
+    "stem": "某计算机主频为 1.2GHz，其指令分为 4 类，它们在基准程序中所占比例及 CPI 如下表所示，求该计算机的 MIPS（平均每秒执行百万条指令数）。\n\n| 指令类型 | 所占比例 | CPI |\n| --- | --- | --- |\n| A | 50% | 2 |\n| B | 20% | 3 |\n| C | 10% | 4 |\n| D | 20% | 5 |",
+    "referenceAnswer": "先按各类指令占比求加权平均 CPI：\n\n$$CPI = 50\\% \\times 2 + 20\\% \\times 3 + 10\\% \\times 4 + 20\\% \\times 5 = 3$$\n\n主频 $f = 1.2\\text{GHz} = 1.2 \\times 10^9\\text{Hz}$，因此：\n\n$$MIPS = \\frac{f}{CPI \\times 10^6} = \\frac{1.2 \\times 10^9}{3 \\times 10^6} = 400$$\n\n答：该计算机的 MIPS 为 400。",
+    "steps": []
+  },
+  {
+    "id": "ch1-035",
+    "chapterId": 1,
+    "type": "calc",
+    "difficulty": "basic",
+    "topics": [
+      "性能指标"
+    ],
+    "stem": "假定处理器的时钟频率为 1.5GHz，其对应的 CPI 为 2，如果一个程序执行的时间为 10 秒，那么执行该程序的时钟周期数和指令条数分别是多少？",
+    "referenceAnswer": "时钟频率 $f = 1.5\\text{GHz} = 1.5 \\times 10^9\\text{Hz}$，程序执行时间 $T = 10\\text{s}$。\n\n- 总时钟周期数：$C = f \\times T = 1.5 \\times 10^9 \\times 10 = 1.5 \\times 10^{10} = 15\\text{G}$ 个周期。\n- 指令条数：$CPI = 2$，即每条指令平均消耗 2 个时钟周期，所以 $I = \\frac{C}{CPI} = \\frac{1.5 \\times 10^{10}}{2} = 7.5 \\times 10^9 = 7.5\\text{G}$ 条指令。\n\n答：时钟周期数为 15G，指令条数为 7.5G。",
+    "steps": []
   }
 ]

@@ -1,9 +1,15 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { getQuestionById, QUESTIONS } from '../content';
+import { isSubjectiveType } from '../content/schema';
 import { assembleExam } from '../core/assembleExam';
 import { judge, type UserAnswer } from '../core/grading';
-import { recordRetryCorrect, recordWrong, removeMistake as removeMistakeFromMap } from '../core/mistakeBook';
+import {
+  addManualMistake as addManualMistakeToMap,
+  recordRetryCorrect,
+  recordWrong,
+  removeMistake as removeMistakeFromMap,
+} from '../core/mistakeBook';
 import { createId } from '../lib/id';
 
 export type AnswerSource = 'practice' | 'exam' | 'mistake-retry' | 'favorite-retry';
@@ -21,6 +27,7 @@ export interface MistakeEntry {
   streak: 0 | 1;
   firstWrongAt: number;
   lastWrongAt: number;
+  manual?: boolean;
 }
 
 export interface ExamSession {
@@ -48,15 +55,17 @@ export interface ExamRecord {
 }
 
 export interface PersistedState {
-  version: 1;
+  version: 2;
   answerLog: AnswerLogEntry[];
   mistakes: Record<string, MistakeEntry>;
   favorites: string[];
+  subjectiveViewed: Record<string, number>;
   activeExam: ExamSession | null;
   examRecords: ExamRecord[];
   settings: Record<string, never>;
 }
 
+export const PERSIST_VERSION = 2;
 export const ANSWER_LOG_LIMIT = 5000;
 
 interface StartExamInput {
@@ -83,6 +92,8 @@ interface AppStore extends PersistedState {
   removeFavorite: (questionId: string) => void;
   removeMistake: (questionId: string) => void;
   restoreMistake: (questionId: string, record: MistakeEntry) => void;
+  addManualMistake: (questionId: string) => void;
+  markSubjectiveViewed: (questionId: string) => void;
   startExam: (input: StartExamInput) => string;
   setExamAnswer: (questionId: string, answer: UserAnswer) => void;
   toggleExamMark: (questionId: string) => void;
@@ -94,10 +105,11 @@ interface AppStore extends PersistedState {
 
 function initialState(): PersistedState {
   return {
-    version: 1,
+    version: 2,
     answerLog: [],
     mistakes: {},
     favorites: [],
+    subjectiveViewed: {},
     activeExam: null,
     examRecords: [],
     settings: {},
@@ -159,6 +171,20 @@ export const useAppStore = create<AppStore>()(
       },
       restoreMistake: (questionId, record) => {
         set((state) => ({ mistakes: { ...state.mistakes, [questionId]: record } }));
+      },
+      addManualMistake: (questionId) => {
+        const question = getQuestionById(questionId);
+        if (!question || !isSubjectiveType(question.type)) return;
+        set((state) => ({
+          mistakes: addManualMistakeToMap(state.mistakes, questionId, Date.now()),
+        }));
+      },
+      markSubjectiveViewed: (questionId) => {
+        const question = getQuestionById(questionId);
+        if (!question || !isSubjectiveType(question.type)) return;
+        set((state) => ({
+          subjectiveViewed: { ...state.subjectiveViewed, [questionId]: Date.now() },
+        }));
       },
       startExam: ({ chapterIds, count, durationSec }) => {
         const { questionIds, actualCount } = assembleExam({ chapterIds, count, pool: QUESTIONS });
@@ -267,19 +293,26 @@ export const useAppStore = create<AppStore>()(
         set(initialState());
       },
       importBackup: (data) => {
-        set({ ...initialState(), ...data, version: 1, settings: {} });
+        set({ ...initialState(), ...data, version: 2, settings: {} });
       },
     }),
     {
       name: 'copknow:v1',
-      version: 1,
+      version: PERSIST_VERSION,
       storage: createJSONStorage(() => localStorage),
-      migrate: (persistedState) => persistedState as AppStore,
+      migrate: (persistedState, version) => {
+        const state = (persistedState ?? {}) as Partial<Omit<AppStore, 'version'>>;
+        if (version < 2) {
+          return { ...state, version: 2, subjectiveViewed: {} } as AppStore;
+        }
+        return { ...state, version: 2 } as AppStore;
+      },
       partialize: (state): PersistedState => ({
         version: state.version,
         answerLog: state.answerLog,
         mistakes: state.mistakes,
         favorites: state.favorites,
+        subjectiveViewed: state.subjectiveViewed,
         activeExam: state.activeExam,
         examRecords: state.examRecords,
         settings: state.settings,

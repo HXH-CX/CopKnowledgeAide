@@ -33,7 +33,7 @@ export function ExplanationPanel({
           {correct ? '回答正确' : '回答错误'}
         </span>
         <span className="text-ink">
-          正确答案：<strong>{question.answerDisplay}</strong>
+          正确答案：<strong>{question.answerDisplay ?? ''}</strong>
         </span>
         <span className="text-ink">你的答案：{formatUserAnswer(question, userAnswer)}</span>
         <FavoriteButton questionId={question.id} className="ml-auto" />

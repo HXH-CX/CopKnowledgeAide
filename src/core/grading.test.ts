@@ -50,6 +50,11 @@ describe('judge', () => {
   it('填空题：只有空白输入视为未作答判错', () => {
     expect(judge({ type: 'fill', acceptedAnswers: [''] }, '   ')).toBe(false);
   });
+
+  it('主观题（简答/计算）不参与自动判分，恒判错', () => {
+    expect(judge({ type: 'short' }, '任意作答')).toBe(false);
+    expect(judge({ type: 'calc' }, '任意作答')).toBe(false);
+  });
 });
 
 describe('formatUserAnswer', () => {
@@ -65,6 +70,8 @@ describe('formatUserAnswer', () => {
     expect(formatUserAnswer({ type: 'single' }, null)).toBe('未作答');
     expect(formatUserAnswer({ type: 'multiple' }, [])).toBe('未作答');
     expect(formatUserAnswer({ type: 'fill' }, '   ')).toBe('未作答');
+    expect(formatUserAnswer({ type: 'short' }, '文字')).toBe('未作答');
+    expect(formatUserAnswer({ type: 'calc' }, '文字')).toBe('未作答');
   });
 });
 

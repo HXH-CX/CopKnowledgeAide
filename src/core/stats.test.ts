@@ -22,8 +22,12 @@ function log(questionId: string, chapterId: number, correct: boolean): LogEntry 
   return { questionId, chapterId, correct };
 }
 
-function source(entries: LogEntry[], mistakes: Record<string, unknown> = {}): StatsSource {
-  return { answerLog: entries, mistakes, favorites: [] };
+function source(
+  entries: LogEntry[],
+  mistakes: Record<string, unknown> = {},
+  subjectiveViewed: Record<string, number> = {},
+): StatsSource {
+  return { answerLog: entries, mistakes, favorites: [], subjectiveViewed };
 }
 
 describe('stats.overview', () => {
@@ -35,6 +39,9 @@ describe('stats.overview', () => {
       accuracy: null,
       mistakeCount: 0,
       favoriteCount: 0,
+      objectiveTotal: 3,
+      subjectiveTotal: 0,
+      subjectiveViewedTotal: 0,
     });
   });
 
@@ -65,20 +72,42 @@ describe('stats.overview', () => {
       answerLog: [log('ch9-999', 9, true)],
       mistakes: { 'ch9-999': {} },
       favorites: ['ch9-999'],
+      subjectiveViewed: { 'ch9-999': 1 },
     };
     const result = overview(state, bank);
     expect(result.uniqueDoneTotal).toBe(0);
     expect(result.attempts).toBe(0);
     expect(result.mistakeCount).toBe(0);
     expect(result.favoriteCount).toBe(0);
+    expect(result.subjectiveViewedTotal).toBe(0);
   });
 });
 
 describe('stats.chapterStats', () => {
   it('无作答时按题库返回各章题量，正确率为 null', () => {
     expect(chapterStats(source([]), bank)).toEqual([
-      { chapterId: 1, total: 2, uniqueDone: 0, attempts: 0, correctAttempts: 0, accuracy: null, mistakeCount: 0 },
-      { chapterId: 2, total: 1, uniqueDone: 0, attempts: 0, correctAttempts: 0, accuracy: null, mistakeCount: 0 },
+      {
+        chapterId: 1,
+        total: 2,
+        uniqueDone: 0,
+        attempts: 0,
+        correctAttempts: 0,
+        accuracy: null,
+        mistakeCount: 0,
+        subjectiveTotal: 0,
+        subjectiveViewed: 0,
+      },
+      {
+        chapterId: 2,
+        total: 1,
+        uniqueDone: 0,
+        attempts: 0,
+        correctAttempts: 0,
+        accuracy: null,
+        mistakeCount: 0,
+        subjectiveTotal: 0,
+        subjectiveViewed: 0,
+      },
     ]);
   });
 
@@ -118,6 +147,75 @@ describe('stats.chapterStats', () => {
     const state = source([log('ch9-999', 9, true)], { 'ch9-999': {} });
     const rows = chapterStats(state, bank);
     expect(rows.every((row) => row.attempts === 0 && row.mistakeCount === 0)).toBe(true);
+  });
+
+  it('主观题看答案计入进度与看答案数，不计作答次数与正确率', () => {
+    const mixedBank = [
+      ...bank,
+      { id: 'ch1-003', chapterId: 1, type: 'short', topics: ['简答'] },
+      { id: 'ch2-002', chapterId: 2, type: 'calc', topics: ['计算'] },
+      { id: 'ch2-003', chapterId: 2, type: 'short', topics: ['简答'] },
+    ] as Question[];
+    const state = source(
+      [log('ch1-001', 1, true), log('ch1-003', 1, false)],
+      { 'ch1-003': { wrongCount: 0, streak: 0, firstWrongAt: 1, lastWrongAt: 1, manual: true } },
+      { 'ch1-003': 100, 'ch2-002': 200, 'ch9-999': 300 },
+    );
+    const rows = chapterStats(state, mixedBank);
+    expect(rows[0]).toMatchObject({
+      chapterId: 1,
+      total: 3,
+      uniqueDone: 2,
+      attempts: 1,
+      correctAttempts: 1,
+      accuracy: 1,
+      mistakeCount: 1,
+      subjectiveTotal: 1,
+      subjectiveViewed: 1,
+    });
+    expect(rows[1]).toMatchObject({
+      chapterId: 2,
+      total: 3,
+      uniqueDone: 1,
+      attempts: 0,
+      correctAttempts: 0,
+      accuracy: null,
+      mistakeCount: 0,
+      subjectiveTotal: 2,
+      subjectiveViewed: 1,
+    });
+    expect(weakChapters(state, mixedBank)).toEqual([]);
+    expect(topicStats(state, mixedBank)).toEqual([]);
+  });
+});
+
+describe('stats.overview 主观题口径', () => {
+  const mixedBank = [
+    ...bank,
+    { id: 'ch1-003', chapterId: 1, type: 'short', topics: ['简答'] },
+    { id: 'ch2-002', chapterId: 2, type: 'calc', topics: ['计算'] },
+  ] as Question[];
+
+  it('看答案进度计入已做题数，正确率只按客观题作答记录计算', () => {
+    const state: StatsSource = {
+      answerLog: [log('ch1-001', 1, true), log('ch1-003', 1, false)],
+      mistakes: {
+        'ch1-001': { wrongCount: 1, streak: 0, firstWrongAt: 1, lastWrongAt: 1 },
+        'ch1-003': { wrongCount: 0, streak: 0, firstWrongAt: 1, lastWrongAt: 1, manual: true },
+      },
+      favorites: ['ch1-003'],
+      subjectiveViewed: { 'ch1-003': 100, 'ch9-999': 200 },
+    };
+    const result = overview(state, mixedBank);
+    expect(result.uniqueDoneTotal).toBe(2);
+    expect(result.attempts).toBe(1);
+    expect(result.correctAttempts).toBe(1);
+    expect(result.accuracy).toBe(1);
+    expect(result.mistakeCount).toBe(2);
+    expect(result.favoriteCount).toBe(1);
+    expect(result.objectiveTotal).toBe(3);
+    expect(result.subjectiveTotal).toBe(2);
+    expect(result.subjectiveViewedTotal).toBe(1);
   });
 });
 

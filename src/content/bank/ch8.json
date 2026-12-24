@@ -362,5 +362,65 @@
     "pitfalls": [
       "不要把“关中断”理解成所有中断都不响应，NMI 仍会响应。"
     ]
+  },
+  {
+    "id": "ch8-014",
+    "chapterId": 8,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "I/O编址"
+    ],
+    "stem": "名词解释：统一编址。",
+    "referenceAnswer": "统一编址就是将 I/O 地址看作是存储器地址的一部分。",
+    "steps": []
+  },
+  {
+    "id": "ch8-015",
+    "chapterId": 8,
+    "type": "short",
+    "difficulty": "intermediate",
+    "topics": [
+      "I/O控制方式"
+    ],
+    "stem": "说明外围设备的 I/O 控制方式分类及特点。",
+    "referenceAnswer": "主要有以下五类：\n\n1. 程序查询方式：CPU 的操作和外围设备的操作能够同步，硬件结构比较简单。\n2. 程序中断方式：一般适用于随机出现的服务，且一旦提出要求应立即响应；节省 CPU 的时间开销，但硬件结构稍复杂。\n3. 直接内存访问（DMA）方式：数据传送速度很高，传送速率仅受内存访问时间限制；需要更多硬件，适用于内存和高速外设之间大批数据交换的场合。\n4. 通道方式：可实现对外设的统一管理以及外设与内存之间的数据传送，显著提高 CPU 的工作效率。\n5. 外围处理机方式：是通道方式的进一步发展，基本上独立于主机工作，结构更接近一般处理机。",
+    "steps": []
+  },
+  {
+    "id": "ch8-016",
+    "chapterId": 8,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "中断"
+    ],
+    "stem": "一次中断过程大致可以分为哪些过程？",
+    "referenceAnswer": "一次中断过程大致分为：\n\n1. 中断申请；\n2. 排队判优；\n3. 中断响应；\n4. 中断处理（包括现场保护、中断服务程序执行等）；\n5. 中断返回。",
+    "steps": []
+  },
+  {
+    "id": "ch8-017",
+    "chapterId": 8,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "I/O控制方式"
+    ],
+    "stem": "说明外设进行 DMA 操作的基本过程。",
+    "referenceAnswer": "1. 外设发出 DMA 请求；\n2. CPU 响应请求，DMAC 从 CPU 接管总线的控制权；\n3. 由 DMAC 执行数据传送操作；\n4. 向 CPU 报告 DMA 操作结束。",
+    "steps": []
+  },
+  {
+    "id": "ch8-018",
+    "chapterId": 8,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "I/O编址"
+    ],
+    "stem": "对 I/O 设备的编址方式有哪几种？编址单位是什么？",
+    "referenceAnswer": "两种：混合编址和单独编址；编址单位为字节。",
+    "steps": []
   }
 ]

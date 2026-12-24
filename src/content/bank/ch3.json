@@ -2372,5 +2372,209 @@
       "Cache 是为了提高 CPU 访问主存速度而设置的高速缓冲存储器，其内容是主存部分内容的副本，所以正确。"
     ],
     "analysis": "Cache 是为了提高 CPU 访问主存速度而设置的高速缓冲存储器，其内容是主存部分内容的副本，所以正确。"
+  },
+  {
+    "id": "ch3-072",
+    "chapterId": 3,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "存储层次结构"
+    ],
+    "stem": "计算机存储系统分为哪几个层次？",
+    "referenceAnswer": "计算机存储系统一般分为五个层次：CPU 内的寄存器、Cache、主存、外存、后备存储器。",
+    "steps": []
+  },
+  {
+    "id": "ch3-073",
+    "chapterId": 3,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "存储保护主要包括哪几个方面？",
+    "referenceAnswer": "存储保护一般涉及两大方面：\n\n1. 存储区域保护：主要有页表保护、键保护、环保护等方式；\n2. 访问方式保护：主要对主存信息使用的读、写、执行三种方式进行保护。",
+    "steps": []
+  },
+  {
+    "id": "ch3-074",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "有一个 16K×16 的存储器，用 1K×4 的 DRAM 芯片（芯片内部结构为 64×16）构成，设读/写周期为 0.1μs。问：\n\n1. 采用异步刷新方式，如单元刷新间隔不超过 2ms，则刷新信号周期是多少？\n2. 如采用集中刷新方式，存储器刷新一遍最少用多少读/写周期？死时间率是多少？",
+    "referenceAnswer": "芯片内部结构为 64×16，即 64 行。异步刷新时逐行刷新，刷新信号间隔为：\n\n$$2\\text{ms} / 64 = 31.25\\mu\\text{s}$$\n\n集中刷新时，对 64 行逐行刷新一遍最少需要 64 个读/写周期，即 $64T$。已知 $T = 0.1\\mu\\text{s}$，刷新一遍用时 $64 \\times 0.1\\mu\\text{s} = 6.4\\mu\\text{s}$；刷新间隔不超过 2ms，则死时间率为：\n\n$$\\frac{64T}{2000\\mu\\text{s}} \\times 100\\% = \\frac{6.4}{2000} \\times 100\\% = 0.32\\%$$\n\n答：异步刷新信号周期为 31.25μs；集中刷新一遍最少需 64 个读/写周期，死时间率为 0.32%。",
+    "steps": []
+  },
+  {
+    "id": "ch3-075",
+    "chapterId": 3,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "存储层次结构"
+    ],
+    "stem": "说出至少三种加速 CPU 和存储器之间有效传输的措施。",
+    "referenceAnswer": "常见措施（任答三种即可）：\n\n1. 加长存储器的字长；\n2. 采用双端口存储器；\n3. 加入 Cache；\n4. 采用多体交叉存储器。",
+    "steps": []
+  },
+  {
+    "id": "ch3-076",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "设某 RAM 芯片，其存储容量为 16K×8 位，问：\n\n1. 该芯片引出线的最小数目应该是多少？\n2. 该存储器芯片的地址范围是多少？",
+    "referenceAnswer": "1. 16K = $2^{14}$，所以地址线为 14 根；字长 8 位，所以数据线为 8 根；再加上片选信号 CS、读信号 RD、写信号 WR、电源线、地线，引出线最小数目为：$14 + 8 + 5 = 27$ 根。\n2. 14 根地址线的取值范围为 0000H～3FFFH。",
+    "steps": []
+  },
+  {
+    "id": "ch3-077",
+    "chapterId": 3,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "存储层次结构"
+    ],
+    "stem": "简述主存和辅存的区别。",
+    "referenceAnswer": "主存容量小、存取信息的速度快，可以直接与 CPU 进行数据交换；辅存容量大、存取信息速度慢，不能直接与 CPU 进行信息交换。",
+    "steps": []
+  },
+  {
+    "id": "ch3-078",
+    "chapterId": 3,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "名词解释：Cache。",
+    "referenceAnswer": "高速缓冲存储器，用来解决 CPU 与主存之间速度不匹配的矛盾。",
+    "steps": []
+  },
+  {
+    "id": "ch3-079",
+    "chapterId": 3,
+    "type": "short",
+    "difficulty": "basic",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "名词解释：存取周期。",
+    "referenceAnswer": "存取周期是指存储器进行连续两次独立的存储器操作（如连续两次读操作）所需的最小间隔时间，通常存取周期大于存取时间。",
+    "steps": []
+  },
+  {
+    "id": "ch3-080",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "basic",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "CPU 执行一段程序时，Cache 完成存取的次数为 5000 次，主存完成存取的次数为 200 次。已知 Cache 存取周期为 40ns，主存存取周期为 160ns。分别求 Cache 的命中率 H、平均访问时间 Ta 和 Cache-主存系统的访问效率 e。",
+    "referenceAnswer": "命中率：\n\n$$H = \\frac{N_c}{N_c + N_m} = \\frac{5000}{5000 + 200} \\approx 0.96$$\n\n平均访问时间：\n\n$$T_a = T_c + (1 - H) \\times T_m = 40 + (1 - 0.96) \\times 160 = 46.4\\text{ns}$$\n\n访问效率：\n\n$$e = \\frac{T_c}{T_a} \\times 100\\% = \\frac{40}{46.4} \\times 100\\% \\approx 86.2\\%$$\n\n答：命中率约为 0.96，平均访问时间为 46.4ns，访问效率约为 86.2%。",
+    "steps": []
+  },
+  {
+    "id": "ch3-081",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "假设计算机 Cache 系统采用直接映射方式，主存地址为 32 位，按字节编址，Cache 数据区大小为 64KB，主存数据块大小为 16B。请给出主存地址构成细节，并计算 Cache 总容量。",
+    "referenceAnswer": "主存按字节编址，共 32 位地址。\n\n- Cache 行（块）数：$64\\text{KB} \\div 16\\text{B} = 4\\text{K} = 2^{12}$，所以 Cache 行号（组索引）占 12 位；\n- 块内偏移：$16\\text{B} = 2^4\\text{B}$，占 4 位；\n- 主存分区号（tag）：$32 - 12 - 4 = 16$ 位。\n\n主存地址构成：tag（16 位）+ Cache 行号（12 位）+ 块内偏移（4 位）。\n\n直接映射每行需 1 位有效位 + 16 位 tag + 16B 数据，Cache 总容量：\n\n$$(1 + 16 + 16 \\times 8)\\text{b} \\times 2^{12} = 145 \\times 4096\\text{b} = 580\\text{Kb}$$\n\n数据区本身为 64KB；计入 tag 与有效位后共 580Kb（约 72.5KB）。",
+    "steps": []
+  },
+  {
+    "id": "ch3-082",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "challenge",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "假设某计算机的主存地址空间为 256KB，采用字节编址，Cache 采用 4 路组相联映射方式，Cache 容量为 16KB，每个 Cache 块大小为 64B。\n\n1. 计算主存地址、Cache 地址和块内地址的位数。\n2. 计算 Cache 的组数。\n3. 若主存地址为 0x123456，求该地址在 Cache 中的组号和块内地址。",
+    "referenceAnswer": "（1）主存地址空间为 256KB = $2^{18}$B，所以主存地址位数为 18 位；Cache 容量为 16KB = $2^{14}$B，每个 Cache 块大小为 64B = $2^6$B，所以 Cache 地址位数为 14 位，块内地址位数为 6 位。\n\n（2）Cache 组数 = Cache 容量 ÷（块大小 × 路数）= 16KB ÷（64B × 4）= 64 组。\n\n（3）主存地址 0x123456 转换为二进制为 0001 0010 0011 0100 0101 0110：块内地址 = 低 6 位 = 010110（0x16）；Cache 共 64 组，组索引占 6 位，组号 = 中间 6 位 = 010001 = 17（十进制）。\n\n注：原卷把组索引误截为 10 位、得出组号 35；64 组需 6 位组索引，组号应为 17。另题干“主存 256KB”与所给地址 0x123456（超过 256KB）不符，此处按题面地址本身计算。",
+    "steps": []
+  },
+  {
+    "id": "ch3-083",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "假设计算机 Cache 系统采用全相联映射方式，主存空间大小为 1MB，按字节编址，Cache 数据区大小为 16KB，主存数据块大小为 16B。请给出主存地址构成细节，并计算 Cache 总容量。",
+    "referenceAnswer": "主存空间为 1MB = $2^{20}$B，按字节编址，主存地址共 20 位。\n\n- 主存数据块数：$1\\text{MB} \\div 16\\text{B} = 2^{16}$，主存数据块地址占 16 位（全相联时全部作为 tag）；\n- 块内偏移：$20 - 16 = 4$ 位；\n- Cache 行数：$16\\text{KB} \\div 16\\text{B} = 1\\text{K} = 2^{10}$。\n\n主存地址构成：tag（16 位）+ 块内偏移（4 位）（全相联无组索引字段）。\n\n每行需 1 位有效位 + 16 位 tag + 16B 数据，Cache 总容量：\n\n$$(1 + 16 + 16 \\times 8)\\text{b} \\times 2^{10} = 145 \\times 1024\\text{b} = 145\\text{Kb}$$\n\n答：主存地址高 16 位为 tag、低 4 位为块内偏移，Cache 总容量为 145Kb。",
+    "steps": []
+  },
+  {
+    "id": "ch3-084",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "假设计算机主存地址为 32 位，按字节编址，Cache 数据区容量为 32KB，主存数据块大小为 64B，采用 8 路组相联映射方式。则 Cache 中比较器的个数和位数分别是多少？",
+    "referenceAnswer": "比较器的个数等于一组中 Cache 的行数（路数），即 8 个。\n\n求 tag 位数：\n\n- Cache 组数 = $32\\text{KB} \\div 64\\text{B} \\div 8 = 2^6$，所以组索引占 6 位；\n- 块大小 $64\\text{B} = 2^6\\text{B}$，所以块内偏移占 6 位；\n- 主存分区号（tag）位数 = $32 - 6 - 6 = 20$ 位。\n\n因此比较器的个数为 8 个，位数为 20 位。",
+    "steps": []
+  },
+  {
+    "id": "ch3-085",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "假设计算机主存地址为 32 位，按字节编址，Cache 数据区大小为 32KB，主存数据块大小为 32B，采用 2 路组相联映射方式和写回（Write Back）策略。则 Cache 行的位数至少是多少位？",
+    "referenceAnswer": "- Cache 组数 = $32\\text{KB} \\div 32\\text{B} \\div 2 = 2^9$，组索引占 9 位；\n- 块大小 $32\\text{B} = 2^5\\text{B}$，块内偏移占 5 位；\n- 主存分区号（tag）= $32 - 9 - 5 = 18$ 位；\n- 写回策略需 1 位脏位（修改位），另需 1 位有效位；\n- 数据块为 32B = $32 \\times 8 = 256$ 位。\n\n每个 Cache 行至少：$1 + 18 + 1 + 256 = 276$ 位。\n\n答：Cache 行的位数至少为 276 位。",
+    "steps": []
+  },
+  {
+    "id": "ch3-086",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "假设计算机主存地址为 32 位，按字节编址，Cache 数据区大小为 32KB，主存数据块大小为 32B，采用全相联映射方式和写回（Write Back）策略。则 Cache 行的位数至少是多少位？",
+    "referenceAnswer": "- 主存数据块数 = $2^{32} \\div 32\\text{B} = 2^{27}$，全相联映射下主存分区号（tag）占 27 位；\n- 块大小 32B = $2^5$B，块内偏移占 5 位（全相联无组索引）；\n- Cache 行数 = $32\\text{KB} \\div 32\\text{B} = 1\\text{K} = 2^{10}$；\n- 写回策略需 1 位脏位，另需 1 位有效位；\n- 数据块为 32B = 256 位。\n\n每个 Cache 行至少：$1 + 27 + 1 + 256 = 285$ 位。\n\n答：Cache 行的位数至少为 285 位。",
+    "steps": []
+  },
+  {
+    "id": "ch3-087",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "假设计算机 Cache 系统采用直接映射方式，主存地址为 32 位，按字节编址，Cache 数据区大小为 32KB，主存数据块大小为 32B，采用写回（Write Back）策略。计算 Cache 行的位数至少为多少？",
+    "referenceAnswer": "- Cache 行数 = $32\\text{KB} \\div 32\\text{B} = 2^{10}$，行号占 10 位；\n- 块大小 32B = $2^5$B，块内偏移占 5 位；\n- 主存分区号（tag）位数 = $32 - 10 - 5 = 17$ 位；\n- 写回策略需 1 位脏位，另需 1 位有效位；\n- 数据块为 32B = 256 位。\n\n每个 Cache 行至少：$1 + 17 + 1 + 256 = 275$ 位。\n\n答：Cache 行的位数至少为 275 位。",
+    "steps": []
+  },
+  {
+    "id": "ch3-088",
+    "chapterId": 3,
+    "type": "calc",
+    "difficulty": "basic",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "某计算机的 Cache 共有 16 块，采用二路组相联映射方式。每个主存块大小为 32B，按字节编址，主存 129 号单元所在主存块应装入的 Cache 组号是多少？",
+    "referenceAnswer": "- Cache 组数 = $16 \\div 2 = 8$ 组，组索引占 3 位；\n- 块大小 32B，块内偏移占 5 位；\n- 主存块号 = $\\lfloor 129 \\div 32 \\rfloor = 4$（129 号单元位于 0 起编号的第 4 号主存块）；\n- 组号 = 主存块号 mod 组数 = $4 \\bmod 8 = 4$。\n\n从地址看：129 的二进制为 1000 0001，低 5 位 00001 为块内偏移，接下来 3 位 100 为组索引，即组号 4。\n\n答：应装入 Cache 的第 4 组（组号为 4）。",
+    "steps": []
   }
 ]

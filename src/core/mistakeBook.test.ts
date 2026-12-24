@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MISTAKE_MASTER_STREAK, recordRetryCorrect, recordWrong, removeMistake, type MistakeMap } from './mistakeBook';
+import {
+  addManualMistake,
+  MISTAKE_MASTER_STREAK,
+  recordRetryCorrect,
+  recordWrong,
+  removeMistake,
+  type MistakeMap,
+} from './mistakeBook';
 
 describe('mistakeBook 状态机', () => {
   it('答错自动入本，错误次数初始为 1、连对为 0', () => {
@@ -56,6 +63,23 @@ describe('mistakeBook 状态机', () => {
     expect(next['ch1-001']).toBeUndefined();
     expect(next['ch2-001']).toBeDefined();
     expect(removeMistake(next, 'ch9-001')).toBe(next);
+  });
+
+  it('主观题手动加入错题本：错误次数为 0、标记 manual，重复加入不覆盖', () => {
+    const added = addManualMistake({}, 'ch2-061', 1000);
+    expect(added['ch2-061']).toEqual({
+      wrongCount: 0,
+      streak: 0,
+      firstWrongAt: 1000,
+      lastWrongAt: 1000,
+      manual: true,
+    });
+    expect(addManualMistake(added, 'ch2-061', 5000)).toBe(added);
+  });
+
+  it('手动加入的主观题可直接移出，不受连对次数限制', () => {
+    const added = addManualMistake({}, 'ch2-061', 1000);
+    expect(removeMistake(added, 'ch2-061')).toEqual({});
   });
 
   it('不修改传入的原始对象', () => {

@@ -3,15 +3,17 @@ import type { PersistedState } from '../store/useAppStore';
 import { BACKUP_VERSION, buildBackup, parseBackup, serializeBackup } from './backup';
 
 const sample: PersistedState = {
-  version: 1,
+  version: 2,
   answerLog: [
     { questionId: 'ch1-001', chapterId: 1, correct: true, source: 'practice', ts: 1700000000000 },
     { questionId: 'ch2-001', chapterId: 2, correct: false, source: 'exam', ts: 1700000001000 },
   ],
   mistakes: {
     'ch2-001': { wrongCount: 2, streak: 1, firstWrongAt: 1700000001000, lastWrongAt: 1700000002000 },
+    'ch2-061': { wrongCount: 0, streak: 0, firstWrongAt: 1700000003000, lastWrongAt: 1700000003000, manual: true },
   },
-  favorites: ['ch1-001'],
+  favorites: ['ch1-001', 'ch2-061'],
+  subjectiveViewed: { 'ch2-061': 1700000004000 },
   activeExam: {
     id: 'exam-active',
     chapterIds: [1, 2],
@@ -47,19 +49,45 @@ describe('backup', () => {
     const text = serializeBackup(sample);
     expect(parseBackup(text)).toEqual(sample);
     expect(buildBackup(sample)).toEqual(sample);
+    expect(JSON.parse(text).version).toBe(BACKUP_VERSION);
+    expect(BACKUP_VERSION).toBe(2);
   });
 
   it('接受空的学习数据', () => {
     const empty: PersistedState = {
-      version: 1,
+      version: 2,
       answerLog: [],
       mistakes: {},
       favorites: [],
+      subjectiveViewed: {},
       activeExam: null,
       examRecords: [],
       settings: {},
     };
     expect(parseBackup(serializeBackup(empty))).toEqual(empty);
+  });
+
+  it('兼容导入 v1 备份：升级为 v2 并补空的主观题看答案记录', () => {
+    const v1 = {
+      version: 1,
+      answerLog: [{ questionId: 'ch1-001', chapterId: 1, correct: true, source: 'practice', ts: 1 }],
+      mistakes: { 'ch2-001': { wrongCount: 2, streak: 1, firstWrongAt: 1, lastWrongAt: 2 } },
+      favorites: ['ch1-001'],
+      activeExam: null,
+      examRecords: [],
+      settings: {},
+    };
+    const parsed = parseBackup(JSON.stringify(v1));
+    expect(parsed).toEqual({
+      version: 2,
+      answerLog: v1.answerLog,
+      mistakes: v1.mistakes,
+      favorites: v1.favorites,
+      subjectiveViewed: {},
+      activeExam: null,
+      examRecords: [],
+      settings: {},
+    });
   });
 
   it('拒绝非法 JSON 并给出中文提示', () => {
@@ -85,6 +113,9 @@ describe('backup', () => {
     ).toThrow('数据结构不符合备份格式（answerLog.0.source）');
     expect(() => parseBackup(JSON.stringify({ ...base, extra: true }))).toThrow('数据结构不符合备份格式');
     expect(() => parseBackup(JSON.stringify({ ...base, settings: { apiKey: 'x' } }))).toThrow(
+      '数据结构不符合备份格式',
+    );
+    expect(() => parseBackup(JSON.stringify({ ...base, version: 2, subjectiveViewed: undefined }))).toThrow(
       '数据结构不符合备份格式',
     );
   });

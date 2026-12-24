@@ -29,7 +29,7 @@ export function PracticePage() {
   const [practiceList, setPracticeList] = useState<Question[]>([]);
 
   const typeCounts = useMemo(() => {
-    const counts: Record<QuestionType, number> = { single: 0, multiple: 0, judge: 0, fill: 0 };
+    const counts: Record<QuestionType, number> = { single: 0, multiple: 0, judge: 0, fill: 0, short: 0, calc: 0 };
     for (const q of questions) counts[q.type] += 1;
     return counts;
   }, [questions]);
@@ -130,7 +130,7 @@ export function PracticePage() {
               ))}
             </div>
             <p className="mt-2.5 text-xs text-ink-secondary">
-              当前筛选下共 {filtered.length} 题。答题时每提交一题即可看到判分结果与解析，可随时用上一题 / 下一题回看。
+              当前筛选下共 {filtered.length} 题。客观题提交后即时判分；简答 / 计算题不自动判分，先独立作答，再点「显示答案」核对参考答案，可手动加入错题本或收藏。
             </p>
           </section>
         </div>

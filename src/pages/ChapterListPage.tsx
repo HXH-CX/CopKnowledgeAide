@@ -12,14 +12,15 @@ export function ChapterListPage() {
   const answerLog = useAppStore((state) => state.answerLog);
   const mistakes = useAppStore((state) => state.mistakes);
   const favorites = useAppStore((state) => state.favorites);
+  const subjectiveViewed = useAppStore((state) => state.subjectiveViewed);
 
   const statByChapter = useMemo(() => {
     const map = new Map<number, ChapterStat>();
-    for (const stat of chapterStats({ answerLog, mistakes, favorites }, QUESTIONS)) {
+    for (const stat of chapterStats({ answerLog, mistakes, favorites, subjectiveViewed }, QUESTIONS)) {
       map.set(stat.chapterId, stat);
     }
     return map;
-  }, [answerLog, mistakes, favorites]);
+  }, [answerLog, mistakes, favorites, subjectiveViewed]);
 
   return (
     <div>
@@ -37,6 +38,8 @@ export function ChapterListPage() {
             correctAttempts: 0,
             accuracy: null,
             mistakeCount: 0,
+            subjectiveTotal: 0,
+            subjectiveViewed: 0,
           };
           const progress = stat.total > 0 ? stat.uniqueDone / stat.total : 0;
           const weak =
@@ -80,6 +83,18 @@ export function ChapterListPage() {
                     题
                   </span>
                 </div>
+                {stat.subjectiveTotal > 0 && (
+                  <div className="flex items-center justify-between text-xs text-ink-secondary">
+                    <span>大题（简答/计算）</span>
+                    <span>
+                      已看答案{' '}
+                      <span className={cn('font-medium', stat.subjectiveViewed > 0 ? 'text-primary' : 'text-ink')}>
+                        {stat.subjectiveViewed}
+                      </span>{' '}
+                      / {stat.subjectiveTotal} 题
+                    </span>
+                  </div>
+                )}
               </div>
               <Link
                 to={`/practice/${chapter.id}`}

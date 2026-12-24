@@ -5,6 +5,8 @@ export const TYPE_LABELS: Record<QuestionType, string> = {
   multiple: '多选题',
   judge: '判断题',
   fill: '填空题',
+  short: '简答题',
+  calc: '计算题',
 };
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ListChecks, RotateCcw, XCircle } from 'lucide-react';
-import type { Question } from '../content/schema';
+import { isSubjectiveType, type Question } from '../content/schema';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
 import type { UserAnswer } from '../core/grading';
 import { useAppStore, type AnswerSource } from '../store/useAppStore';
@@ -11,6 +11,7 @@ import { Badge } from './Badge';
 import { ExplanationPanel } from './ExplanationPanel';
 import { MarkdownView } from './MarkdownView';
 import { QuestionCard } from './QuestionCard';
+import { SubjectiveCard } from './SubjectiveCard';
 
 interface Attempt {
   userAnswer: UserAnswer;
@@ -31,6 +32,8 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<'running' | 'summary'>('running');
   const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
+  const [viewedIds, setViewedIds] = useState<Record<string, boolean>>({});
+  const [subjectiveMastered, setSubjectiveMastered] = useState<Record<string, boolean>>({});
 
   const total = questions.length;
   const current = questions[index];
@@ -39,16 +42,19 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
   const stats = useMemo(() => {
     const answered = questions.filter((q) => Boolean(attempts[q.id])).length;
     const correct = questions.filter((q) => attempts[q.id]?.correct).length;
-    return { answered, correct, wrong: answered - correct };
-  }, [questions, attempts]);
+    const viewed = questions.filter((q) => isSubjectiveType(q.type) && viewedIds[q.id]).length;
+    const subjectiveTotal = questions.filter((q) => isSubjectiveType(q.type)).length;
+    return { answered, correct, wrong: answered - correct, viewed, subjectiveTotal };
+  }, [questions, attempts, viewedIds]);
 
   const wrongQuestions = useMemo(
     () => questions.filter((q) => attempts[q.id] && !attempts[q.id].correct),
     [questions, attempts],
   );
   const masteredCount = useMemo(
-    () => questions.filter((q) => attempts[q.id]?.mastered).length,
-    [questions, attempts],
+    () =>
+      questions.filter((q) => attempts[q.id]?.mastered || (isSubjectiveType(q.type) && subjectiveMastered[q.id])).length,
+    [questions, attempts, subjectiveMastered],
   );
 
   useEffect(() => {
@@ -99,8 +105,18 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
 
   const restart = () => {
     setAttempts({});
+    setViewedIds({});
+    setSubjectiveMastered({});
     setIndex(0);
     setPhase('running');
+  };
+
+  const handleSubjectiveReveal = (questionId: string) => {
+    setViewedIds((prev) => (prev[questionId] ? prev : { ...prev, [questionId]: true }));
+  };
+
+  const handleSubjectiveMaster = (questionId: string) => {
+    setSubjectiveMastered((prev) => ({ ...prev, [questionId]: true }));
   };
 
   const jumpTo = (questionId: string) => {
@@ -121,16 +137,38 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
           </div>
           <h1 className="text-xl font-semibold">{title} · 练习小结</h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            本次共 {total} 题，已作答 {stats.answered} 题
+            本次共 {total} 题
+            {stats.subjectiveTotal === 0
+              ? `，已作答 ${stats.answered} 题`
+              : stats.answered > 0
+                ? `，客观题已作答 ${stats.answered} 题`
+                : ''}
+            {stats.subjectiveTotal > 0 ? `，主观题已看答案 ${stats.viewed} 题` : ''}
           </p>
           {masteredCount > 0 && (
             <p className="mt-2 text-sm font-medium text-success">已掌握并移出错题本 {masteredCount} 题</p>
           )}
-          <div className="mt-6 grid grid-cols-3 gap-4">
-            <Stat label="答对" value={`${stats.correct} 题`} tone="success" />
-            <Stat label="答错" value={`${stats.wrong} 题`} tone="danger" />
-            <Stat label="正确率" value={`${accuracy}%`} tone="primary" />
-          </div>
+          {stats.answered > 0 ? (
+            <>
+              <div className={cn('mt-6 grid gap-4', stats.subjectiveTotal > 0 ? 'grid-cols-4' : 'grid-cols-3')}>
+                <Stat label="答对" value={`${stats.correct} 题`} tone="success" />
+                <Stat label="答错" value={`${stats.wrong} 题`} tone="danger" />
+                <Stat label="正确率" value={`${accuracy}%`} tone="primary" />
+                {stats.subjectiveTotal > 0 && (
+                  <Stat label="主观题已看答案" value={`${stats.viewed} 题`} tone="primary" />
+                )}
+              </div>
+              {stats.subjectiveTotal > 0 && (
+                <p className="mt-2 text-xs text-ink-secondary">主观题仅记录看答案进度，不计入答对 / 正确率。</p>
+              )}
+            </>
+          ) : (
+            <div className="mt-6 flex justify-center">
+              <div className="w-56">
+                <Stat label="主观题已看答案" value={`${stats.viewed} 题`} tone="primary" />
+              </div>
+            </div>
+          )}
           <div className="mt-7 flex items-center justify-center gap-3">
             {wrongQuestions.length > 0 && (
               <button type="button" onClick={() => jumpTo(wrongQuestions[0].id)} className={SECONDARY_BTN}>
@@ -199,6 +237,7 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
           </div>
           <div className="mt-1 text-xs text-ink-secondary">
             已答 {stats.answered} 题 · 答对 {stats.correct} 题
+            {stats.subjectiveTotal > 0 ? ` · 看答案 ${stats.viewed} 题` : ''}
           </div>
         </div>
       </div>
@@ -219,17 +258,28 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
           ))}
           <span className="ml-auto text-xs text-ink-secondary">{current.id}</span>
         </div>
-        <QuestionCard
-          key={current.id}
-          question={current}
-          submitted={Boolean(attempt)}
-          userAnswer={attempt ? attempt.userAnswer : null}
-          onSubmit={handleSubmit}
-          keyboard
-        />
+        {isSubjectiveType(current.type) ? (
+          <SubjectiveCard
+            key={current.id}
+            question={current}
+            retryMode={source === 'mistake-retry'}
+            mastered={Boolean(subjectiveMastered[current.id])}
+            onReveal={handleSubjectiveReveal}
+            onMaster={handleSubjectiveMaster}
+          />
+        ) : (
+          <QuestionCard
+            key={current.id}
+            question={current}
+            submitted={Boolean(attempt)}
+            userAnswer={attempt ? attempt.userAnswer : null}
+            onSubmit={handleSubmit}
+            keyboard
+          />
+        )}
       </article>
 
-      {attempt && (
+      {attempt && !isSubjectiveType(current.type) && (
         <ExplanationPanel
           key={current.id}
           question={current}

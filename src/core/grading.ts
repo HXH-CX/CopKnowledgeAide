@@ -34,6 +34,9 @@ export function judge(question: GradableQuestion, userAnswer: UserAnswer): boole
       if (!normalized) return false;
       return (question.acceptedAnswers ?? []).some((item) => normalizeFill(item) === normalized);
     }
+    case 'short':
+    case 'calc':
+      return false;
   }
 }
 
@@ -48,6 +51,9 @@ export function formatUserAnswer(question: Pick<Question, 'type'>, userAnswer: U
       return typeof userAnswer === 'boolean' ? (userAnswer ? '对' : '错') : '未作答';
     case 'fill':
       return typeof userAnswer === 'string' && userAnswer.trim() ? userAnswer.trim() : '未作答';
+    case 'short':
+    case 'calc':
+      return '未作答';
   }
 }
 

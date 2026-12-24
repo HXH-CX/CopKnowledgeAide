@@ -53,17 +53,18 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 路由固定为 HashRouter，路由表与 PRD 第 3 节一致；不得新增 PRD 外的导航入口。
 - 样式只用 Tailwind 工具类 + 设计令牌（清爽学院风，色值见 tech-design 第 8 节）；不引入第三方 UI 组件库；状态色（绿/红/黄）只用于判分与状态标签。
 - 公式与上下标统一用 Markdown + `$...$` / `$$...$$`（KaTeX），题干/解析禁止内嵌原始 HTML；所有渲染走 `MarkdownView`。
-- 持久化：key `copknow:v1`；任何字段结构变更必须 `version++` 并写 `migrate`；`answerLog` 上限 5000 条滚动丢弃最旧。
+- 持久化：key `copknow:v1`（当前数据结构 `version: 2`，含 `subjectiveViewed`）；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1）；`answerLog` 上限 5000 条滚动丢弃最旧。
 - 只在系统边界做校验（题库加载、填空输入归一化、导入数据）；内部调用不写多余防御和 try/catch。
 - 不写解释"代码在做什么"的注释；仅保留必要的一句式说明（如非显然约束、口径定义）。UI 文案用中文。
-- 不添加 PRD 范围外的功能（不做后端、登录、移动端适配、拍照搜题、主观题、社交等）；P1 项只在 M3 工期允许时做。
+- 不添加 PRD 范围外的功能（不做后端、登录、移动端适配、拍照搜题、主观题自动批改、真实 LLM、社交等）；P1 项只在 M3 工期允许时做。主观题仅保留「显示参考答案 + 手动错题/收藏」形态。
 
 ## 5. 题库与录题规范
 
-- 题目 JSON 必须通过 `src/content/schema.ts` 的 Zod 校验：`id` 形如 `ch{chapterId}-{三位序号}` 且全局唯一；`chapterId` ∈ 1–8；`type` ∈ single/multiple/judge/fill；`difficulty` ∈ basic/intermediate/challenge；`topics` ≥1；`steps` ≥1。
-- 题型字段联动：single 的 `answer` 是存在的选项 key；multiple 为 ≥2 个不重复 key；judge 为 boolean；fill 必须有 `acceptedAnswers`（≥1）。`answerDisplay` 必填且与 `answer` 语义一致。
-- 解析字段分工：`hint`（思路提示，不剧透答案，可选）/ `steps`（关键步骤，每条一步，必填）/ `analysis`（完整解答补充，可选）/ `pitfalls`（易错点数组，可选）。
-- 录题来源：只从 `raw/` 原始资料与用户确认内容整理；不得凭空编造与教材不符的答案；答案有疑问时在交付说明里标出请用户核对。
+- 题目 JSON 必须通过 `src/content/schema.ts` 的 Zod 校验：`id` 形如 `ch{chapterId}-{三位序号}` 且全局唯一；`chapterId` ∈ 1–8；`type` ∈ single/multiple/judge/fill/short/calc；`difficulty` ∈ basic/intermediate/challenge；`topics` ≥1。
+- 题型字段联动：客观题（single/multiple/judge/fill）`answerDisplay` 必填且与 `answer` 语义一致，`steps` ≥1；single 的 `answer` 是存在的选项 key；multiple 为 ≥2 个不重复 key；judge 为 boolean；fill 必须有 `acceptedAnswers`（≥1）。主观题 `short`（简答，含名词解释/论述）与 `calc`（计算，含设计/应用/综合）必填 `referenceAnswer`（Markdown 参考答案），不写 `options`/`answer`/`acceptedAnswers`/`answerDisplay`，`steps` 可为空数组；不参与自动判分与模拟组卷。
+- 主观题交互：章节练习/收藏重练/错题重练中只提供「显示答案/收起答案」、手动「加入/移出错题本」、「收藏」；首次显示答案写入 `subjectiveViewed`，仅计入进度，不计正确率、知识点 Top 与薄弱判定；错题本中主观题显示「手动加入」，重练里点「我已掌握，移出错题本」直接移出。
+- 解析字段分工：`hint`（思路提示，不剧透答案，可选）/ `steps`（关键步骤，每条一步，客观题必填、主观题可为空）/ `analysis`（完整解答补充，可选）/ `pitfalls`（易错点数组，可选）；主观题参考答案写在 `referenceAnswer`。
+- 录题来源：只从 `raw/` 原始资料与用户确认内容整理；不得凭空编造与教材不符的答案；答案有疑问时在交付说明里标出请用户核对。主观题仅录入 raw 中有完整参考答案且不依赖插图的题目（名词解释/论述归 `short`，设计/应用/综合计算归 `calc`），原卷无答案或依赖框图的题目不录。
 - 每次新增/修改 `bank/*.json` 后必须运行 `npm run validate:bank` 与 `npm run test`，并在浏览器抽查公式渲染与判分。
 - 知识点（`topics`）命名保持统一措辞，同章同一考点不写多种叫法；每章题量分布输出给用户核对。
 

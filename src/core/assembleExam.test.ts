@@ -84,4 +84,37 @@ describe('assembleExam', () => {
     const second = assembleExam({ chapterIds: [1, 2, 3], count: 6, pool, rng: seededRng(99) });
     expect(first.questionIds).toEqual(second.questionIds);
   });
+
+  it('跳过主观题，只从客观题中抽题', () => {
+    const mixedPool: Question[] = [
+      ...pool,
+      {
+        id: 'ch1-901',
+        chapterId: 1,
+        type: 'short',
+        difficulty: 'basic',
+        topics: ['测试'],
+        stem: '简答题干',
+        referenceAnswer: '参考答案',
+        steps: [],
+      },
+      {
+        id: 'ch2-901',
+        chapterId: 2,
+        type: 'calc',
+        difficulty: 'basic',
+        topics: ['测试'],
+        stem: '计算题干',
+        referenceAnswer: '参考答案',
+        steps: [],
+      },
+    ];
+    const result = assembleExam({ chapterIds: [1, 2], count: 20, pool: mixedPool });
+    expect(result.actualCount).toBe(6);
+    expect(result.questionIds).not.toContain('ch1-901');
+    expect(result.questionIds).not.toContain('ch2-901');
+
+    const onlySubjective = assembleExam({ chapterIds: [1], count: 5, pool: mixedPool.filter((q) => q.type === 'short') });
+    expect(onlySubjective).toEqual({ questionIds: [], actualCount: 0 });
+  });
 });
