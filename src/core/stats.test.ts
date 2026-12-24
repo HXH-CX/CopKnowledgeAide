@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Question } from '../content/schema';
 import {
   chapterStats,
+  latestPractice,
   overview,
   topicStats,
   weakChapters,
@@ -252,6 +253,54 @@ describe('stats.weakChapters', () => {
     expect(weakChapters(state, weakBank)).toEqual([]);
     expect(WEAK_MIN_ATTEMPTS).toBe(5);
     expect(WEAK_ACCURACY_THRESHOLD).toBe(0.6);
+  });
+});
+
+describe('stats.latestPractice', () => {
+  const mixedBank = [
+    ...bank,
+    { id: 'ch1-003', chapterId: 1, type: 'short', topics: ['简答'] },
+  ] as Question[];
+
+  it('无记录时返回 null', () => {
+    expect(latestPractice({ answerLog: [], subjectiveViewed: {} }, mixedBank)).toBeNull();
+  });
+
+  it('取作答与看答案中时间最新的一条', () => {
+    const source = {
+      answerLog: [
+        { questionId: 'ch1-001', ts: 100 },
+        { questionId: 'ch2-001', ts: 300 },
+        { questionId: 'ch1-002', ts: 200 },
+      ],
+      subjectiveViewed: { 'ch1-003': 250 },
+    };
+    expect(latestPractice(source, mixedBank)).toEqual({
+      questionId: 'ch2-001',
+      chapterId: 2,
+      kind: 'objective',
+      ts: 300,
+    });
+    expect(
+      latestPractice({ ...source, subjectiveViewed: { 'ch1-003': 400 } }, mixedBank),
+    ).toEqual({ questionId: 'ch1-003', chapterId: 1, kind: 'subjective', ts: 400 });
+  });
+
+  it('忽略题库中不存在或题型不匹配的记录', () => {
+    const source = {
+      answerLog: [
+        { questionId: 'ch9-999', ts: 900 },
+        { questionId: 'ch1-003', ts: 800 },
+        { questionId: 'ch1-001', ts: 100 },
+      ],
+      subjectiveViewed: { 'ch1-001': 950, 'ch9-999': 999 },
+    };
+    expect(latestPractice(source, mixedBank)).toEqual({
+      questionId: 'ch1-001',
+      chapterId: 1,
+      kind: 'objective',
+      ts: 100,
+    });
   });
 });
 

@@ -45,6 +45,38 @@ export const WEAK_ACCURACY_THRESHOLD = 0.6;
 export const TOPIC_MIN_ATTEMPTS = 3;
 export const TOPIC_TOP_LIMIT = 10;
 
+export interface RecentPracticeSource {
+  answerLog: readonly { questionId: string; ts: number }[];
+  subjectiveViewed: Readonly<Record<string, number>>;
+}
+
+export interface RecentPractice {
+  questionId: string;
+  chapterId: number;
+  kind: 'objective' | 'subjective';
+  ts: number;
+}
+
+export function latestPractice(source: RecentPracticeSource, bank: readonly Question[]): RecentPractice | null {
+  const byId = new Map(bank.map((question) => [question.id, question]));
+  let latest: RecentPractice | null = null;
+  for (const entry of source.answerLog) {
+    const question = byId.get(entry.questionId);
+    if (!question || isSubjectiveType(question.type)) continue;
+    if (!latest || entry.ts > latest.ts) {
+      latest = { questionId: question.id, chapterId: question.chapterId, kind: 'objective', ts: entry.ts };
+    }
+  }
+  for (const [questionId, ts] of Object.entries(source.subjectiveViewed)) {
+    const question = byId.get(questionId);
+    if (!question || !isSubjectiveType(question.type)) continue;
+    if (!latest || ts > latest.ts) {
+      latest = { questionId: question.id, chapterId: question.chapterId, kind: 'subjective', ts };
+    }
+  }
+  return latest;
+}
+
 interface LoggedQuestion {
   question: Question;
   correct: boolean;

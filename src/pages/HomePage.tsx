@@ -1,9 +1,17 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpenCheck, CheckCircle2, Heart, ListChecks, Target, XCircle } from 'lucide-react';
+import { ArrowRight, BookOpenCheck, CheckCircle2, Clock, Heart, ListChecks, Target, XCircle } from 'lucide-react';
 import { CHAPTERS, getChapterById } from '../content/chapters';
-import { getQuestionsByChapter, QUESTIONS } from '../content';
-import { overview, weakChapters, WEAK_ACCURACY_THRESHOLD, WEAK_MIN_ATTEMPTS } from '../core/stats';
+import { getQuestionsByChapter, getQuestionById, QUESTIONS } from '../content';
+import { TYPE_LABELS } from '../content/labels';
+import {
+  chapterStats,
+  latestPractice,
+  overview,
+  weakChapters,
+  WEAK_ACCURACY_THRESHOLD,
+  WEAK_MIN_ATTEMPTS,
+} from '../core/stats';
 import { formatPercent } from '../lib/format';
 import { useAppStore } from '../store/useAppStore';
 import { Badge } from '../components/Badge';
@@ -13,14 +21,23 @@ export function HomePage() {
   const mistakes = useAppStore((state) => state.mistakes);
   const favorites = useAppStore((state) => state.favorites);
   const subjectiveViewed = useAppStore((state) => state.subjectiveViewed);
-  const stats = useMemo(
-    () => overview({ answerLog, mistakes, favorites, subjectiveViewed }, QUESTIONS),
+  const activeExam = useAppStore((state) => state.activeExam);
+  const source = useMemo(
+    () => ({ answerLog, mistakes, favorites, subjectiveViewed }),
     [answerLog, mistakes, favorites, subjectiveViewed],
   );
-  const weak = useMemo(
-    () => weakChapters({ answerLog, mistakes, favorites, subjectiveViewed }, QUESTIONS),
-    [answerLog, mistakes, favorites, subjectiveViewed],
+  const stats = useMemo(() => overview(source, QUESTIONS), [source]);
+  const weak = useMemo(() => weakChapters(source, QUESTIONS), [source]);
+  const recent = useMemo(
+    () => latestPractice({ answerLog, subjectiveViewed }, QUESTIONS),
+    [answerLog, subjectiveViewed],
   );
+  const recentChapter = recent ? getChapterById(recent.chapterId) : undefined;
+  const recentQuestion = recent ? getQuestionById(recent.questionId) : undefined;
+  const recentProgress = useMemo(() => {
+    if (!recent) return undefined;
+    return chapterStats(source, QUESTIONS).find((row) => row.chapterId === recent.chapterId);
+  }, [source, recent]);
 
   return (
     <div>
@@ -48,6 +65,72 @@ export function HomePage() {
           <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
             <BookOpenCheck size={56} />
           </div>
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-card border border-line bg-primary-soft p-5 shadow-card">
+        <div className="flex items-center justify-between gap-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-btn bg-primary text-white">
+              {activeExam ? <Clock size={22} /> : <BookOpenCheck size={22} />}
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-primary">继续练习</div>
+              {activeExam ? (
+                <>
+                  <h2 className="mt-0.5 text-[17px] font-semibold">有一场模拟考试尚未交卷</h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    共 {activeExam.questionIds.length} 题 · 已答{' '}
+                    {activeExam.questionIds.filter((id) => activeExam.answers[id] !== undefined).length} 题 · 点击继续作答
+                  </p>
+                </>
+              ) : recent && recentChapter ? (
+                <>
+                  <h2 className="mt-0.5 text-[17px] font-semibold">
+                    继续{recentChapter.label} · {recentChapter.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    上次{recent.kind === 'objective' ? '作答' : '查看'}
+                    {recentQuestion ? TYPE_LABELS[recentQuestion.type] : '题目'}
+                    {recent.kind === 'subjective' ? '参考答案' : ''} · 本章已完成{' '}
+                    {recentProgress?.uniqueDone ?? 0} / {recentProgress?.total ?? getQuestionsByChapter(recentChapter.id).length} 题
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="mt-0.5 text-[17px] font-semibold">还没有练习记录</h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    从任意章节开始，作答与看答案进度会自动记录在这里。
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          {activeExam ? (
+            <Link
+              to={`/exam/${activeExam.id}`}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              继续考试
+              <ArrowRight size={15} />
+            </Link>
+          ) : recent && recentChapter ? (
+            <Link
+              to={`/practice/${recentChapter.id}`}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              继续练习
+              <ArrowRight size={15} />
+            </Link>
+          ) : (
+            <Link
+              to="/practice"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              去选择章节
+              <ArrowRight size={15} />
+            </Link>
+          )}
         </div>
       </section>
 
