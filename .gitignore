@@ -11,3 +11,4 @@ Thumbs.db
 .vite/
 coverage/
 raw/
+*.qoder.site
