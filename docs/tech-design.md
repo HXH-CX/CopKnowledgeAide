@@ -35,7 +35,7 @@
 │  React App (HashRouter)                                                        │
 │  ┌───────────────┐   ┌──────────────────────────────────────────────────────┐  │
 │  │   Pages/UI    │──▶│  Zustand Store (persist → localStorage `copknow:v1`) │  │
-│  │  6 个导航页 +   │   │  progress / mistakes / favorites / exams / settings   │  │
+│  │  7 个导航页 +   │   │  progress / mistakes / favorites / exams / settings   │  │
 │  │  答题/结果页   │◀──└──────────────────────────────────────────────────────┘  │
 │  └───────┬───────┘                     ▲                                       │
 │          │ 调用纯函数业务层               │ 写入                                   │
@@ -292,10 +292,12 @@ interface TutorProvider {
 | `/favorites` | `FavoritesPage` | 收藏列表、筛选、取消收藏、开始重练 |
 | `/favorites/retry` | `FavoriteRetryPage` | 复用 `QuestionRunner`，来源 `favorite-retry` |
 | `/report` | `ReportPage` | 章节统计表 + 知识点错误 Top + 薄弱章节卡片 + 清空数据入口 |
+| `/about` | `AboutPage` | 关于页：站点信息、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明；文案配置在 `src/content/about.ts` |
 
 **共享组件（`src/components/`）**
 
-- `AppShell`：顶部导航 + 内容容器（max-width 1200px）。
+- `AppShell`：顶部导航（7 个入口）+ 内容容器（max-width 1200px）。
+- `AboutPage`：站点信息与数据速览、创作者/测试人员致敬卡、励志语句墙、搞笑小故事、技术小档案与快捷入口；内容读取 `src/content/about.ts`。
 - `QuestionCard`：题干（Markdown/KaTeX 渲染）+ `AnswerInput`（单选/多选/判断/填空）+ 提交按钮；用于非主观题。
 - `SubjectiveCard`：主观题（简答/计算）题干 + 「显示答案/收起答案」（MarkdownView 渲染 `referenceAnswer`）+ 「加入错题本/移出错题本」+ 收藏按钮；错题重练场景提供「我已掌握，移出错题本」。
 - `MarkdownView`：`react-markdown` + remark-math + rehype-katex + rehype-sanitize 封装。
@@ -405,6 +407,7 @@ CopKnowledgeAide/
   - `QuestionRunner`：单选即时判分与小结、答错默认只展思路提示、填空题不判对错并列出用户答案与内置答案、数字快捷键作答与 ←/→ 切题。
   - `SubjectiveCard`：显示/收起参考答案与 `subjectiveViewed` 写入、手动加入/移出错题本与收藏、重练掌握移出。
   - `App`：题库按需加载后渲染首页空状态与继续练习入口。
+  - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口（61 条总测试）。
   - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
@@ -447,3 +450,4 @@ CopKnowledgeAide/
 5. 题库已改为按章异步加载（`src/content/index.ts` 的 `loadChapter` / `loadAllQuestions` + `App.tsx` 的 `BankGate`）：直接进入章节练习仅加载该章 chunk，其余页面加载全部 8 章；主 JS gzip 从 289.81 kB 降至 234.43 kB，8 个章节 chunk 合计约 61 kB gzip。
 6. 已固化题库审计脚本（`npm run audit:bank`）、组件/页面测试（Testing Library + jsdom）与统一验收入口（`npm run verify`），并新增 GitHub Actions CI（`.github/workflows/ci.yml`）。
 7. 填空题改为对照答案模式：不做答案校验、不计正确率/知识点/薄弱判定，不自动进错题本；提交后展示「你的答案 / 内置答案」并写入 `fillSubmitted` 计入进度；填空题在模拟考试中单列对照、不计分；持久化升级为 version 3，备份兼容 v1/v2。
+8. 新增「关于」页（`/about` + 顶部导航入口），展示站点初衷、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明与快捷入口；文案集中在 `src/content/about.ts`。

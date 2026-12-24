@@ -16,6 +16,7 @@
 - **学习报告**：章节进度、自动判分正确率、错题数、知识点错误 Top、薄弱章节（自动判分作答 ≥5 次且正确率 <60%）与「去加练」；填空对照与主观题看答案单列进度（仅计入进度，不计正确率、知识点 Top 与薄弱判定）。
 - **首页学习概览**：总览指标、薄弱章节摘要与「继续练习」卡片（优先恢复未交卷的模拟考试，否则回到最近练习的章节）。
 - **本地数据**：支持 JSON 备份导出 / 导入（兼容旧版 v1 / v2 备份）、清空全部数据（二次确认）。
+- **关于页**：展示站点初衷、创作者、致敬测试人员名单、计组主题励志语句、机房小故事、技术小档案与数据说明；文案集中在 `src/content/about.ts`，方便补充名单与故事。
 - **键盘快捷键**：自动判分题数字 / A–D 作答、Enter 提交，填空 Enter 提交，← / → 切题。
 
 ## 题库概览
@@ -59,7 +60,7 @@ npm run preview        # 预览构建产物（默认 http://localhost:4173）
 
 ## 测试与校验
 
-- `npm run test`：60 条 Vitest 测试（核心逻辑 51 条 + 组件与页面 9 条）。核心覆盖自动判分题判分（多选、填空/主观题不判分）、组卷配额、错题状态机、统计口径、规则版助手与备份导入（兼容 v1 / v2）；组件覆盖 `MarkdownView`（KaTeX 与 XSS 清理）、`QuestionRunner`（即时判分、答错默认折叠解析、填空题对照答案、快捷键）、`SubjectiveCard`（显示答案、手动错题/收藏与掌握移出）及 `App`（题库按需加载后首页空状态）。
+- `npm run test`：61 条 Vitest 测试（核心逻辑 51 条 + 组件与页面 10 条）。核心覆盖自动判分题判分（多选、填空/主观题不判分）、组卷配额、错题状态机、统计口径、规则版助手与备份导入（兼容 v1 / v2）；组件覆盖 `MarkdownView`（KaTeX 与 XSS 清理）、`QuestionRunner`（即时判分、答错默认折叠解析、填空题对照答案、快捷键）、`SubjectiveCard`（显示答案、手动错题/收藏与掌握移出）、`App`（题库按需加载后首页空状态）及 `AboutPage`（关于页内容与入口）。
 - `npm run validate:bank`：用 Zod 校验全部题目字段联动与 id 唯一性，并输出各章题量、题型、难度与知识点分布。
 - `npm run audit:bank`：检查全库 KaTeX 公式解析、未配对 `$`、占位/样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
 - `npm run verify`：本地与 CI 的统一验收入口（校验题库 → 内容审计 → 全部测试 → 类型检查与构建）。
@@ -74,11 +75,11 @@ raw/                        课程原始资料（只读，不随仓库提交）
 scripts/validate-bank.mjs   题库校验与分布统计脚本
 scripts/audit-bank.mjs      题库内容审计脚本（KaTeX / 提示 / 答案引用 / 重复题干）
 .github/workflows/ci.yml    GitHub Actions：npm run verify
-src/content/                章节配置、题目 Schema、标签与题库（bank/ch1..8.json）
+src/content/                章节配置、题目 Schema、标签、关于页文案与题库（bank/ch1..8.json）
 src/core/                   纯函数业务逻辑（grading / assembleExam / mistakeBook / stats / tutor）
 src/store/                  Zustand 持久化 store
 src/components/             通用组件（QuestionRunner / SubjectiveCard / LayeredHint 等）
-src/pages/                  路由页面（首页 / 章节 / 练习 / 考试 / 错题本 / 收藏 / 报告）
+src/pages/                  路由页面（首页 / 章节 / 练习 / 考试 / 错题本 / 收藏 / 报告 / 关于）
 src/hooks/ src/lib/         辅助 hooks 与工具（备份校验、格式化等）
 ```
 

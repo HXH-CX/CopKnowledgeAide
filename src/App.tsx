@@ -14,6 +14,7 @@ import { MistakeRetryPage } from './pages/MistakeRetryPage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { FavoriteRetryPage } from './pages/FavoriteRetryPage';
 import { ReportPage } from './pages/ReportPage';
+import { AboutPage } from './pages/AboutPage';
 
 function resolvePracticeChapter(pathname: string): number | null {
   const match = matchPath('/practice/:chapterId', pathname);
@@ -85,6 +86,7 @@ export function App() {
             <Route path="/favorites" element={<FavoritesPage />} />
             <Route path="/favorites/retry" element={<FavoriteRetryPage />} />
             <Route path="/report" element={<ReportPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Route>
