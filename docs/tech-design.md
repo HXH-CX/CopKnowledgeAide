@@ -408,7 +408,7 @@ CopKnowledgeAide/
   - `QuestionRunner`：单选即时判分与小结、答错默认只展思路提示、填空题不判对错并列出用户答案与内置答案、数字快捷键作答与 ←/→ 切题。
   - `SubjectiveCard`：显示/收起参考答案与 `subjectiveViewed` 写入、手动加入/移出错题本与收藏、重练掌握移出。
   - `App`：题库按需加载后渲染首页空状态与继续练习入口。
-  - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口（64 条总测试）。
+  - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口（66 条总测试）。
   - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
@@ -444,7 +444,7 @@ CopKnowledgeAide/
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 519 题（客观 420 + 主观 99，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 64 条全绿，`validate:bank`、`audit:bank` 与生产构建通过。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 519 题（客观 420 + 主观 99，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 66 条全绿，`validate:bank`、`audit:bank` 与生产构建通过。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片（`core/stats.ts` 的 `latestPractice`）：有未交卷模拟考试时优先恢复考试，否则回到最近作答或看答案的章节，无记录时引导选择章节。
