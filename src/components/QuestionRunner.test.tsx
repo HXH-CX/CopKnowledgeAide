@@ -10,11 +10,12 @@ import { QuestionRunner } from './QuestionRunner';
 
 function resetStore() {
   useAppStore.setState({
-    version: 2,
+    version: 3,
     answerLog: [],
     mistakes: {},
     favorites: [],
     subjectiveViewed: {},
+    fillSubmitted: {},
     activeExam: null,
     examRecords: [],
     settings: {},
@@ -79,6 +80,33 @@ describe('QuestionRunner', () => {
     const state = useAppStore.getState();
     expect(state.answerLog[0]).toMatchObject({ questionId: question.id, correct: false });
     expect(state.mistakes[question.id]).toMatchObject({ wrongCount: 1, streak: 0 });
+  });
+
+  it('填空题提交后不判对错，列出用户答案与内置答案并计入进度', async () => {
+    const user = userEvent.setup();
+    const question = getQuestionById('ch1-028');
+    expect(question?.type).toBe('fill');
+    if (!question) return;
+
+    renderRunner([question]);
+    await user.type(screen.getByRole('textbox'), '汇编');
+    await user.click(screen.getByRole('button', { name: '提交答案' }));
+
+    expect(screen.getByText('已提交，请对照内置答案')).toBeTruthy();
+    expect(screen.getByText(/你的答案：汇编/)).toBeTruthy();
+    expect(screen.getByText(/内置答案：/)).toBeTruthy();
+    expect((screen.getAllByText(question.answerDisplay ?? '').length)).toBeGreaterThan(0);
+    expect(screen.queryByText('回答正确')).toBeNull();
+    expect(screen.queryByText('回答错误')).toBeNull();
+
+    const state = useAppStore.getState();
+    expect(state.fillSubmitted[question.id]).toBeTypeOf('number');
+    expect(state.answerLog).toHaveLength(0);
+    expect(state.mistakes[question.id]).toBeUndefined();
+
+    await user.click(screen.getByRole('button', { name: '加入错题本' }));
+    expect(useAppStore.getState().mistakes[question.id]).toMatchObject({ manual: true, wrongCount: 0 });
+    expect(screen.getByRole('button', { name: '移出错题本' })).toBeTruthy();
   });
 
   it('支持数字快捷键作答与左右方向键切题', async () => {

@@ -21,16 +21,17 @@ export function HomePage() {
   const mistakes = useAppStore((state) => state.mistakes);
   const favorites = useAppStore((state) => state.favorites);
   const subjectiveViewed = useAppStore((state) => state.subjectiveViewed);
+  const fillSubmitted = useAppStore((state) => state.fillSubmitted);
   const activeExam = useAppStore((state) => state.activeExam);
   const source = useMemo(
-    () => ({ answerLog, mistakes, favorites, subjectiveViewed }),
-    [answerLog, mistakes, favorites, subjectiveViewed],
+    () => ({ answerLog, mistakes, favorites, subjectiveViewed, fillSubmitted }),
+    [answerLog, mistakes, favorites, subjectiveViewed, fillSubmitted],
   );
   const stats = useMemo(() => overview(source, QUESTIONS), [source]);
   const weak = useMemo(() => weakChapters(source, QUESTIONS), [source]);
   const recent = useMemo(
-    () => latestPractice({ answerLog, subjectiveViewed }, QUESTIONS),
-    [answerLog, subjectiveViewed],
+    () => latestPractice({ answerLog, subjectiveViewed, fillSubmitted }, QUESTIONS),
+    [answerLog, subjectiveViewed, fillSubmitted],
   );
   const recentChapter = recent ? getChapterById(recent.chapterId) : undefined;
   const recentQuestion = recent ? getQuestionById(recent.questionId) : undefined;
@@ -49,7 +50,7 @@ export function HomePage() {
             </span>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight">期末刷题，一章一章过</h1>
             <p className="mt-2 max-w-[560px] text-[15px] leading-relaxed text-ink-secondary">
-              按章节练习高频考点或组卷模拟考试，客观题即时判分并展示关键步骤与易错点，简答 / 计算题可自行作答后核对参考答案。错题、收藏与学习记录自动保存在本机浏览器中，无需登录。
+              按章节练习高频考点或组卷模拟考试，单选 / 多选 / 判断即时判分并展示关键步骤与易错点，填空题提交后对照内置答案，简答 / 计算题可自行作答后核对参考答案。错题、收藏与学习记录自动保存在本机浏览器中，无需登录。
             </p>
             <div className="mt-6 flex items-center gap-4">
               <Link
@@ -139,7 +140,7 @@ export function HomePage() {
           <div>
             <h2 className="text-lg font-semibold">学习概览</h2>
             <p className="mt-1 text-sm text-ink-secondary">
-              数据来自本机全部作答记录，实时更新；正确率与薄弱章节仅统计客观题。
+              数据来自本机全部作答记录，实时更新；正确率与薄弱章节仅统计自动判分题（单选 / 多选 / 判断）。
             </p>
           </div>
         </div>
@@ -157,18 +158,19 @@ export function HomePage() {
               <span className="text-sm font-normal text-ink-secondary"> / {QUESTIONS.length}</span>
             </div>
             <div className="mt-1 text-xs text-ink-secondary">
-              累计作答 {stats.attempts} 次
+              自动判分作答 {stats.attempts} 次
+              {stats.fillTotal > 0 ? ` · 填空对照 ${stats.fillSubmittedTotal} 题` : ''}
               {stats.subjectiveTotal > 0 ? ` · 大题看答案 ${stats.subjectiveViewedTotal} 题` : ''}
             </div>
           </Link>
           <div className="rounded-card border border-line bg-surface p-5 shadow-card">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-ink-secondary">客观题正确率</span>
+              <span className="text-sm text-ink-secondary">自动判分正确率</span>
               <Target size={18} className="text-primary" />
             </div>
             <div className="mt-2 text-2xl font-semibold">{formatPercent(stats.accuracy)}</div>
             <div className="mt-1 text-xs text-ink-secondary">
-              答对 {stats.correctAttempts} 次 · 共作答 {stats.attempts} 次
+              答对 {stats.correctAttempts} 次 · 共作答 {stats.attempts} 次（不含填空）
             </div>
           </div>
           <Link
@@ -201,7 +203,7 @@ export function HomePage() {
           <div>
             <h2 className="text-lg font-semibold">薄弱章节</h2>
             <p className="mt-1 text-sm text-ink-secondary">
-              章节作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%
+              自动判分题章节作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%
               时标记为薄弱章节，点击「去加练」直接进入该章练习。
             </p>
           </div>
@@ -241,7 +243,7 @@ export function HomePage() {
           <div className="flex items-center gap-2.5 rounded-card border border-line bg-surface px-5 py-4 text-sm text-ink-secondary shadow-card">
             <CheckCircle2 size={18} className="shrink-0 text-success" />
             {stats.attempts === 0
-              ? '还没有作答记录，完成几次练习后这里会提示需要重点加练的章节。'
+              ? '还没有自动判分题作答记录，完成几次练习后这里会提示需要重点加练的章节。'
               : '当前没有薄弱章节，继续保持。'}
           </div>
         )}

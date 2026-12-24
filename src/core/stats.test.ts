@@ -12,9 +12,9 @@ import {
 } from './stats';
 
 const bank = [
-  { id: 'ch1-001', chapterId: 1, topics: ['补码', '溢出'] },
-  { id: 'ch1-002', chapterId: 1, topics: ['补码'] },
-  { id: 'ch2-001', chapterId: 2, topics: ['Cache'] },
+  { id: 'ch1-001', chapterId: 1, type: 'single', topics: ['补码', '溢出'] },
+  { id: 'ch1-002', chapterId: 1, type: 'judge', topics: ['补码'] },
+  { id: 'ch2-001', chapterId: 2, type: 'multiple', topics: ['Cache'] },
 ] as Question[];
 
 type LogEntry = StatsSource['answerLog'][number];
@@ -27,8 +27,9 @@ function source(
   entries: LogEntry[],
   mistakes: Record<string, unknown> = {},
   subjectiveViewed: Record<string, number> = {},
+  fillSubmitted: Record<string, number> = {},
 ): StatsSource {
-  return { answerLog: entries, mistakes, favorites: [], subjectiveViewed };
+  return { answerLog: entries, mistakes, favorites: [], subjectiveViewed, fillSubmitted };
 }
 
 describe('stats.overview', () => {
@@ -43,6 +44,8 @@ describe('stats.overview', () => {
       objectiveTotal: 3,
       subjectiveTotal: 0,
       subjectiveViewedTotal: 0,
+      fillTotal: 0,
+      fillSubmittedTotal: 0,
     });
   });
 
@@ -74,6 +77,7 @@ describe('stats.overview', () => {
       mistakes: { 'ch9-999': {} },
       favorites: ['ch9-999'],
       subjectiveViewed: { 'ch9-999': 1 },
+      fillSubmitted: { 'ch9-999': 1 },
     };
     const result = overview(state, bank);
     expect(result.uniqueDoneTotal).toBe(0);
@@ -97,6 +101,8 @@ describe('stats.chapterStats', () => {
         mistakeCount: 0,
         subjectiveTotal: 0,
         subjectiveViewed: 0,
+        fillTotal: 0,
+        fillSubmitted: 0,
       },
       {
         chapterId: 2,
@@ -108,6 +114,8 @@ describe('stats.chapterStats', () => {
         mistakeCount: 0,
         subjectiveTotal: 0,
         subjectiveViewed: 0,
+        fillTotal: 0,
+        fillSubmitted: 0,
       },
     ]);
   });
@@ -173,6 +181,8 @@ describe('stats.chapterStats', () => {
       mistakeCount: 1,
       subjectiveTotal: 1,
       subjectiveViewed: 1,
+      fillTotal: 0,
+      fillSubmitted: 0,
     });
     expect(rows[1]).toMatchObject({
       chapterId: 2,
@@ -184,48 +194,81 @@ describe('stats.chapterStats', () => {
       mistakeCount: 0,
       subjectiveTotal: 2,
       subjectiveViewed: 1,
+      fillTotal: 0,
+      fillSubmitted: 0,
     });
+    expect(weakChapters(state, mixedBank)).toEqual([]);
+    expect(topicStats(state, mixedBank)).toEqual([]);
+  });
+
+  it('填空题提交计入进度与填空进度，不计作答次数、正确率、知识点与薄弱判定', () => {
+    const mixedBank = [
+      ...bank,
+      { id: 'ch1-004', chapterId: 1, type: 'fill', topics: ['填空'] },
+    ] as Question[];
+    const state = source(
+      [log('ch1-001', 1, true), log('ch1-004', 1, false)],
+      {},
+      {},
+      { 'ch1-004': 300, 'ch9-999': 400 },
+    );
+    const rows = chapterStats(state, mixedBank);
+    expect(rows[0]).toMatchObject({
+      chapterId: 1,
+      total: 3,
+      uniqueDone: 2,
+      attempts: 1,
+      correctAttempts: 1,
+      accuracy: 1,
+      fillTotal: 1,
+      fillSubmitted: 1,
+    });
+    expect(rows[1]).toMatchObject({ chapterId: 2, fillTotal: 0, fillSubmitted: 0, attempts: 0 });
     expect(weakChapters(state, mixedBank)).toEqual([]);
     expect(topicStats(state, mixedBank)).toEqual([]);
   });
 });
 
-describe('stats.overview 主观题口径', () => {
+describe('stats.overview 主观题与填空口径', () => {
   const mixedBank = [
     ...bank,
     { id: 'ch1-003', chapterId: 1, type: 'short', topics: ['简答'] },
+    { id: 'ch1-004', chapterId: 1, type: 'fill', topics: ['填空'] },
     { id: 'ch2-002', chapterId: 2, type: 'calc', topics: ['计算'] },
   ] as Question[];
 
-  it('看答案进度计入已做题数，正确率只按客观题作答记录计算', () => {
+  it('看答案与填空进度计入已做题数，正确率只按自动判分题作答记录计算', () => {
     const state: StatsSource = {
-      answerLog: [log('ch1-001', 1, true), log('ch1-003', 1, false)],
+      answerLog: [log('ch1-001', 1, true), log('ch1-003', 1, false), log('ch1-004', 1, false)],
       mistakes: {
         'ch1-001': { wrongCount: 1, streak: 0, firstWrongAt: 1, lastWrongAt: 1 },
         'ch1-003': { wrongCount: 0, streak: 0, firstWrongAt: 1, lastWrongAt: 1, manual: true },
       },
       favorites: ['ch1-003'],
       subjectiveViewed: { 'ch1-003': 100, 'ch9-999': 200 },
+      fillSubmitted: { 'ch1-004': 150, 'ch9-999': 250 },
     };
     const result = overview(state, mixedBank);
-    expect(result.uniqueDoneTotal).toBe(2);
+    expect(result.uniqueDoneTotal).toBe(3);
     expect(result.attempts).toBe(1);
     expect(result.correctAttempts).toBe(1);
     expect(result.accuracy).toBe(1);
     expect(result.mistakeCount).toBe(2);
     expect(result.favoriteCount).toBe(1);
-    expect(result.objectiveTotal).toBe(3);
+    expect(result.objectiveTotal).toBe(4);
     expect(result.subjectiveTotal).toBe(2);
     expect(result.subjectiveViewedTotal).toBe(1);
+    expect(result.fillTotal).toBe(1);
+    expect(result.fillSubmittedTotal).toBe(1);
   });
 });
 
 describe('stats.weakChapters', () => {
   const weakBank = [
-    { id: 'ch1-001', chapterId: 1, topics: ['A'] },
-    { id: 'ch2-001', chapterId: 2, topics: ['B'] },
-    { id: 'ch3-001', chapterId: 3, topics: ['C'] },
-    { id: 'ch4-001', chapterId: 4, topics: ['D'] },
+    { id: 'ch1-001', chapterId: 1, type: 'single', topics: ['A'] },
+    { id: 'ch2-001', chapterId: 2, type: 'single', topics: ['B'] },
+    { id: 'ch3-001', chapterId: 3, type: 'single', topics: ['C'] },
+    { id: 'ch4-001', chapterId: 4, type: 'single', topics: ['D'] },
   ] as Question[];
 
   function repeated(questionId: string, chapterId: number, correctCount: number, wrongCount: number): LogEntry[] {
@@ -260,13 +303,14 @@ describe('stats.latestPractice', () => {
   const mixedBank = [
     ...bank,
     { id: 'ch1-003', chapterId: 1, type: 'short', topics: ['简答'] },
+    { id: 'ch2-002', chapterId: 2, type: 'fill', topics: ['填空'] },
   ] as Question[];
 
   it('无记录时返回 null', () => {
-    expect(latestPractice({ answerLog: [], subjectiveViewed: {} }, mixedBank)).toBeNull();
+    expect(latestPractice({ answerLog: [], subjectiveViewed: {}, fillSubmitted: {} }, mixedBank)).toBeNull();
   });
 
-  it('取作答与看答案中时间最新的一条', () => {
+  it('取作答、填空提交与看答案中时间最新的一条', () => {
     const source = {
       answerLog: [
         { questionId: 'ch1-001', ts: 100 },
@@ -274,12 +318,19 @@ describe('stats.latestPractice', () => {
         { questionId: 'ch1-002', ts: 200 },
       ],
       subjectiveViewed: { 'ch1-003': 250 },
+      fillSubmitted: {},
     };
     expect(latestPractice(source, mixedBank)).toEqual({
       questionId: 'ch2-001',
       chapterId: 2,
       kind: 'objective',
       ts: 300,
+    });
+    expect(latestPractice({ ...source, fillSubmitted: { 'ch2-002': 350 } }, mixedBank)).toEqual({
+      questionId: 'ch2-002',
+      chapterId: 2,
+      kind: 'objective',
+      ts: 350,
     });
     expect(
       latestPractice({ ...source, subjectiveViewed: { 'ch1-003': 400 } }, mixedBank),
@@ -294,6 +345,7 @@ describe('stats.latestPractice', () => {
         { questionId: 'ch1-001', ts: 100 },
       ],
       subjectiveViewed: { 'ch1-001': 950, 'ch9-999': 999 },
+      fillSubmitted: { 'ch1-001': 950, 'ch2-002': 50, 'ch9-999': 999 },
     };
     expect(latestPractice(source, mixedBank)).toEqual({
       questionId: 'ch1-001',
@@ -326,6 +378,7 @@ describe('stats.topicStats', () => {
     const syntheticBank = Array.from({ length: 12 }, (_, index) => ({
       id: `q${index}`,
       chapterId: 1,
+      type: 'single',
       topics: [`T${index}`],
     })) as Question[];
     const entries: LogEntry[] = [];
@@ -344,8 +397,8 @@ describe('stats.topicStats', () => {
     expect(result.map((row) => row.topic)).not.toContain('T0');
 
     const tieBank = [
-      { id: 'tie-a', chapterId: 1, topics: ['错误多但正确率稍高'] },
-      { id: 'tie-b', chapterId: 1, topics: ['错误相同但正确率更低'] },
+      { id: 'tie-a', chapterId: 1, type: 'single', topics: ['错误多但正确率稍高'] },
+      { id: 'tie-b', chapterId: 1, type: 'single', topics: ['错误相同但正确率更低'] },
     ] as Question[];
     const tieState = source([
       log('tie-a', 1, true),

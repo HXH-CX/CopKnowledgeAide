@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { PersistedState } from '../store/useAppStore';
 
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 const userAnswerSchema = z.union([z.string(), z.array(z.string()), z.boolean()]);
 
@@ -72,9 +72,23 @@ const examRecordSchema = z
   })
   .strict();
 
-const backupV2Schema = z
+const backupV3Schema = z
   .object({
     version: z.literal(BACKUP_VERSION),
+    answerLog: z.array(answerLogEntrySchema),
+    mistakes: z.record(z.string(), mistakeEntryV2Schema),
+    favorites: z.array(z.string().min(1)),
+    subjectiveViewed: z.record(z.string(), z.number().int().nonnegative()),
+    fillSubmitted: z.record(z.string(), z.number().int().nonnegative()),
+    activeExam: examSessionSchema.nullable(),
+    examRecords: z.array(examRecordSchema),
+    settings: z.record(z.string(), z.never()),
+  })
+  .strict();
+
+const backupV2Schema = z
+  .object({
+    version: z.literal(2),
     answerLog: z.array(answerLogEntrySchema),
     mistakes: z.record(z.string(), mistakeEntryV2Schema),
     favorites: z.array(z.string().min(1)),
@@ -104,6 +118,7 @@ export function buildBackup(state: PersistedState): PersistedState {
     mistakes: state.mistakes,
     favorites: state.favorites,
     subjectiveViewed: state.subjectiveViewed,
+    fillSubmitted: state.fillSubmitted,
     activeExam: state.activeExam,
     examRecords: state.examRecords,
     settings: {},
@@ -121,7 +136,7 @@ export function parseBackup(text: string): PersistedState {
   } catch {
     throw new Error('文件不是有效的 JSON');
   }
-  const current = backupV2Schema.safeParse(raw);
+  const current = backupV3Schema.safeParse(raw);
   if (current.success) {
     const data = current.data;
     return {
@@ -130,6 +145,22 @@ export function parseBackup(text: string): PersistedState {
       mistakes: data.mistakes,
       favorites: data.favorites,
       subjectiveViewed: data.subjectiveViewed,
+      fillSubmitted: data.fillSubmitted,
+      activeExam: data.activeExam,
+      examRecords: data.examRecords,
+      settings: {},
+    };
+  }
+  const v2 = backupV2Schema.safeParse(raw);
+  if (v2.success) {
+    const data = v2.data;
+    return {
+      version: BACKUP_VERSION,
+      answerLog: data.answerLog,
+      mistakes: data.mistakes,
+      favorites: data.favorites,
+      subjectiveViewed: data.subjectiveViewed,
+      fillSubmitted: {},
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},
@@ -144,6 +175,7 @@ export function parseBackup(text: string): PersistedState {
       mistakes: data.mistakes,
       favorites: data.favorites,
       subjectiveViewed: {},
+      fillSubmitted: {},
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},

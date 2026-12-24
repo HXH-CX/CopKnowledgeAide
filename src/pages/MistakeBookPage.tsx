@@ -4,7 +4,7 @@ import { Inbox, PlayCircle, Trash2 } from 'lucide-react';
 import { CHAPTERS, getChapterById } from '../content/chapters';
 import { getQuestionById } from '../content';
 import { TYPE_LABELS } from '../content/labels';
-import { isSubjectiveType } from '../content/schema';
+import { isManualMistakeType } from '../content/schema';
 import { useAppStore, type MistakeEntry } from '../store/useAppStore';
 import { Badge } from '../components/Badge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -58,7 +58,7 @@ export function MistakeBookPage() {
         <div>
           <h1 className="text-2xl font-semibold">错题本</h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            答错的客观题会自动收录，在错题重练中连续答对 2 次自动移出；简答 / 计算题可在练习或收藏重练中手动加入，重练时点「我已掌握，移出错题本」移出。
+            答错的自动判分题（单选 / 多选 / 判断）会自动收录，在错题重练中连续答对 2 次自动移出；填空题与简答 / 计算题不自动判分，可在练习或收藏重练中手动加入，重练时点「我已掌握，移出错题本」移出。
           </p>
         </div>
         <button type="button" onClick={startRetry} disabled={visible.length === 0} className={PRIMARY_BTN}>
@@ -93,7 +93,7 @@ export function MistakeBookPage() {
           </div>
           <h2 className="text-lg font-semibold">错题本还是空的</h2>
           <p className="mt-2 text-sm text-ink-secondary">
-            在章节练习或模拟考试中答错的客观题会自动收录到这里；简答 / 计算题可看完参考答案后手动加入，方便二轮集中回刷。
+            在章节练习或模拟考试中答错的自动判分题会自动收录到这里；填空题与简答 / 计算题可核对答案后手动加入，方便二轮集中回刷。
           </p>
           <Link to="/practice" className={cn(PRIMARY_BTN, 'mt-5')}>
             去章节练习
@@ -132,7 +132,7 @@ export function MistakeBookPage() {
             <div className="mt-4 space-y-3">
               {visible.map(({ question, record }) => {
                 const chapter = getChapterById(question.chapterId);
-                const subjective = isSubjectiveType(question.type);
+                const manual = isManualMistakeType(question.type);
                 return (
                   <article
                     key={question.id}
@@ -147,7 +147,7 @@ export function MistakeBookPage() {
                               {chapter.label} {chapter.title}
                             </Badge>
                           )}
-                          {subjective ? (
+                          {manual ? (
                             <Badge tone="primary">手动加入</Badge>
                           ) : (
                             <>
@@ -188,7 +188,7 @@ export function MistakeBookPage() {
         title="移出错题本？"
         description={
           pendingEntry
-            ? isSubjectiveType(pendingEntry.question.type)
+            ? isManualMistakeType(pendingEntry.question.type)
               ? `移出后「${pendingEntry.question.id}」将不再出现在错题本，需要时可在练习或收藏重练中重新手动加入。`
               : `移出后「${pendingEntry.question.id}」的连对记录会被清除，以后再次答错会重新收录。`
             : '移出后该题的连对记录会被清除。'

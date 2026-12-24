@@ -103,7 +103,7 @@ export function ExamSetupPage() {
     <div className="mx-auto max-w-[960px]">
       <h1 className="text-2xl font-semibold">模拟考试</h1>
       <p className="mt-1 text-sm text-ink-secondary">
-        勾选章节模块、选择题量与时长，一键生成一份随机模拟卷。模拟考试仅从客观题中抽题，简答 / 计算题不参与组卷。
+        勾选章节模块、选择题量与时长，一键生成一份随机模拟卷。模拟考试从单选 / 多选 / 判断 / 填空中抽题，简答 / 计算题不参与组卷；其中填空题交卷后对照内置答案、不计分。
       </p>
 
       <div className="mt-5 rounded-card border border-line bg-surface p-6 shadow-card">

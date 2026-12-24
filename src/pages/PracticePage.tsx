@@ -130,7 +130,7 @@ export function PracticePage() {
               ))}
             </div>
             <p className="mt-2.5 text-xs text-ink-secondary">
-              当前筛选下共 {filtered.length} 题。客观题提交后即时判分；简答 / 计算题不自动判分，先独立作答，再点「显示答案」核对参考答案，可手动加入错题本或收藏。
+              当前筛选下共 {filtered.length} 题。单选 / 多选 / 判断提交后即时判分；填空题提交后列出你的答案与内置答案自行核对；简答 / 计算题不自动判分，先独立作答，再点「显示答案」核对参考答案。填空与简答 / 计算题均可手动加入错题本或收藏。
             </p>
           </section>
         </div>

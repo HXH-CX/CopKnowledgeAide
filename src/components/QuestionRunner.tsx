@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ListChecks, RotateCcw, XCircle } from 'lucide-react';
-import { isSubjectiveType, type Question } from '../content/schema';
+import { isAutoGradedType, isFillType, isSubjectiveType, type Question } from '../content/schema';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
 import type { UserAnswer } from '../core/grading';
 import { useAppStore, type AnswerSource } from '../store/useAppStore';
@@ -15,7 +15,7 @@ import { SubjectiveCard } from './SubjectiveCard';
 
 interface Attempt {
   userAnswer: UserAnswer;
-  correct: boolean;
+  correct: boolean | null;
   mastered?: boolean;
 }
 
@@ -29,32 +29,40 @@ interface QuestionRunnerProps {
 
 export function QuestionRunner({ questions, source, title, backHref, backLabel }: QuestionRunnerProps) {
   const submitAnswer = useAppStore((state) => state.submitAnswer);
+  const markFillSubmitted = useAppStore((state) => state.markFillSubmitted);
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<'running' | 'summary'>('running');
   const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
   const [viewedIds, setViewedIds] = useState<Record<string, boolean>>({});
-  const [subjectiveMastered, setSubjectiveMastered] = useState<Record<string, boolean>>({});
+  const [selfMastered, setSelfMastered] = useState<Record<string, boolean>>({});
 
   const total = questions.length;
   const current = questions[index];
   const attempt = current ? attempts[current.id] : undefined;
 
   const stats = useMemo(() => {
-    const answered = questions.filter((q) => Boolean(attempts[q.id])).length;
-    const correct = questions.filter((q) => attempts[q.id]?.correct).length;
-    const viewed = questions.filter((q) => isSubjectiveType(q.type) && viewedIds[q.id]).length;
+    const autoQuestions = questions.filter((q) => isAutoGradedType(q.type));
+    const fillTotal = questions.filter((q) => isFillType(q.type)).length;
     const subjectiveTotal = questions.filter((q) => isSubjectiveType(q.type)).length;
-    return { answered, correct, wrong: answered - correct, viewed, subjectiveTotal };
+    const gradedAnswered = autoQuestions.filter((q) => Boolean(attempts[q.id])).length;
+    const correct = autoQuestions.filter((q) => attempts[q.id]?.correct === true).length;
+    const fillSubmitted = questions.filter((q) => isFillType(q.type) && Boolean(attempts[q.id])).length;
+    const viewed = questions.filter((q) => isSubjectiveType(q.type) && viewedIds[q.id]).length;
+    return { gradedAnswered, correct, wrong: gradedAnswered - correct, fillTotal, fillSubmitted, viewed, subjectiveTotal };
   }, [questions, attempts, viewedIds]);
 
   const wrongQuestions = useMemo(
-    () => questions.filter((q) => attempts[q.id] && !attempts[q.id].correct),
+    () => questions.filter((q) => attempts[q.id] && attempts[q.id].correct === false),
     [questions, attempts],
   );
   const masteredCount = useMemo(
     () =>
-      questions.filter((q) => attempts[q.id]?.mastered || (isSubjectiveType(q.type) && subjectiveMastered[q.id])).length,
-    [questions, attempts, subjectiveMastered],
+      questions.filter(
+        (q) =>
+          attempts[q.id]?.mastered ||
+          ((isFillType(q.type) || isSubjectiveType(q.type)) && selfMastered[q.id]),
+      ).length,
+    [questions, attempts, selfMastered],
   );
 
   useEffect(() => {
@@ -87,6 +95,11 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
 
   const handleSubmit = (userAnswer: UserAnswer) => {
     if (attempt) return;
+    if (isFillType(current.type)) {
+      markFillSubmitted(current.id);
+      setAttempts((prev) => ({ ...prev, [current.id]: { userAnswer, correct: null } }));
+      return;
+    }
     const { correct, mastered } = submitAnswer({
       questionId: current.id,
       chapterId: current.chapterId,
@@ -106,7 +119,7 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
   const restart = () => {
     setAttempts({});
     setViewedIds({});
-    setSubjectiveMastered({});
+    setSelfMastered({});
     setIndex(0);
     setPhase('running');
   };
@@ -115,8 +128,8 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
     setViewedIds((prev) => (prev[questionId] ? prev : { ...prev, [questionId]: true }));
   };
 
-  const handleSubjectiveMaster = (questionId: string) => {
-    setSubjectiveMastered((prev) => ({ ...prev, [questionId]: true }));
+  const handleSelfMaster = (questionId: string) => {
+    setSelfMastered((prev) => ({ ...prev, [questionId]: true }));
   };
 
   const jumpTo = (questionId: string) => {
@@ -128,7 +141,22 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
   };
 
   if (phase === 'summary') {
-    const accuracy = stats.answered > 0 ? Math.round((stats.correct / stats.answered) * 100) : 0;
+    const accuracy = stats.gradedAnswered > 0 ? Math.round((stats.correct / stats.gradedAnswered) * 100) : 0;
+    const summaryCards = [
+      ...(stats.gradedAnswered > 0
+        ? [
+            { label: '答对', value: `${stats.correct} 题`, tone: 'success' as const },
+            { label: '答错', value: `${stats.wrong} 题`, tone: 'danger' as const },
+            { label: '正确率', value: `${accuracy}%`, tone: 'primary' as const },
+          ]
+        : []),
+      ...(stats.fillTotal > 0
+        ? [{ label: '填空已对照', value: `${stats.fillSubmitted} 题`, tone: 'primary' as const }]
+        : []),
+      ...(stats.subjectiveTotal > 0
+        ? [{ label: '主观题已看答案', value: `${stats.viewed} 题`, tone: 'primary' as const }]
+        : []),
+    ];
     return (
       <div className="mx-auto max-w-[760px]">
         <div className="rounded-card border border-line bg-surface p-8 text-center shadow-card">
@@ -138,36 +166,25 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
           <h1 className="text-xl font-semibold">{title} · 练习小结</h1>
           <p className="mt-1 text-sm text-ink-secondary">
             本次共 {total} 题
-            {stats.subjectiveTotal === 0
-              ? `，已作答 ${stats.answered} 题`
-              : stats.answered > 0
-                ? `，客观题已作答 ${stats.answered} 题`
-                : ''}
+            {stats.gradedAnswered > 0 ? `，自动判分题已答 ${stats.gradedAnswered} 题` : ''}
+            {stats.fillTotal > 0 ? `，填空题已对照 ${stats.fillSubmitted} 题` : ''}
             {stats.subjectiveTotal > 0 ? `，主观题已看答案 ${stats.viewed} 题` : ''}
           </p>
           {masteredCount > 0 && (
             <p className="mt-2 text-sm font-medium text-success">已掌握并移出错题本 {masteredCount} 题</p>
           )}
-          {stats.answered > 0 ? (
-            <>
-              <div className={cn('mt-6 grid gap-4', stats.subjectiveTotal > 0 ? 'grid-cols-4' : 'grid-cols-3')}>
-                <Stat label="答对" value={`${stats.correct} 题`} tone="success" />
-                <Stat label="答错" value={`${stats.wrong} 题`} tone="danger" />
-                <Stat label="正确率" value={`${accuracy}%`} tone="primary" />
-                {stats.subjectiveTotal > 0 && (
-                  <Stat label="主观题已看答案" value={`${stats.viewed} 题`} tone="primary" />
-                )}
-              </div>
-              {stats.subjectiveTotal > 0 && (
-                <p className="mt-2 text-xs text-ink-secondary">主观题仅记录看答案进度，不计入答对 / 正确率。</p>
-              )}
-            </>
-          ) : (
-            <div className="mt-6 flex justify-center">
-              <div className="w-56">
-                <Stat label="主观题已看答案" value={`${stats.viewed} 题`} tone="primary" />
-              </div>
-            </div>
+          <div
+            className="mt-6 grid gap-4"
+            style={{ gridTemplateColumns: `repeat(${Math.max(summaryCards.length, 1)}, minmax(0, 1fr))` }}
+          >
+            {summaryCards.map((card) => (
+              <Stat key={card.label} label={card.label} value={card.value} tone={card.tone} />
+            ))}
+          </div>
+          {(stats.fillTotal > 0 || stats.subjectiveTotal > 0) && (
+            <p className="mt-2 text-xs text-ink-secondary">
+              填空题与主观题仅记录完成进度，不计入自动判分正确率。
+            </p>
           )}
           <div className="mt-7 flex items-center justify-center gap-3">
             {wrongQuestions.length > 0 && (
@@ -236,7 +253,8 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
             第 <span className="font-semibold text-primary">{index + 1}</span> / {total} 题
           </div>
           <div className="mt-1 text-xs text-ink-secondary">
-            已答 {stats.answered} 题 · 答对 {stats.correct} 题
+            判分题已答 {stats.gradedAnswered} 题 · 答对 {stats.correct} 题
+            {stats.fillTotal > 0 ? ` · 填空对照 ${stats.fillSubmitted} 题` : ''}
             {stats.subjectiveTotal > 0 ? ` · 看答案 ${stats.viewed} 题` : ''}
           </div>
         </div>
@@ -263,9 +281,9 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
             key={current.id}
             question={current}
             retryMode={source === 'mistake-retry'}
-            mastered={Boolean(subjectiveMastered[current.id])}
+            mastered={Boolean(selfMastered[current.id])}
             onReveal={handleSubjectiveReveal}
-            onMaster={handleSubjectiveMaster}
+            onMaster={handleSelfMaster}
           />
         ) : (
           <QuestionCard
@@ -285,7 +303,10 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
           question={current}
           userAnswer={attempt.userAnswer}
           correct={attempt.correct}
-          mastered={attempt.mastered}
+          mastered={Boolean(attempt.mastered || (isFillType(current.type) && selfMastered[current.id]))}
+          manualMistake={isFillType(current.type)}
+          retryMode={source === 'mistake-retry'}
+          onMaster={() => handleSelfMaster(current.id)}
         />
       )}
 

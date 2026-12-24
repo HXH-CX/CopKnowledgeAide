@@ -14,6 +14,18 @@ export function isSubjectiveType(type: QuestionType): type is SubjectiveType {
   return type === 'short' || type === 'calc';
 }
 
+export function isFillType(type: QuestionType): type is 'fill' {
+  return type === 'fill';
+}
+
+export function isAutoGradedType(type: QuestionType): type is 'single' | 'multiple' | 'judge' {
+  return type === 'single' || type === 'multiple' || type === 'judge';
+}
+
+export function isManualMistakeType(type: QuestionType): boolean {
+  return type === 'fill' || isSubjectiveType(type);
+}
+
 export interface QuestionOption {
   key: OptionKey;
   text: string;

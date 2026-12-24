@@ -13,20 +13,23 @@ export function ChapterListPage() {
   const mistakes = useAppStore((state) => state.mistakes);
   const favorites = useAppStore((state) => state.favorites);
   const subjectiveViewed = useAppStore((state) => state.subjectiveViewed);
+  const fillSubmitted = useAppStore((state) => state.fillSubmitted);
 
   const statByChapter = useMemo(() => {
     const map = new Map<number, ChapterStat>();
-    for (const stat of chapterStats({ answerLog, mistakes, favorites, subjectiveViewed }, QUESTIONS)) {
+    for (const stat of chapterStats({ answerLog, mistakes, favorites, subjectiveViewed, fillSubmitted }, QUESTIONS)) {
       map.set(stat.chapterId, stat);
     }
     return map;
-  }, [answerLog, mistakes, favorites, subjectiveViewed]);
+  }, [answerLog, mistakes, favorites, subjectiveViewed, fillSubmitted]);
 
   return (
     <div>
       <div className="mb-6">
         <h1 className="text-2xl font-semibold">章节练习</h1>
-        <p className="mt-1 text-sm text-ink-secondary">按教材第 1–8 章逐章练习，可选择顺序或随机出题，并按题型筛选。</p>
+        <p className="mt-1 text-sm text-ink-secondary">
+          按教材第 1–8 章逐章练习，可选择顺序或随机出题，并按题型筛选。进度含自动判分题作答、填空题提交与主观题看答案。
+        </p>
       </div>
       <div className="grid grid-cols-4 gap-4">
         {CHAPTERS.map((chapter) => {
@@ -40,6 +43,8 @@ export function ChapterListPage() {
             mistakeCount: 0,
             subjectiveTotal: 0,
             subjectiveViewed: 0,
+            fillTotal: 0,
+            fillSubmitted: 0,
           };
           const progress = stat.total > 0 ? stat.uniqueDone / stat.total : 0;
           const weak =
@@ -60,7 +65,7 @@ export function ChapterListPage() {
                   <span>
                     已做 {stat.uniqueDone} / {stat.total} 题
                   </span>
-                  <span>作答 {stat.attempts} 次</span>
+                  <span>自动判分作答 {stat.attempts} 次</span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
                   <div
@@ -83,6 +88,18 @@ export function ChapterListPage() {
                     题
                   </span>
                 </div>
+                {stat.fillTotal > 0 && (
+                  <div className="flex items-center justify-between text-xs text-ink-secondary">
+                    <span>填空（对照答案）</span>
+                    <span>
+                      已提交{' '}
+                      <span className={cn('font-medium', stat.fillSubmitted > 0 ? 'text-primary' : 'text-ink')}>
+                        {stat.fillSubmitted}
+                      </span>{' '}
+                      / {stat.fillTotal} 题
+                    </span>
+                  </div>
+                )}
                 {stat.subjectiveTotal > 0 && (
                   <div className="flex items-center justify-between text-xs text-ink-secondary">
                     <span>大题（简答/计算）</span>

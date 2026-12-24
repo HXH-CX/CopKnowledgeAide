@@ -72,7 +72,7 @@ export function ExamPage() {
           </Link>
           <h1 className="mt-1 text-xl font-semibold">模拟考试</h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            共 {total} 题 · 已答 {answeredCount} 题 · 交卷后统一判分
+            共 {total} 题 · 已答 {answeredCount} 题 · 交卷后自动判分题统一判分，填空题对照内置答案
           </p>
         </div>
         <div

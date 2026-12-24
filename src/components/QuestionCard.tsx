@@ -228,7 +228,7 @@ export function QuestionCard({
           </div>
           {!submitted && (
             <p className="mt-2 text-xs text-ink-secondary">
-              {live ? '填写后自动保存，交卷前可随时修改。' : '填空题忽略大小写、空格与全半角差异。'}
+              {live ? '填写后自动保存，交卷前可随时修改。' : '填空题不自动判分，提交后对照内置答案自行核对。'}
             </p>
           )}
         </form>

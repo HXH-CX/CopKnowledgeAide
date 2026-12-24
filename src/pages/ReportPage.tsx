@@ -29,6 +29,7 @@ export function ReportPage() {
   const mistakes = useAppStore((state) => state.mistakes);
   const favorites = useAppStore((state) => state.favorites);
   const subjectiveViewed = useAppStore((state) => state.subjectiveViewed);
+  const fillSubmitted = useAppStore((state) => state.fillSubmitted);
   const examRecords = useAppStore((state) => state.examRecords);
   const activeExam = useAppStore((state) => state.activeExam);
   const importBackup = useAppStore((state) => state.importBackup);
@@ -39,14 +40,14 @@ export function ReportPage() {
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const report = useMemo(() => {
-    const source = { answerLog, mistakes, favorites, subjectiveViewed };
+    const source = { answerLog, mistakes, favorites, subjectiveViewed, fillSubmitted };
     return {
       overview: overview(source, QUESTIONS),
       chapters: chapterStats(source, QUESTIONS),
       weak: weakChapters(source, QUESTIONS),
       topics: topicStats(source, QUESTIONS),
     };
-  }, [answerLog, mistakes, favorites, subjectiveViewed]);
+  }, [answerLog, mistakes, favorites, subjectiveViewed, fillSubmitted]);
 
   const weakIds = new Set(report.weak.map((row) => row.chapterId));
   const chapterRows = CHAPTERS.map((chapter) => {
@@ -63,6 +64,8 @@ export function ReportPage() {
         mistakeCount: 0,
         subjectiveTotal: 0,
         subjectiveViewed: 0,
+        fillTotal: 0,
+        fillSubmitted: 0,
       },
     };
   });
@@ -71,6 +74,7 @@ export function ReportPage() {
     Object.keys(mistakes).length > 0 ||
     favorites.length > 0 ||
     Object.keys(subjectiveViewed).length > 0 ||
+    Object.keys(fillSubmitted).length > 0 ||
     examRecords.length > 0 ||
     activeExam !== null;
 
@@ -97,7 +101,7 @@ export function ReportPage() {
       importBackup(data);
       setNotice({
         tone: 'success',
-        text: `已导入学习数据：作答记录 ${data.answerLog.length} 条、错题 ${Object.keys(data.mistakes).length} 道、收藏 ${data.favorites.length} 题、大题看答案 ${Object.keys(data.subjectiveViewed).length} 题。`,
+        text: `已导入学习数据：作答记录 ${data.answerLog.length} 条、错题 ${Object.keys(data.mistakes).length} 道、收藏 ${data.favorites.length} 题、填空对照 ${Object.keys(data.fillSubmitted).length} 题、大题看答案 ${Object.keys(data.subjectiveViewed).length} 题。`,
       });
     } catch (error) {
       setNotice({ tone: 'danger', text: `导入失败：${error instanceof Error ? error.message : '未知错误'}` });
@@ -115,7 +119,7 @@ export function ReportPage() {
       <div>
         <h1 className="text-2xl font-semibold">学习报告</h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          基于本机全部作答记录（章节练习、模拟考试、错题重练、收藏重练）实时统计；正确率、知识点 Top 与薄弱章节仅统计客观题，简答 / 计算题单列看答案进度。
+          基于本机全部作答记录（章节练习、模拟考试、错题重练、收藏重练）实时统计；正确率、知识点 Top 与薄弱章节仅统计自动判分题（单选 / 多选 / 判断），填空题与简答 / 计算题单列核对进度。
         </p>
       </div>
 
@@ -144,14 +148,16 @@ export function ReportPage() {
         </div>
       )}
 
-      {report.overview.attempts === 0 && report.overview.subjectiveViewedTotal === 0 ? (
+      {report.overview.attempts === 0 &&
+      report.overview.subjectiveViewedTotal === 0 &&
+      report.overview.fillSubmittedTotal === 0 ? (
         <div className="mt-6 rounded-card border border-line bg-surface p-10 text-center shadow-card">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
             <BarChart3 size={24} />
           </div>
           <h2 className="text-lg font-semibold">还没有学习数据</h2>
           <p className="mt-2 text-sm text-ink-secondary">
-            完成章节练习、查看大题参考答案或参加模拟考试后，这里会生成章节进度与正确率、大题看答案进度、知识点错误 Top 与薄弱章节推荐。
+            完成章节练习、提交填空题、查看大题参考答案或参加模拟考试后，这里会生成章节进度与正确率、填空对照与大题看答案进度、知识点错误 Top 与薄弱章节推荐。
           </p>
           <Link to="/practice" className={cn(PRIMARY_BTN, 'mt-5')}>
             去章节练习
@@ -159,6 +165,36 @@ export function ReportPage() {
         </div>
       ) : (
         <>
+          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold">填空题对照进度</h2>
+                <p className="mt-1 text-sm text-ink-secondary">
+                  填空题不自动判分：提交后列出你的答案与内置答案，计入进度，不计正确率、知识点 Top 与薄弱判定。
+                </p>
+              </div>
+              <div className="text-right">
+                <div className="text-2xl font-semibold text-primary">
+                  {report.overview.fillSubmittedTotal}
+                  <span className="text-sm font-normal text-ink-secondary"> / {report.overview.fillTotal}</span>
+                </div>
+                <div className="text-xs text-ink-secondary">已提交 / 填空总数</div>
+              </div>
+            </div>
+            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-line">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{
+                  width: `${
+                    report.overview.fillTotal > 0
+                      ? Math.round((report.overview.fillSubmittedTotal / report.overview.fillTotal) * 100)
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </section>
+
           <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -193,7 +229,7 @@ export function ReportPage() {
             <div className="mb-4">
               <h2 className="text-lg font-semibold">薄弱章节</h2>
               <p className="mt-1 text-sm text-ink-secondary">
-                章节作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%
+                自动判分题章节作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%
                 时判定为薄弱章节，点击「去加练」直接进入该章练习。
               </p>
             </div>
@@ -241,7 +277,7 @@ export function ReportPage() {
             ) : (
               <div className="flex items-center gap-2.5 rounded-card border border-line bg-surface px-5 py-4 text-sm text-ink-secondary shadow-card">
                 <CheckCircle2 size={18} className="shrink-0 text-success" />
-                当前没有薄弱章节：暂无同时满足“作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于{' '}
+                当前没有薄弱章节：暂无同时满足“自动判分题作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于{' '}
                 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%”的章节。
               </div>
             )}
@@ -250,16 +286,17 @@ export function ReportPage() {
           <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
             <h2 className="text-base font-semibold">章节维度</h2>
             <p className="mt-1 text-sm text-ink-secondary">
-              正确率 = 答对次数 ÷ 总作答次数（仅客观题）；进度 = 已做过的不同题目数 ÷ 章节总题数（含主观题看答案）。
+              正确率 = 答对次数 ÷ 总作答次数（仅单选 / 多选 / 判断）；进度 = 已做过的不同题目数 ÷ 章节总题数（含填空提交与主观题看答案）。
             </p>
             <table className="mt-4 w-full text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-secondary">
                   <th className="py-2 font-medium">章节</th>
-                  <th className="w-48 py-2 font-medium">进度（已做 / 总题）</th>
-                  <th className="w-28 py-2 font-medium">大题看答案</th>
-                  <th className="w-20 py-2 font-medium">作答次数</th>
-                  <th className="w-40 py-2 font-medium">正确率</th>
+                  <th className="w-44 py-2 font-medium">进度（已做 / 总题）</th>
+                  <th className="w-24 py-2 font-medium">填空对照</th>
+                  <th className="w-24 py-2 font-medium">大题看答案</th>
+                  <th className="w-20 py-2 font-medium">自动判分作答</th>
+                  <th className="w-36 py-2 font-medium">正确率</th>
                   <th className="w-16 py-2 font-medium">错题数</th>
                 </tr>
               </thead>
@@ -289,6 +326,9 @@ export function ReportPage() {
                             {stat.uniqueDone} / {stat.total}
                           </span>
                         </div>
+                      </td>
+                      <td className="py-3 text-xs tabular-nums text-ink-secondary">
+                        {stat.fillSubmitted} / {stat.fillTotal}
                       </td>
                       <td className="py-3 text-xs tabular-nums text-ink-secondary">
                         {stat.subjectiveViewed} / {stat.subjectiveTotal}
@@ -325,7 +365,7 @@ export function ReportPage() {
           <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
             <h2 className="text-base font-semibold">知识点错误 Top</h2>
             <p className="mt-1 text-sm text-ink-secondary">
-              按知识点标签聚合客观题作答；仅纳入作答次数 ≥ 3 的知识点，按错误次数降序展示前 10 个。
+              按知识点标签聚合自动判分题作答；仅纳入作答次数 ≥ 3 的知识点，按错误次数降序展示前 10 个。
             </p>
             {report.topics.length > 0 ? (
               <table className="mt-4 w-full text-sm">
@@ -418,7 +458,7 @@ export function ReportPage() {
       <ConfirmDialog
         open={confirmClear}
         title="清空全部学习数据？"
-        description="将清除全部作答记录、错题本、收藏、主观题看答案进度、考试记录与未完成的考试，且无法恢复。建议先导出备份。"
+        description="将清除全部作答记录、错题本、收藏、填空对照进度、主观题看答案进度、考试记录与未完成的考试，且无法恢复。建议先导出备份。"
         confirmLabel="确认清空"
         danger
         onConfirm={handleClear}

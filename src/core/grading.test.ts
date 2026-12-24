@@ -1,19 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { correctOptionKeys, formatUserAnswer, judge, normalizeFill, type GradableQuestion } from './grading';
+import { correctOptionKeys, formatUserAnswer, judge, type GradableQuestion } from './grading';
 
 const single: GradableQuestion = { type: 'single', answer: 'B' };
 const multiple: GradableQuestion = { type: 'multiple', answer: ['A', 'C'] };
 const judgeQ: GradableQuestion = { type: 'judge', answer: true };
-const fill: GradableQuestion = { type: 'fill', acceptedAnswers: ['地址码', '地址字段', '0.3'] };
-
-describe('normalizeFill', () => {
-  it('去除首尾及中间空白、转小写、全角转半角', () => {
-    expect(normalizeFill('  BF 400000H ')).toBe('bf400000h');
-    expect(normalizeFill('地址  码')).toBe('地址码');
-    expect(normalizeFill('０．３')).toBe('0.3');
-    expect(normalizeFill('\u3000Abc\u3000')).toBe('abc');
-  });
-});
+const fill: GradableQuestion = { type: 'fill' };
 
 describe('judge', () => {
   it('单选题：仅选对正确 key 才判对', () => {
@@ -38,20 +29,10 @@ describe('judge', () => {
     expect(judge(judgeQ, '对')).toBe(false);
   });
 
-  it('填空题：忽略大小写、空白与全半角差异，任一可接受答案匹配即判对', () => {
-    expect(judge(fill, '地址码')).toBe(true);
-    expect(judge(fill, ' 地址 字段 ')).toBe(true);
-    expect(judge(fill, '地址')).toBe(false);
-    expect(judge(fill, '0.30')).toBe(false);
+  it('填空题与主观题不参与自动判分，恒判错', () => {
+    expect(judge(fill, '地址码')).toBe(false);
+    expect(judge(fill, ' 地址 字段 ')).toBe(false);
     expect(judge(fill, '')).toBe(false);
-    expect(judge(fill, false)).toBe(false);
-  });
-
-  it('填空题：只有空白输入视为未作答判错', () => {
-    expect(judge({ type: 'fill', acceptedAnswers: [''] }, '   ')).toBe(false);
-  });
-
-  it('主观题（简答/计算）不参与自动判分，恒判错', () => {
     expect(judge({ type: 'short' }, '任意作答')).toBe(false);
     expect(judge({ type: 'calc' }, '任意作答')).toBe(false);
   });

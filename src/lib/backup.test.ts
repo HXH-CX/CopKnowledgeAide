@@ -3,7 +3,7 @@ import type { PersistedState } from '../store/useAppStore';
 import { BACKUP_VERSION, buildBackup, parseBackup, serializeBackup } from './backup';
 
 const sample: PersistedState = {
-  version: 2,
+  version: 3,
   answerLog: [
     { questionId: 'ch1-001', chapterId: 1, correct: true, source: 'practice', ts: 1700000000000 },
     { questionId: 'ch2-001', chapterId: 2, correct: false, source: 'exam', ts: 1700000001000 },
@@ -14,6 +14,7 @@ const sample: PersistedState = {
   },
   favorites: ['ch1-001', 'ch2-061'],
   subjectiveViewed: { 'ch2-061': 1700000004000 },
+  fillSubmitted: { 'ch1-028': 1700000004500 },
   activeExam: {
     id: 'exam-active',
     chapterIds: [1, 2],
@@ -50,16 +51,17 @@ describe('backup', () => {
     expect(parseBackup(text)).toEqual(sample);
     expect(buildBackup(sample)).toEqual(sample);
     expect(JSON.parse(text).version).toBe(BACKUP_VERSION);
-    expect(BACKUP_VERSION).toBe(2);
+    expect(BACKUP_VERSION).toBe(3);
   });
 
   it('接受空的学习数据', () => {
     const empty: PersistedState = {
-      version: 2,
+      version: 3,
       answerLog: [],
       mistakes: {},
       favorites: [],
       subjectiveViewed: {},
+      fillSubmitted: {},
       activeExam: null,
       examRecords: [],
       settings: {},
@@ -67,7 +69,18 @@ describe('backup', () => {
     expect(parseBackup(serializeBackup(empty))).toEqual(empty);
   });
 
-  it('兼容导入 v1 备份：升级为 v2 并补空的主观题看答案记录', () => {
+  it('兼容导入 v2 备份：升级为 v3 并补空的填空对照记录', () => {
+    const v2 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
+    delete v2.fillSubmitted;
+    v2.version = 2;
+    const parsed = parseBackup(JSON.stringify(v2));
+    expect(parsed).toEqual({
+      ...sample,
+      fillSubmitted: {},
+    });
+  });
+
+  it('兼容导入 v1 备份：升级为 v3 并补空的主观题与填空记录', () => {
     const v1 = {
       version: 1,
       answerLog: [{ questionId: 'ch1-001', chapterId: 1, correct: true, source: 'practice', ts: 1 }],
@@ -79,11 +92,12 @@ describe('backup', () => {
     };
     const parsed = parseBackup(JSON.stringify(v1));
     expect(parsed).toEqual({
-      version: 2,
+      version: 3,
       answerLog: v1.answerLog,
       mistakes: v1.mistakes,
       favorites: v1.favorites,
       subjectiveViewed: {},
+      fillSubmitted: {},
       activeExam: null,
       examRecords: [],
       settings: {},
@@ -115,7 +129,7 @@ describe('backup', () => {
     expect(() => parseBackup(JSON.stringify({ ...base, settings: { apiKey: 'x' } }))).toThrow(
       '数据结构不符合备份格式',
     );
-    expect(() => parseBackup(JSON.stringify({ ...base, version: 2, subjectiveViewed: undefined }))).toThrow(
+    expect(() => parseBackup(JSON.stringify({ ...base, version: 3, fillSubmitted: undefined }))).toThrow(
       '数据结构不符合备份格式',
     );
   });

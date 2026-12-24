@@ -1,10 +1,11 @@
-import { isSubjectiveType, type Question } from '../content/schema';
+import { isAutoGradedType, isFillType, isSubjectiveType, type Question } from '../content/schema';
 
 export interface StatsSource {
   answerLog: readonly { questionId: string; chapterId: number; correct: boolean }[];
   mistakes: Readonly<Record<string, unknown>>;
   favorites: readonly string[];
   subjectiveViewed: Readonly<Record<string, number>>;
+  fillSubmitted: Readonly<Record<string, number>>;
 }
 
 export interface OverviewStats {
@@ -17,6 +18,8 @@ export interface OverviewStats {
   objectiveTotal: number;
   subjectiveTotal: number;
   subjectiveViewedTotal: number;
+  fillTotal: number;
+  fillSubmittedTotal: number;
 }
 
 export interface ChapterStat {
@@ -29,6 +32,8 @@ export interface ChapterStat {
   mistakeCount: number;
   subjectiveTotal: number;
   subjectiveViewed: number;
+  fillTotal: number;
+  fillSubmitted: number;
 }
 
 export interface TopicStat {
@@ -48,6 +53,7 @@ export const TOPIC_TOP_LIMIT = 10;
 export interface RecentPracticeSource {
   answerLog: readonly { questionId: string; ts: number }[];
   subjectiveViewed: Readonly<Record<string, number>>;
+  fillSubmitted: Readonly<Record<string, number>>;
 }
 
 export interface RecentPractice {
@@ -60,19 +66,25 @@ export interface RecentPractice {
 export function latestPractice(source: RecentPracticeSource, bank: readonly Question[]): RecentPractice | null {
   const byId = new Map(bank.map((question) => [question.id, question]));
   let latest: RecentPractice | null = null;
+  const consider = (question: Question, kind: RecentPractice['kind'], ts: number) => {
+    if (!latest || ts > latest.ts) {
+      latest = { questionId: question.id, chapterId: question.chapterId, kind, ts };
+    }
+  };
   for (const entry of source.answerLog) {
     const question = byId.get(entry.questionId);
     if (!question || isSubjectiveType(question.type)) continue;
-    if (!latest || entry.ts > latest.ts) {
-      latest = { questionId: question.id, chapterId: question.chapterId, kind: 'objective', ts: entry.ts };
-    }
+    consider(question, 'objective', entry.ts);
+  }
+  for (const [questionId, ts] of Object.entries(source.fillSubmitted)) {
+    const question = byId.get(questionId);
+    if (!question || !isFillType(question.type)) continue;
+    consider(question, 'objective', ts);
   }
   for (const [questionId, ts] of Object.entries(source.subjectiveViewed)) {
     const question = byId.get(questionId);
     if (!question || !isSubjectiveType(question.type)) continue;
-    if (!latest || ts > latest.ts) {
-      latest = { questionId: question.id, chapterId: question.chapterId, kind: 'subjective', ts };
-    }
+    consider(question, 'subjective', ts);
   }
   return latest;
 }
@@ -86,8 +98,20 @@ function collectLoggedQuestions(state: StatsSource, bank: readonly Question[]): 
   const byId = new Map(bank.map((question) => [question.id, question]));
   return state.answerLog.flatMap((entry) => {
     const question = byId.get(entry.questionId);
-    return question && !isSubjectiveType(question.type) ? [{ question, correct: entry.correct }] : [];
+    return question && isAutoGradedType(question.type) ? [{ question, correct: entry.correct }] : [];
   });
+}
+
+function submittedFillIds(state: StatsSource, bank: readonly Question[]): Set<string> {
+  const fillIds = new Set(bank.filter((question) => isFillType(question.type)).map((question) => question.id));
+  const ids = new Set<string>();
+  for (const questionId of Object.keys(state.fillSubmitted)) {
+    if (fillIds.has(questionId)) ids.add(questionId);
+  }
+  for (const entry of state.answerLog) {
+    if (fillIds.has(entry.questionId)) ids.add(entry.questionId);
+  }
+  return ids;
 }
 
 function viewedSubjectiveIds(state: StatsSource, bank: readonly Question[]): string[] {
@@ -100,12 +124,13 @@ function viewedSubjectiveIds(state: StatsSource, bank: readonly Question[]): str
 export function overview(state: StatsSource, bank: readonly Question[]): OverviewStats {
   const validIds = new Set(bank.map((question) => question.id));
   const logged = collectLoggedQuestions(state, bank);
-  const objectiveDone = new Set(logged.map((item) => item.question.id));
+  const fillDone = submittedFillIds(state, bank);
   const viewed = viewedSubjectiveIds(state, bank);
+  const doneIds = new Set([...logged.map((item) => item.question.id), ...fillDone, ...viewed]);
   const correctAttempts = logged.filter((item) => item.correct).length;
   const attempts = logged.length;
   return {
-    uniqueDoneTotal: new Set([...objectiveDone, ...viewed]).size,
+    uniqueDoneTotal: doneIds.size,
     attempts,
     correctAttempts,
     accuracy: attempts > 0 ? correctAttempts / attempts : null,
@@ -114,6 +139,8 @@ export function overview(state: StatsSource, bank: readonly Question[]): Overvie
     objectiveTotal: bank.filter((question) => !isSubjectiveType(question.type)).length,
     subjectiveTotal: bank.filter((question) => isSubjectiveType(question.type)).length,
     subjectiveViewedTotal: viewed.length,
+    fillTotal: bank.filter((question) => isFillType(question.type)).length,
+    fillSubmittedTotal: fillDone.size,
   };
 }
 
@@ -124,6 +151,7 @@ export function chapterStats(state: StatsSource, bank: readonly Question[]): Cha
     if (existing) {
       existing.total += 1;
       if (isSubjectiveType(question.type)) existing.subjectiveTotal += 1;
+      if (isFillType(question.type)) existing.fillTotal += 1;
     } else {
       rows.set(question.chapterId, {
         chapterId: question.chapterId,
@@ -135,6 +163,8 @@ export function chapterStats(state: StatsSource, bank: readonly Question[]): Cha
         mistakeCount: 0,
         subjectiveTotal: isSubjectiveType(question.type) ? 1 : 0,
         subjectiveViewed: 0,
+        fillTotal: isFillType(question.type) ? 1 : 0,
+        fillSubmitted: 0,
       });
     }
   }
@@ -158,6 +188,15 @@ export function chapterStats(state: StatsSource, bank: readonly Question[]): Cha
   }
 
   const byId = new Map(bank.map((question) => [question.id, question]));
+  for (const questionId of submittedFillIds(state, bank)) {
+    const question = byId.get(questionId);
+    if (!question) continue;
+    const row = rows.get(question.chapterId);
+    if (!row) continue;
+    row.fillSubmitted += 1;
+    addDone(question.chapterId, question.id);
+  }
+
   for (const questionId of Object.keys(state.subjectiveViewed)) {
     const question = byId.get(questionId);
     if (!question || !isSubjectiveType(question.type)) continue;

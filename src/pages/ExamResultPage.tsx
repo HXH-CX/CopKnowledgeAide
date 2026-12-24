@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Info, RotateCcw, Trophy } from 'lucide-react'
 import { CHAPTERS, getChapterById } from '../content/chapters';
 import { getQuestionById } from '../content';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
+import { isAutoGradedType, isFillType } from '../content/schema';
 import { useAppStore } from '../store/useAppStore';
 import { Badge } from '../components/Badge';
 import { ExplanationPanel } from '../components/ExplanationPanel';
@@ -22,11 +23,15 @@ export function ExamResultPage() {
     return question ? [{ result, question }] : [];
   });
 
-  const accuracy = record.totalCount > 0 ? record.correctCount / record.totalCount : 0;
-  const wrongCount = record.totalCount - record.correctCount;
+  const gradedItems = items.filter(({ question }) => isAutoGradedType(question.type));
+  const fillCount = items.filter(({ question }) => isFillType(question.type)).length;
+  const autoTotal = gradedItems.length;
+  const autoCorrect = gradedItems.filter(({ result }) => result.correct).length;
+  const accuracy = autoTotal > 0 ? autoCorrect / autoTotal : null;
+  const wrongCount = autoTotal - autoCorrect;
 
   const chapterRows = CHAPTERS.map((chapter) => {
-    const list = items.filter((item) => item.question.chapterId === chapter.id);
+    const list = gradedItems.filter((item) => item.question.chapterId === chapter.id);
     if (list.length === 0) return null;
     const correct = list.filter((item) => item.result.correct).length;
     return { chapter, total: list.length, correct, accuracy: correct / list.length };
@@ -42,21 +47,26 @@ export function ExamResultPage() {
               模拟考试结果
             </span>
             <h1 className="mt-3 text-2xl font-semibold">
-              答对 {record.correctCount} / {record.totalCount} 题
+              自动判分答对 {autoCorrect} / {autoTotal} 题
             </h1>
             <p className="mt-2 text-sm text-ink-secondary">
               交卷时间：{new Date(record.submittedAt).toLocaleString('zh-CN', { hour12: false })} · 用时{' '}
               {formatClock(record.usedSec)} / 考试时长 {formatClock(record.durationSec)}
             </p>
+            {fillCount > 0 && (
+              <p className="mt-1 text-xs text-ink-secondary">
+                本场共 {items.length} 题，其中 {fillCount} 道填空题仅对照内置答案，不计入得分与正确率。
+              </p>
+            )}
           </div>
           <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full bg-primary-soft text-primary">
-            <span className="text-xl font-semibold">{Math.round(accuracy * 100)}%</span>
+            <span className="text-xl font-semibold">{formatPercent(accuracy)}</span>
             <span className="text-[11px]">正确率</span>
           </div>
         </div>
 
         <div className="mt-6 grid grid-cols-3 gap-4">
-          <ResultStat label="答对题数" value={`${record.correctCount} / ${record.totalCount} 题`} tone="success" />
+          <ResultStat label="答对题数" value={`${autoCorrect} / ${autoTotal} 题`} tone="success" />
           <ResultStat label="正确率" value={formatPercent(accuracy)} tone="primary" />
           <ResultStat label="用时" value={formatClock(record.usedSec)} tone="neutral" />
         </div>
@@ -64,13 +74,15 @@ export function ExamResultPage() {
         <div
           className={cn(
             'mt-5 flex items-center gap-2 rounded-btn px-4 py-3 text-sm',
-            wrongCount > 0 ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success',
+            wrongCount > 0 || autoTotal === 0 ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success',
           )}
         >
-          {wrongCount > 0 ? <Info size={16} /> : <CheckCircle2 size={16} />}
-          {wrongCount > 0
-            ? `已收入错题本 ${wrongCount} 题，可在错题本中集中重练。`
-            : '本次全部答对，没有新增错题。'}
+          {wrongCount > 0 || autoTotal === 0 ? <Info size={16} /> : <CheckCircle2 size={16} />}
+          {autoTotal === 0
+            ? '本场没有自动判分题，请逐题对照内置答案自查。'
+            : wrongCount > 0
+              ? `自动判分题答错 ${wrongCount} 题，已收入错题本，可在错题本中集中重练。`
+              : '自动判分题全部答对，没有新增错题。'}
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -91,47 +103,52 @@ export function ExamResultPage() {
       </section>
 
       <section className="mt-5 rounded-card border border-line bg-surface p-6 shadow-card">
-        <h2 className="text-base font-semibold">各章节正确率</h2>
-        <table className="mt-2 w-full text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-xs text-ink-secondary">
-              <th className="py-2 font-medium">章节</th>
-              <th className="w-20 py-2 font-medium">题数</th>
-              <th className="w-20 py-2 font-medium">答对</th>
-              <th className="w-60 py-2 font-medium">正确率</th>
-            </tr>
-          </thead>
-          <tbody>
-            {chapterRows.map(({ chapter, total, correct, accuracy: chapterAccuracy }) => (
-              <tr key={chapter.id} className="border-b border-line last:border-0">
-                <td className="py-2.5">
-                  {chapter.label} {chapter.title}
-                </td>
-                <td className="py-2.5">{total}</td>
-                <td className="py-2.5">{correct}</td>
-                <td className="py-2.5">
-                  <div className="flex items-center gap-3">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-                      <div
-                        className="h-full rounded-full bg-primary"
-                        style={{ width: `${Math.round(chapterAccuracy * 100)}%` }}
-                      />
-                    </div>
-                    <span className="w-10 text-right text-xs font-medium">
-                      {formatPercent(chapterAccuracy)}
-                    </span>
-                  </div>
-                </td>
+        <h2 className="text-base font-semibold">各章节自动判分正确率</h2>
+        <p className="mt-1 text-xs text-ink-secondary">仅统计单选 / 多选 / 判断，不含填空题。</p>
+        {chapterRows.length === 0 ? (
+          <p className="mt-4 text-sm text-ink-secondary">本次没有自动判分题。</p>
+        ) : (
+          <table className="mt-2 w-full text-sm">
+            <thead>
+              <tr className="border-b border-line text-left text-xs text-ink-secondary">
+                <th className="py-2 font-medium">章节</th>
+                <th className="w-20 py-2 font-medium">判分题数</th>
+                <th className="w-20 py-2 font-medium">答对</th>
+                <th className="w-60 py-2 font-medium">正确率</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {chapterRows.map(({ chapter, total, correct, accuracy: chapterAccuracy }) => (
+                <tr key={chapter.id} className="border-b border-line last:border-0">
+                  <td className="py-2.5">
+                    {chapter.label} {chapter.title}
+                  </td>
+                  <td className="py-2.5">{total}</td>
+                  <td className="py-2.5">{correct}</td>
+                  <td className="py-2.5">
+                    <div className="flex items-center gap-3">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${Math.round(chapterAccuracy * 100)}%` }}
+                        />
+                      </div>
+                      <span className="w-10 text-right text-xs font-medium">
+                        {formatPercent(chapterAccuracy)}
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
 
       <section className="mt-7">
         <h2 className="text-lg font-semibold">逐题回顾</h2>
         <p className="mt-1 text-sm text-ink-secondary">
-          共 {items.length} 题，含你的作答、正确答案与详细解析，可逐题收藏。
+          共 {items.length} 题，含你的作答、内置答案 / 正确答案与详细解析，可逐题收藏。
         </p>
         <div className="mt-4 space-y-6">
           {items.map(({ result, question }, index) => {
@@ -141,9 +158,13 @@ export function ExamResultPage() {
                 <article className="rounded-card border border-line bg-surface p-6 shadow-card">
                   <div className="mb-4 flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-primary">第 {index + 1} 题</span>
-                    <Badge tone={result.correct ? 'success' : 'danger'}>
-                      {result.correct ? '回答正确' : '回答错误'}
-                    </Badge>
+                    {isFillType(question.type) ? (
+                      <Badge tone="primary">对照答案（不计分）</Badge>
+                    ) : (
+                      <Badge tone={result.correct ? 'success' : 'danger'}>
+                        {result.correct ? '回答正确' : '回答错误'}
+                      </Badge>
+                    )}
                     <Badge tone="primary">{TYPE_LABELS[question.type]}</Badge>
                     <Badge>{DIFFICULTY_LABELS[question.difficulty]}</Badge>
                     {chapter && (
@@ -158,7 +179,7 @@ export function ExamResultPage() {
                 <ExplanationPanel
                   question={question}
                   userAnswer={result.userAnswer}
-                  correct={result.correct}
+                  correct={isAutoGradedType(question.type) ? result.correct : null}
                   hintMode="review"
                 />
               </div>

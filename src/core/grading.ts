@@ -2,15 +2,7 @@ import type { Question } from '../content/schema';
 
 export type UserAnswer = string | string[] | boolean;
 
-export type GradableQuestion = Pick<Question, 'type' | 'answer' | 'acceptedAnswers'>;
-
-export function normalizeFill(input: string): string {
-  return input
-    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
-    .replace(/\u3000/g, ' ')
-    .replace(/\s+/g, '')
-    .toLowerCase();
-}
+export type GradableQuestion = Pick<Question, 'type' | 'answer'>;
 
 export function judge(question: GradableQuestion, userAnswer: UserAnswer): boolean {
   switch (question.type) {
@@ -28,12 +20,7 @@ export function judge(question: GradableQuestion, userAnswer: UserAnswer): boole
     }
     case 'judge':
       return typeof userAnswer === 'boolean' && userAnswer === question.answer;
-    case 'fill': {
-      if (typeof userAnswer !== 'string') return false;
-      const normalized = normalizeFill(userAnswer);
-      if (!normalized) return false;
-      return (question.acceptedAnswers ?? []).some((item) => normalizeFill(item) === normalized);
-    }
+    case 'fill':
     case 'short':
     case 'calc':
       return false;

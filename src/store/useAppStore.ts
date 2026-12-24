@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { getQuestionById, QUESTIONS } from '../content';
-import { isSubjectiveType } from '../content/schema';
+import { isFillType, isManualMistakeType, isSubjectiveType } from '../content/schema';
 import { assembleExam } from '../core/assembleExam';
 import { judge, type UserAnswer } from '../core/grading';
 import {
@@ -55,17 +55,18 @@ export interface ExamRecord {
 }
 
 export interface PersistedState {
-  version: 2;
+  version: 3;
   answerLog: AnswerLogEntry[];
   mistakes: Record<string, MistakeEntry>;
   favorites: string[];
   subjectiveViewed: Record<string, number>;
+  fillSubmitted: Record<string, number>;
   activeExam: ExamSession | null;
   examRecords: ExamRecord[];
   settings: Record<string, never>;
 }
 
-export const PERSIST_VERSION = 2;
+export const PERSIST_VERSION = 3;
 export const ANSWER_LOG_LIMIT = 5000;
 
 interface StartExamInput {
@@ -94,6 +95,7 @@ interface AppStore extends PersistedState {
   restoreMistake: (questionId: string, record: MistakeEntry) => void;
   addManualMistake: (questionId: string) => void;
   markSubjectiveViewed: (questionId: string) => void;
+  markFillSubmitted: (questionId: string) => void;
   startExam: (input: StartExamInput) => string;
   setExamAnswer: (questionId: string, answer: UserAnswer) => void;
   toggleExamMark: (questionId: string) => void;
@@ -105,11 +107,12 @@ interface AppStore extends PersistedState {
 
 function initialState(): PersistedState {
   return {
-    version: 2,
+    version: 3,
     answerLog: [],
     mistakes: {},
     favorites: [],
     subjectiveViewed: {},
+    fillSubmitted: {},
     activeExam: null,
     examRecords: [],
     settings: {},
@@ -174,7 +177,7 @@ export const useAppStore = create<AppStore>()(
       },
       addManualMistake: (questionId) => {
         const question = getQuestionById(questionId);
-        if (!question || !isSubjectiveType(question.type)) return;
+        if (!question || !isManualMistakeType(question.type)) return;
         set((state) => ({
           mistakes: addManualMistakeToMap(state.mistakes, questionId, Date.now()),
         }));
@@ -184,6 +187,13 @@ export const useAppStore = create<AppStore>()(
         if (!question || !isSubjectiveType(question.type)) return;
         set((state) => ({
           subjectiveViewed: { ...state.subjectiveViewed, [questionId]: Date.now() },
+        }));
+      },
+      markFillSubmitted: (questionId) => {
+        const question = getQuestionById(questionId);
+        if (!question || !isFillType(question.type)) return;
+        set((state) => ({
+          fillSubmitted: { ...state.fillSubmitted, [questionId]: Date.now() },
         }));
       },
       startExam: ({ chapterIds, count, durationSec }) => {
@@ -237,6 +247,7 @@ export const useAppStore = create<AppStore>()(
           const logEntries: AnswerLogEntry[] = [];
           const answers: Record<string, UserAnswer> = {};
           let mistakes = state.mistakes;
+          let fillSubmitted = state.fillSubmitted;
           let correctCount = 0;
 
           for (const questionId of exam.questionIds) {
@@ -244,8 +255,15 @@ export const useAppStore = create<AppStore>()(
             if (!question) continue;
             const rawAnswer = exam.answers[questionId];
             const userAnswer = rawAnswer ?? null;
-            const correct = rawAnswer !== undefined && judge(question, rawAnswer);
             if (rawAnswer !== undefined) answers[questionId] = rawAnswer;
+            if (isFillType(question.type)) {
+              if (rawAnswer !== undefined) {
+                fillSubmitted = { ...fillSubmitted, [questionId]: submittedAt };
+              }
+              results.push({ questionId, correct: false, userAnswer });
+              continue;
+            }
+            const correct = rawAnswer !== undefined && judge(question, rawAnswer);
             results.push({ questionId, correct, userAnswer });
             if (correct) {
               correctCount += 1;
@@ -281,6 +299,7 @@ export const useAppStore = create<AppStore>()(
           return {
             answerLog,
             mistakes,
+            fillSubmitted,
             examRecords: [...state.examRecords, record],
             activeExam: null,
           };
@@ -293,7 +312,7 @@ export const useAppStore = create<AppStore>()(
         set(initialState());
       },
       importBackup: (data) => {
-        set({ ...initialState(), ...data, version: 2, settings: {} });
+        set({ ...initialState(), ...data, version: 3, settings: {} });
       },
     }),
     {
@@ -302,10 +321,12 @@ export const useAppStore = create<AppStore>()(
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState, version) => {
         const state = (persistedState ?? {}) as Partial<Omit<AppStore, 'version'>>;
-        if (version < 2) {
-          return { ...state, version: 2, subjectiveViewed: {} } as AppStore;
-        }
-        return { ...state, version: 2 } as AppStore;
+        return {
+          ...state,
+          version: 3,
+          subjectiveViewed: version < 2 ? {} : (state.subjectiveViewed ?? {}),
+          fillSubmitted: state.fillSubmitted ?? {},
+        } as AppStore;
       },
       partialize: (state): PersistedState => ({
         version: state.version,
@@ -313,6 +334,7 @@ export const useAppStore = create<AppStore>()(
         mistakes: state.mistakes,
         favorites: state.favorites,
         subjectiveViewed: state.subjectiveViewed,
+        fillSubmitted: state.fillSubmitted,
         activeExam: state.activeExam,
         examRecords: state.examRecords,
         settings: state.settings,
