@@ -141,9 +141,10 @@ src/content/
   index.ts           // import.meta.glob 汇总 + 校验 + 导出
 ```
 
-- `index.ts` 用 `import.meta.glob('./bank/ch*.json', { eager: true })` 汇总为 `Question[]`，并派生 `questionsByChapter`、`byId` 索引。
+- `index.ts` 用 `import.meta.glob('./bank/ch*.json', { import: 'default' })` 按章注册加载器，由 `loadChapter` / `loadAllQuestions` 异步加载并校验后按章序重建 `QUESTIONS`、`questionsByChapter` 与 `byId` 索引。
 - 开发模式校验失败直接 `throw`（带题目 id 与字段路径）；生产模式记录 `console.error` 并跳过非法题。
 - `npm run validate:bank`（`scripts/validate-bank.mjs`，用 `tsx` 运行）对 `bank/*.json` 全量校验并输出每章题量、题型/难度分布统计，录题后必跑。
+- `npm run audit:bank`（`scripts/audit-bank.mjs`，用 `tsx` 运行）额外审计 KaTeX 公式解析、未配对 `$`、占位/样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
 
 ### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`，数据结构 version 2）
 
@@ -396,6 +397,13 @@ CopKnowledgeAide/
   - `backup`：v2 导出导入、v1 兼容升级、非法结构拒绝。
   - `tutor`：规则版四级提示读取与字段缺失兜底。
   - `content`：题库全量通过 Zod（`validate:bank` 同源）。
+- **组件与页面测试（Vitest + jsdom + Testing Library）**：
+  - `MarkdownView`：KaTeX 行内公式与 Markdown 列表渲染、原始 HTML 脚本清理。
+  - `QuestionRunner`：单选即时判分与小结、答错默认只展思路提示、数字快捷键作答与 ←/→ 切题。
+  - `SubjectiveCard`：显示/收起参考答案与 `subjectiveViewed` 写入、手动加入/移出错题本与收藏、重练掌握移出。
+  - `App`：题库按需加载后渲染首页空状态与继续练习入口。
+  - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现。
+- **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
 - **构建**：`npm run build` 成功，检查 `dist/` 体积合理（目标首包 JS gzip < 300KB，KaTeX 字体按需），本地 `npm run preview` 可运行。
 - **Git**：每里程碑一次提交，提交信息 `M1: ...` / `M2: ...` / `M3: ...`。
@@ -429,8 +437,9 @@ CopKnowledgeAide/
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 328 题（客观 282 + 主观 46），单测 51 条全绿，`validate:bank` 与生产构建通过。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 328 题（客观 282 + 主观 46），单测与组件测试共 60 条全绿，`validate:bank`、`audit:bank` 与生产构建通过。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片（`core/stats.ts` 的 `latestPractice`）：有未交卷模拟考试时优先恢复考试，否则回到最近作答或看答案的章节，无记录时引导选择章节。
 5. 题库已改为按章异步加载（`src/content/index.ts` 的 `loadChapter` / `loadAllQuestions` + `App.tsx` 的 `BankGate`）：直接进入章节练习仅加载该章 chunk，其余页面加载全部 8 章；主 JS gzip 从 289.81 kB 降至 234.43 kB，8 个章节 chunk 合计约 61 kB gzip。
+6. 已固化题库审计脚本（`npm run audit:bank`）、组件/页面测试（Testing Library + jsdom）与统一验收入口（`npm run verify`），并新增 GitHub Actions CI（`.github/workflows/ci.yml`）。

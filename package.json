@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "validate:bank": "tsx scripts/validate-bank.mjs"
+    "validate:bank": "tsx scripts/validate-bank.mjs",
+    "audit:bank": "tsx scripts/audit-bank.mjs",
+    "verify": "npm run validate:bank && npm run audit:bank && npm run test && npm run build"
   },
   "dependencies": {
     "katex": "^0.16.11",
@@ -25,10 +27,13 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.3",
     "autoprefixer": "^10.4.20",
+    "jsdom": "^25.0.1",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.14",
     "tsx": "^4.19.2",

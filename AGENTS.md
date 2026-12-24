@@ -23,8 +23,10 @@ npm install            # 首次安装依赖
 npm run dev            # 启动开发服务器（浏览器实点验证）
 npm run build          # 生产构建（输出 dist/，base:'./'）
 npm run preview        # 本地预览构建产物
-npm run test           # Vitest 单测（一次性运行，CI 模式用 npx vitest run）
+npm run test           # Vitest 单测 + 组件测试（一次性运行）
 npm run validate:bank  # 校验题库 JSON + 输出每章题量/题型/难度分布
+npm run audit:bank     # 审计 KaTeX 公式/答案引用/提示/占位模板/重复题干
+npm run verify         # 依次运行 validate:bank、audit:bank、test、build
 ```
 
 ## 3. 目录与职责边界

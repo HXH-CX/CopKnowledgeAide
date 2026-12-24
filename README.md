@@ -48,16 +48,21 @@ React 18 · Vite 5 · TypeScript（strict）· Tailwind CSS · React Router（Ha
 ```bash
 npm install            # 安装依赖
 npm run dev            # 启动开发服务器（默认 http://localhost:5173）
-npm run test           # 运行 Vitest 单元测试
+npm run test           # 运行 Vitest 单元测试（核心逻辑 + 组件/页面）
 npm run validate:bank  # 校验题库 JSON 并输出各章题量 / 题型 / 难度分布
+npm run audit:bank     # 审计 KaTeX 公式、答案引用、提示质量、占位模板与重复题干
+npm run verify         # 依次执行 validate:bank → audit:bank → test → build
 npm run build          # 类型检查 + 生产构建（输出 dist/）
 npm run preview        # 预览构建产物（默认 http://localhost:4173）
 ```
 
 ## 测试与校验
 
-- `npm run test`：51 条 Vitest 单测，覆盖判分（含填空归一化、主观题不判分）、组卷配额、错题状态机、统计口径、规则版助手与备份导入（兼容 v1）。
+- `npm run test`：60 条 Vitest 测试（核心逻辑 51 条 + 组件与页面 9 条）。核心覆盖判分（含填空归一化、主观题不判分）、组卷配额、错题状态机、统计口径、规则版助手与备份导入（兼容 v1）；组件覆盖 `MarkdownView`（KaTeX 与 XSS 清理）、`QuestionRunner`（即时判分、答错默认折叠解析、快捷键）、`SubjectiveCard`（显示答案、手动错题/收藏与掌握移出）及 `App`（题库按需加载后首页空状态）。
 - `npm run validate:bank`：用 Zod 校验全部题目字段联动与 id 唯一性，并输出各章题量、题型、难度与知识点分布。
+- `npm run audit:bank`：检查全库 KaTeX 公式解析、未配对 `$`、占位/样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
+- `npm run verify`：本地与 CI 的统一验收入口（校验题库 → 内容审计 → 全部测试 → 类型检查与构建）。
+- GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 到 `main` 时安装依赖并执行 `npm run verify`。
 - 前端主流程已在开发服务器与 `npm run preview` 产物中实际走通：章节练习、主观题显示答案、模拟考试与刷新恢复、错题本、收藏、学习报告、数据备份导入导出。
 
 ## 目录结构
@@ -66,6 +71,8 @@ npm run preview        # 预览构建产物（默认 http://localhost:4173）
 docs/                       需求研究、PRD、技术设计
 raw/                        课程原始资料（只读，不随仓库提交）
 scripts/validate-bank.mjs   题库校验与分布统计脚本
+scripts/audit-bank.mjs      题库内容审计脚本（KaTeX / 提示 / 答案引用 / 重复题干）
+.github/workflows/ci.yml    GitHub Actions：npm run verify
 src/content/                章节配置、题目 Schema、标签与题库（bank/ch1..8.json）
 src/core/                   纯函数业务逻辑（grading / assembleExam / mistakeBook / stats / tutor）
 src/store/                  Zustand 持久化 store

@@ -1,0 +1,33 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { App } from './App';
+import { useAppStore } from './store/useAppStore';
+
+beforeEach(() => {
+  localStorage.clear();
+  useAppStore.setState({
+    version: 2,
+    answerLog: [],
+    mistakes: {},
+    favorites: [],
+    subjectiveViewed: {},
+    activeExam: null,
+    examRecords: [],
+    settings: {},
+  });
+  window.location.hash = '#/';
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('App', () => {
+  it('按需加载题库后渲染首页空状态与继续练习入口', async () => {
+    render(<App />);
+    expect(await screen.findByText(/当前题库共 328 道题/, {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByText('还没有练习记录')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /去选择章节/ })).toBeTruthy();
+  });
+});
