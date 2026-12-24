@@ -1,6 +1,8 @@
 # 计组刷题助手（CopKnowledgeAide）
 
-面向《计算机组成原理》（白中英、戴志涛·科学出版社 第六版，第 1–8 章）期末复习的刷题 Web 应用。纯前端静态单页应用，桌面端（≥1280px）使用，中文界面；无需登录，学习数据保存在本机浏览器中。
+在线体验：**https://cop-quiz-f75gxhr5rba.qoder.zone**
+
+面向《计算机组成原理》（白中英、戴志涛 · 科学出版社 第六版，第 1–8 章）期末复习的刷题 Web 应用。纯前端静态单页应用，桌面端（≥1280px）使用，中文界面；无需登录，学习数据全部保存在本机浏览器中。
 
 ## 功能
 
@@ -31,9 +33,9 @@
 | 第八章 输入输出系统 | 18 | 13 | 5 |
 | **合计** | **328** | **282** | **46** |
 
-题目与解析据课程原始复习资料整理；主观题参考答案仅录自原卷中有完整答案且不依赖插图的题目，供自测核对，若有出入请以教材为准。
-
-构建时题库按章拆分为独立 chunk：直接进入章节练习仅加载对应章节，其余页面按需加载全部 8 章。
+- 题目与解析据课程原始复习资料整理；主观题参考答案仅录自原卷中有完整答案且不依赖插图的题目，供自测核对，若有出入请以教材为准。
+- 构建时题库按章拆分为独立 chunk：直接进入章节练习仅加载对应章节，其余页面按需加载全部 8 章；首屏主 JS gzip 约 234 kB。
+- 原始资料（`raw/`）不随仓库提交，仓库内 `src/content/bank/ch1..8.json` 即完整题库。
 
 ## 技术栈
 
@@ -52,21 +54,27 @@ npm run build          # 类型检查 + 生产构建（输出 dist/）
 npm run preview        # 预览构建产物（默认 http://localhost:4173）
 ```
 
+## 测试与校验
+
+- `npm run test`：51 条 Vitest 单测，覆盖判分（含填空归一化、主观题不判分）、组卷配额、错题状态机、统计口径、规则版助手与备份导入（兼容 v1）。
+- `npm run validate:bank`：用 Zod 校验全部题目字段联动与 id 唯一性，并输出各章题量、题型、难度与知识点分布。
+- 前端主流程已在开发服务器与 `npm run preview` 产物中实际走通：章节练习、主观题显示答案、模拟考试与刷新恢复、错题本、收藏、学习报告、数据备份导入导出。
+
 ## 目录结构
 
 ```
-docs/                  需求研究、PRD、技术设计
-raw/                   课程原始资料（只读，不随仓库提交）
-scripts/validate-bank.mjs  题库校验与分布统计脚本
-src/content/           章节配置、题目 Schema、标签与题库（bank/ch1..8.json）
-src/core/              纯函数业务逻辑（grading / assembleExam / mistakeBook / stats / tutor）
-src/store/             Zustand 持久化 store
-src/components/        通用组件（QuestionRunner / SubjectiveCard / LayeredHint 等）
-src/pages/             路由页面（首页 / 章节 / 练习 / 考试 / 错题本 / 收藏 / 报告）
-src/hooks/ src/lib/    辅助 hooks 与工具（备份校验、格式化等）
+docs/                       需求研究、PRD、技术设计
+raw/                        课程原始资料（只读，不随仓库提交）
+scripts/validate-bank.mjs   题库校验与分布统计脚本
+src/content/                章节配置、题目 Schema、标签与题库（bank/ch1..8.json）
+src/core/                   纯函数业务逻辑（grading / assembleExam / mistakeBook / stats / tutor）
+src/store/                  Zustand 持久化 store
+src/components/             通用组件（QuestionRunner / SubjectiveCard / LayeredHint 等）
+src/pages/                  路由页面（首页 / 章节 / 练习 / 考试 / 错题本 / 收藏 / 报告）
+src/hooks/ src/lib/         辅助 hooks 与工具（备份校验、格式化等）
 ```
 
-完整规则见 [AGENTS.md](AGENTS.md)，产品与设计细节见 [docs/PRD.md](docs/PRD.md)、[docs/tech-design.md](docs/tech-design.md)。
+完整开发规则见 [AGENTS.md](AGENTS.md)，产品与设计细节见 [docs/PRD.md](docs/PRD.md)、[docs/tech-design.md](docs/tech-design.md)、[docs/research.md](docs/research.md)。
 
 ## 数据与持久化
 
@@ -90,4 +98,11 @@ npm run preview
 npx serve dist
 ```
 
-本项目无后端、无环境变量，仅需部署静态文件。
+本项目无后端、无环境变量，仅需部署静态文件。线上版本现托管于 Qoder Sites：https://cop-quiz-f75gxhr5rba.qoder.zone
+
+## 范围说明
+
+- 仅面向桌面端（≥1280px），不做移动端适配；无后端、无登录、无云同步。
+- 当前题库不含多选题；第六至八章题量相对较少。
+- 主观题仅提供参考答案、手动加入 / 移出错题本与收藏，不自动判分；未接入真实大模型，规则版讲题助手通过 `TutorProvider` 接口预留扩展。
+- 题目解析、知识点与难度为据原始资料整理，欢迎对照教材核对后反馈。
