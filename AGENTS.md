@@ -156,5 +156,6 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 已完成 **填空题改为对照内置答案**：填空题不再做答案校验、不计正确率/知识点 Top/薄弱判定、不自动进错题本；提交后展示「你的答案 / 内置答案」与解析并写入 `fillSubmitted` 计入进度；填空可手动加入/移出错题本，错题重练中可点「我已掌握，移出错题本」；模拟考试包含填空题，但交卷后单列对照、不计分且不自动收录错题；持久化升级为 `version: 3`（新增 `fillSubmitted`），备份升级为 v3 并兼容 v1/v2；同步更新 PRD、tech-design、README 与 AGENTS 规则。
   - 验证：`npm run verify` 全通过（validate 328 题 + audit 186 处 KaTeX + test 60/60 + build，主 JS gzip 235.67 kB）；内置浏览器实点第一章填空题（用户输入「汇编」对照内置「汇编语言」不判对错、`fillSubmitted` 写入、可手动加入错题本）、错题重练提交后点「我已掌握」移出并显示小结、首页/学习报告进度与自动判分口径、模拟考试第六章填空（用户答案 100 vs 内置 96 MB/s、不计分且未进错题本）、v2 本地数据自动迁移到 v3，控制台无报错。
   - 提交号：`a5463e7`。
-  - 遗留问题：线上站点尚未重新发布（需发布时再更新）；GitHub Actions 首次运行结果仍未在本机确认。
+  - 线上发布：Qoder Sites 更新现有站点（actionId `e7f4aaac-ba08-41ba-ac13-7cd734bb6eef`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-1-fgszl6.js`）、首页新口径文案与 `#/practice/1` 填空提交后对照内置答案（不判对错），控制台无报错。
+  - 遗留问题：GitHub Actions 首次运行结果仍未在本机确认。
 - 里程碑 M1–M3 已全部完成，题库现为 328 题（客观 282 + 主观 46，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
