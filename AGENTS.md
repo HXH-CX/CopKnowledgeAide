@@ -107,6 +107,6 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 已完成：阶段 1 需求研究、阶段 2 PRD、阶段 3 技术设计、阶段 4 本文件。
 - 已完成 **M1**：Vite/React/TS/Tailwind 脚手架与设计令牌、Markdown+KaTeX 渲染、HashRouter 路由壳、Zustand persist 骨架（`copknow:v1`，仅写 `answerLog`）、示例题库 25 题（`src/content/bank/ch1..8.json`，按超星客观题型：单选 9 / 判断 8 / 填空 8，无多选）、`validate:bank` 校验脚本、`core/grading.ts` 判分与单测、首页章节速览、章节列表、章节练习设置（顺序/随机、题型筛选）、逐题即时判分与基础解析、回看上一题恢复作答、练习小结。
   - 验证：`npm run test` 9/9 通过；`npm run validate:bank` 通过；`npm run build` 通过（JS gzip 222.86 kB）；内置浏览器走通第二章全流程（答错单选、答对判断、填空全角+空格归一化判对、上一题恢复、小结与回看/再练）。
-  - 提交号：见下方补充。
+  - 提交号：`f6c64e4`。
   - 遗留问题：`/exam`、`/mistakes`、`/favorites`、`/report` 为占位页，分别属于 M2/M3；题库中部分题为依据 `raw/` 复习要点或模拟卷推导整理（ch2-002、ch3-001、ch6-001、ch6-003、ch7-001、ch7-003），待用户核对。
 - 待开始：M2（模拟考试 + 错题本 + 收藏）。
