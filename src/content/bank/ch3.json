@@ -1,0 +1,81 @@
+[
+  {
+    "id": "ch3-001",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "challenge",
+    "topics": ["Cache", "直接映射", "地址划分"],
+    "stem": "某计算机按字节编址，主存容量为 2MB，Cache 容量为 16KB，每个字块包含 8 个字，每个字 32 位，采用直接映射方式。则主存地址中标记（tag）字段的位数为（ ）。",
+    "options": [
+      { "key": "A", "text": "5" },
+      { "key": "B", "text": "7" },
+      { "key": "C", "text": "9" },
+      { "key": "D", "text": "12" }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（7 位）",
+    "steps": [
+      "主存 2MB = $2^{21}$ B，按字节编址，主存地址共 21 位。",
+      "每块大小 = 8 × 32 位 = 256 位 = 32B = $2^{5}$ B，块内地址占 5 位。",
+      "Cache 行数 = 16KB ÷ 32B = 512 = $2^{9}$，行号占 9 位。",
+      "直接映射地址结构为「标记 | 行号 | 块内地址」，标记位数 = 21 − 9 − 5 = 7 位。"
+    ],
+    "analysis": "块内地址由块大小决定，行号由 Cache 行数决定，其余高位全为标记位。",
+    "pitfalls": ["注意“每个字 32 位”即 4 字节，每块大小是 8 × 4B = 32B，不要漏乘字的字节数。"]
+  },
+  {
+    "id": "ch3-002",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": ["DRAM", "刷新", "SRAM"],
+    "stem": "使用时需要经常刷新的是（ ）。",
+    "options": [
+      { "key": "A", "text": "SRAM" },
+      { "key": "B", "text": "DRAM" },
+      { "key": "C", "text": "EPROM" },
+      { "key": "D", "text": "E²PROM" }
+    ],
+    "answer": "B",
+    "answerDisplay": "B",
+    "steps": [
+      "DRAM 用电容存储电荷表示信息，电荷会逐渐泄漏，必须每隔一定时间按行刷新一次。",
+      "SRAM 用触发器存储信息，只要电源不掉电，信息就不会丢失。",
+      "EPROM、E²PROM 属于只读存储器，断电后信息不丢失，也不需要刷新。"
+    ],
+    "analysis": "只有动态随机存储器 DRAM 需要周期性刷新。",
+    "pitfalls": ["SRAM 与 DRAM 都是易失性存储器，但只有 DRAM 需要刷新。"]
+  },
+  {
+    "id": "ch3-003",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": ["DRAM", "刷新"],
+    "stem": "动态 RAM 的刷新是以行为单位进行的。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "steps": [
+      "DRAM 的存储阵列按行、列组织，一行上的所有存储元共用一个刷新放大器。",
+      "每次刷新只需选中一行并读出放大后重新写入，因此刷新以行为单位进行。"
+    ],
+    "analysis": "DRAM 刷新是以行为单位进行的，常见刷新方式有集中刷新、分散刷新和异步刷新。",
+    "pitfalls": ["刷新不是按存储元或按列逐个进行，而是整行同时刷新。"]
+  },
+  {
+    "id": "ch3-004",
+    "chapterId": 3,
+    "type": "fill",
+    "difficulty": "intermediate",
+    "topics": ["主存容量", "地址计算"],
+    "stem": "当存储器容量为 8K 时，若首地址为 0000H，那么末地址的十六进制表示是____。",
+    "acceptedAnswers": ["1FFFH", "1FFF", "0x1FFF"],
+    "answerDisplay": "1FFFH",
+    "steps": [
+      "8K = 8192 = $2^{13}$，写成十六进制为 2000H。",
+      "从首地址 0000H 开始连续占用 2000H 个单元，末地址 = 0000H + 2000H − 1 = 1FFFH。"
+    ],
+    "analysis": "容量为 8K 的存储区地址范围是 0000H ~ 1FFFH，共 2000H = 8192 个单元。",
+    "pitfalls": ["计算末地址时忘记减 1 是最常见的错误。"]
+  }
+]

@@ -1,0 +1,112 @@
+# AGENTS.md — CopKnowledgeAide 开发规则
+
+本文件是 AI 编码代理在本仓库工作的行为准则。开始任何编码前，先读 `docs/` 下三份文档：
+
+- `docs/research.md` — 需求研究（定位、范围、竞品）
+- `docs/PRD.md` — 产品需求文档（功能、页面、验收标准 A1–A11）
+- `docs/tech-design.md` — 技术设计（架构、数据模型、算法、里程碑）
+
+文档与代码冲突时以文档为准；需要变更设计时先改文档并告知用户，再改代码。
+
+## 1. 项目速览
+
+- 定位：计算机组成原理（白中英/戴志涛·科学出版社 第六版，第 1–8 章）期末复习刷题 Web 应用。
+- 形态：纯前端静态 SPA，仅桌面端（≥1280px），中文界面。无后端、无登录、无云同步。
+- 技术栈：React 18 + Vite + TypeScript + Tailwind CSS + React Router（HashRouter）+ Zustand（persist）+ react-markdown/KaTeX + Zod + Vitest。
+- 数据：全部存浏览器 localStorage（key `copknow:v1`）；题库是打包进前端的 JSON（`src/content/bank/ch1..8.json`）。
+- 智能体助手：MVP 为规则版（`core/tutor.ts` 的 `RuleTutorProvider`），通过 `TutorProvider` 接口预留 LLM 实现；不接真实大模型。
+
+## 2. 常用命令
+
+```bash
+npm install            # 首次安装依赖
+npm run dev            # 启动开发服务器（浏览器实点验证）
+npm run build          # 生产构建（输出 dist/，base:'./'）
+npm run preview        # 本地预览构建产物
+npm run test           # Vitest 单测（一次性运行，CI 模式用 npx vitest run）
+npm run validate:bank  # 校验题库 JSON + 输出每章题量/题型/难度分布
+```
+
+## 3. 目录与职责边界
+
+```
+docs/        三阶段文档（只随设计变更更新）
+raw/         用户提供的原始资料（PPT/真题/作业），只读，禁止修改或删除
+scripts/     validate-bank.mjs 等工具脚本
+src/content/ chapters.ts / schema.ts / index.ts / bank/ch1..8.json
+src/core/    纯函数业务逻辑（grading / assembleExam / mistakeBook / stats / tutor），不 import React 与 store
+src/store/   Zustand store（useAppStore.ts）与派生选择器
+src/components/ 展示与交互组件（AppShell、QuestionCard、ExplanationPanel、LayeredHint、QuestionRunner 等）
+src/pages/   路由页面组件
+src/hooks/   选择器 hooks（useChapterStats 等）
+src/test/    单测（或与 core 同目录 *.test.ts）
+```
+
+- 业务算法只写在 `src/core/`（纯函数、可单测）；组件与页面只负责展示和调用，不得就地实现判分/抽题/统计逻辑。
+- 持久状态的修改只通过 `src/store` 的 actions 完成；组件不直接写 localStorage。
+- 派生数据（正确率、进度、薄弱章、知识点榜）一律由 `core/stats.ts` 从 `answerLog`/`mistakes` 实时计算，禁止冗余落盘。
+
+## 4. 编码约定
+
+- TypeScript 严格模式；不使用 `any`（确需时写 `unknown` + 窄化）。
+- 目录内文件命名：组件/页面 PascalCase；工具与 core 模块 camelCase；常量 UPPER_SNAKE。
+- 路由固定为 HashRouter，路由表与 PRD 第 3 节一致；不得新增 PRD 外的导航入口。
+- 样式只用 Tailwind 工具类 + 设计令牌（清爽学院风，色值见 tech-design 第 8 节）；不引入第三方 UI 组件库；状态色（绿/红/黄）只用于判分与状态标签。
+- 公式与上下标统一用 Markdown + `$...$` / `$$...$$`（KaTeX），题干/解析禁止内嵌原始 HTML；所有渲染走 `MarkdownView`。
+- 持久化：key `copknow:v1`；任何字段结构变更必须 `version++` 并写 `migrate`；`answerLog` 上限 5000 条滚动丢弃最旧。
+- 只在系统边界做校验（题库加载、填空输入归一化、导入数据）；内部调用不写多余防御和 try/catch。
+- 不写解释"代码在做什么"的注释；仅保留必要的一句式说明（如非显然约束、口径定义）。UI 文案用中文。
+- 不添加 PRD 范围外的功能（不做后端、登录、移动端适配、拍照搜题、主观题、社交等）；P1 项只在 M3 工期允许时做。
+
+## 5. 题库与录题规范
+
+- 题目 JSON 必须通过 `src/content/schema.ts` 的 Zod 校验：`id` 形如 `ch{chapterId}-{三位序号}` 且全局唯一；`chapterId` ∈ 1–8；`type` ∈ single/multiple/judge/fill；`difficulty` ∈ basic/intermediate/challenge；`topics` ≥1；`steps` ≥1。
+- 题型字段联动：single 的 `answer` 是存在的选项 key；multiple 为 ≥2 个不重复 key；judge 为 boolean；fill 必须有 `acceptedAnswers`（≥1）。`answerDisplay` 必填且与 `answer` 语义一致。
+- 解析字段分工：`hint`（思路提示，不剧透答案，可选）/ `steps`（关键步骤，每条一步，必填）/ `analysis`（完整解答补充，可选）/ `pitfalls`（易错点数组，可选）。
+- 录题来源：只从 `raw/` 原始资料与用户确认内容整理；不得凭空编造与教材不符的答案；答案有疑问时在交付说明里标出请用户核对。
+- 每次新增/修改 `bank/*.json` 后必须运行 `npm run validate:bank` 与 `npm run test`，并在浏览器抽查公式渲染与判分。
+- 知识点（`topics`）命名保持统一措辞，同章同一考点不写多种叫法；每章题量分布输出给用户核对。
+
+## 6. 里程碑与验收对照
+
+| 里程碑 | 内容 | 对应验收 |
+|---|---|---|
+| M1 基建+题库+章节练习 | 脚手架、设计令牌、schema/校验脚本、示例题、导航、章节练习全流程、即时判分、基础解析展示 | A1、A2、A10（部分） |
+| M2 模拟考试+错题本+收藏 | 组卷算法、考试页（倒计时/答题卡/恢复/自动交卷）、结果页、错题本状态机与重练、收藏与重练、首页真实统计 | A4、A5、A6、A7、A8 |
+| M3 分层提示+学情报告+打磨 | `TutorProvider` 与 `LayeredHint` 四级揭示、学习报告（章节+知识点+薄弱章）、视觉打磨、清空数据、P1 可选项 | A3、A9、A11 + P1 |
+
+- 不跳里程碑、不提前把后续里程碑的代码塞进当前提交。
+- 每个里程碑结束前更新本文件的"当前进度"小节（完成项、提交号、遗留问题）。
+
+## 7. 每步验证清单（必须执行并留下证据）
+
+1. `npm run test` 全绿（判分、组卷、错题状态机、统计口径、题库 schema 各有单测）。
+2. `npm run validate:bank` 通过，并记录每章题量。
+3. `npm run build` 成功，无 TS 报错；关注首包体积（JS gzip 目标 <300KB）。
+4. 浏览器实点：启动 `npm run dev`，用内置浏览器真实点击走通主流程与边界（答对/答错、多选少选、填空大小写空格、刷新恢复考试、空状态、清空数据）。类型检查和单测通过不等于功能可用。
+5. `git status` / `git diff` 自查：无 `node_modules`、`dist`、调试残留、`raw/` 改动；按里程碑提交，信息格式 `M1: ...` / `M2: ...` / `M3: ...`。
+6. 向用户汇报时给出：改了什么、验证证据（测试/实点结果）、遗留问题，一段话以内。
+
+## 8. 禁止事项
+
+- 禁止修改或删除 `raw/` 中的原始资料。
+- 禁止提交 `node_modules/`、`dist/`、`.env` 或任何密钥。
+- 禁止擅自扩大范围（后端、账号、云同步、移动端适配、主观题、真实 LLM 接入等）。
+- 禁止提交半成品或留 `TODO` 占位功能；未完成就明说未完成。
+- 禁止在未告知用户的情况下更改 PRD 验收口径（如错题连对次数、薄弱阈值、默认组卷参数）。
+- 禁止用正则/手写解析处理 Markdown/公式，统一走 `MarkdownView` 的插件链。
+
+## 9. 协作约定
+
+- 用户负责产品决策、验收与资料提供；AI 负责实现、测试与文档同步。范围/技术选型的决定以 `docs/` 为准。
+- 需要更强模型的任务（复杂跨文件重构、难调交互/动画、性能调优）开始前，先告知用户「本任务建议切换 Kimi-K3.1-Pro」并等待用户手动切换；任务完成后告知可切回默认模型（Qwen4-Max）。
+- 沟通与文档统一用中文；先给结论再给依据，改动引用文件路径与行号。
+
+## 10. 当前进度
+
+- 已完成：阶段 1 需求研究、阶段 2 PRD、阶段 3 技术设计、阶段 4 本文件。
+- 已完成 **M1**：Vite/React/TS/Tailwind 脚手架与设计令牌、Markdown+KaTeX 渲染、HashRouter 路由壳、Zustand persist 骨架（`copknow:v1`，仅写 `answerLog`）、示例题库 25 题（`src/content/bank/ch1..8.json`，按超星客观题型：单选 9 / 判断 8 / 填空 8，无多选）、`validate:bank` 校验脚本、`core/grading.ts` 判分与单测、首页章节速览、章节列表、章节练习设置（顺序/随机、题型筛选）、逐题即时判分与基础解析、回看上一题恢复作答、练习小结。
+  - 验证：`npm run test` 9/9 通过；`npm run validate:bank` 通过；`npm run build` 通过（JS gzip 222.86 kB）；内置浏览器走通第二章全流程（答错单选、答对判断、填空全角+空格归一化判对、上一题恢复、小结与回看/再练）。
+  - 提交号：见下方补充。
+  - 遗留问题：`/exam`、`/mistakes`、`/favorites`、`/report` 为占位页，分别属于 M2/M3；题库中部分题为依据 `raw/` 复习要点或模拟卷推导整理（ch2-002、ch3-001、ch6-001、ch6-003、ch7-001、ch7-003），待用户核对。
+- 待开始：M2（模拟考试 + 错题本 + 收藏）。

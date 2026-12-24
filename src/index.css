@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --primary: #2456c8;
+  --primary-soft: #e8effc;
+  --success: #15803d;
+  --success-soft: #e8f7ee;
+  --danger: #c62828;
+  --danger-soft: #fdecec;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --text: #0f172a;
+  --text-secondary: #5b6b82;
+  --border: #e2e8f0;
+}
+
+@layer base {
+  body {
+    @apply min-w-[1280px] bg-bg font-sans text-ink antialiased;
+  }
+}
+
+@layer components {
+  .md-body {
+    @apply text-[15px] leading-[1.8] text-ink;
+  }
+  .md-body p {
+    @apply my-1;
+  }
+  .md-body p:first-child {
+    @apply mt-0;
+  }
+  .md-body p:last-child {
+    @apply mb-0;
+  }
+  .md-body ul {
+    @apply my-1 list-disc pl-5;
+  }
+  .md-body ol {
+    @apply my-1 list-decimal pl-5;
+  }
+  .md-body table {
+    @apply my-2 w-full border-collapse text-sm;
+  }
+  .md-body th,
+  .md-body td {
+    @apply border border-line px-2 py-1 text-left;
+  }
+  .md-body th {
+    @apply bg-bg font-medium;
+  }
+  .md-body code {
+    @apply rounded bg-bg px-1 py-0.5 font-mono text-[0.9em];
+  }
+  .md-body img {
+    @apply max-w-full;
+  }
+  .md-inline {
+    @apply inline-block text-[15px] leading-normal;
+  }
+  .md-inline p {
+    @apply m-0;
+  }
+}
+
+.katex {
+  font-size: 1.05em;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}

@@ -1,0 +1,417 @@
+# 技术设计文档（Tech Design）：CopKnowledgeAide
+
+> 阶段 3 产出 · 日期：2026-12-24 · 状态：待用户确认
+> 上游文档：[需求研究](./research.md) · [PRD](./PRD.md)
+
+## 1. 设计目标与约束
+
+- **形态**：纯前端静态单页应用（SPA），无后端、无数据库；构建产物为静态文件，可本地运行或部署到任意静态托管（含 Qoder Sites）。
+- **平台**：仅桌面端，设计基准宽度 ≥1280px。
+- **数据**：收藏、错题、答题记录、考试会话全部存浏览器本地（localStorage），刷新不丢。
+- **题库**：按教材第六版第 1–8 章组织的结构化 JSON，随构建打包；录入后由校验脚本 + 单测兜底数据质量。
+- **智能体**：MVP 为规则版（读取题目预置字段），通过 `TutorProvider` 接口隔离，预留 LLM 实现。
+- **非目标**：服务端、账号系统、实时同步、移动端适配、SSR。
+
+## 2. 技术选型
+
+| 领域 | 选型 | 理由 |
+|---|---|---|
+| 框架 | React 18 + TypeScript 5 | 生态成熟、组件化适合多状态答题界面；TS 保证题库与业务逻辑类型安全 |
+| 构建 | Vite 5 | 启动快、开箱 TS/JSX、`base:'./'` 便于任意子路径部署 |
+| 路由 | React Router v6（`HashRouter`） | Hash 路由在静态托管上无需服务端重写规则，刷新不 404 |
+| 状态管理 | Zustand + `persist` 中间件 | 轻量、无样板代码；持久化与版本迁移简单 |
+| 样式 | Tailwind CSS | 快速实现清爽学院风设计令牌，避免全局样式冲突 |
+| 公式渲染 | `react-markdown` + `remark-math` + `rehype-katex` + `katex` + `rehype-sanitize` | 题干/解析支持上下标与数学公式、简单表格/列表，且默认安全过滤 |
+| 数据校验 | Zod | 题目 JSON、持久化数据结构校验；同时用于 `validate:bank` 脚本 |
+| 测试 | Vitest（纯逻辑单测）+ 浏览器实点验收 | 判分、组卷、错题状态机、统计口径必须有单测 |
+| 图标 | `lucide-react` | 简洁线性图标，契合学院风 |
+
+> 版本以创建项目时 `npm create vite` 拉取的最新稳定版为准（React 18/19、Vite 5/6 均可，接口不变）。
+
+## 3. 整体架构
+
+```
+┌────────────────────────────── Browser (Desktop) ──────────────────────────────┐
+│  React App (HashRouter)                                                        │
+│  ┌───────────────┐   ┌──────────────────────────────────────────────────────┐  │
+│  │   Pages/UI    │──▶│  Zustand Store (persist → localStorage `copknow:v1`) │  │
+│  │  6 个导航页 +   │   │  progress / mistakes / favorites / exams / settings   │  │
+│  │  答题/结果页   │◀──└──────────────────────────────────────────────────────┘  │
+│  └───────┬───────┘                     ▲                                       │
+│          │ 调用纯函数业务层               │ 写入                                   │
+│          ▼                              │                                       │
+│  ┌─────────────────────────────────────────────────────────────────────────┐  │
+│  │ core: grading │ assembleExam │ mistakeBook │ stats │ tutor(provider)      │  │
+│  └───────────────────────────────▲─────────────────────────────────────────┘  │
+│                                  │ 只读                                         │
+│  ┌───────────────────────────────┴─────────────────────────────────────────┐  │
+│  │ content: chapters.ts(1-8) + bank/ch1.json…ch8.json (import.meta.glob)    │  │
+│  │ 启动/构建期经 Zod schema 校验                                             │  │
+│  └─────────────────────────────────────────────────────────────────────────┘  │
+└────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**数据流**：用户答题 → 判分（`grading`）→ 写 `answerLog` + 错题状态（`mistakeBook`）→ UI 从 store 派生统计（`stats`）→ 学习报告/首页展示。模拟考试额外维护 `activeExam` 会话，提交时统一判分并落盘 `examRecords`。
+
+## 4. 数据设计
+
+### 4.1 章节与知识点
+
+- **章节固定 8 个**：定义在 `src/content/chapters.ts`，`id` 为 `1`–`8`，`name` 对应第六版章名，另含 `shortName` 与一句简介：
+
+| id | 名称 | shortName |
+|---|---|---|
+| 1 | 计算机系统概论 | 系统概论 |
+| 2 | 运算方法和运算器 | 运算方法 |
+| 3 | 存储系统 | 存储系统 |
+| 4 | 指令系统 | 指令系统 |
+| 5 | 中央处理器 | 中央处理器 |
+| 6 | 总线系统 | 总线系统 |
+| 7 | 外围设备 | 外围设备 |
+| 8 | 输入/输出系统 | 输入输出系统 |
+
+- **知识点**：题目上的 `topics: string[]`（如 `["Cache映射", "地址计算"]`）。知识点清单由题目汇总派生，不单独维护注册表；录题时按约定词典命名（后续可加 `topics.ts` 常量约束）。
+
+### 4.2 题目 Schema（`src/content/schema.ts`，Zod）
+
+```ts
+type QuestionType = 'single' | 'multiple' | 'judge' | 'fill';
+type Difficulty = 'basic' | 'intermediate' | 'challenge'; // 基础/进阶/挑战
+
+interface Question {
+  id: string;              // 唯一，如 "ch3-001"（章节前缀 + 三位序号）
+  chapterId: 1|2|3|4|5|6|7|8;
+  type: QuestionType;
+  difficulty: Difficulty;
+  topics: string[];        // ≥1 个知识点标签
+  stem: string;            // 题干，Markdown + $LaTeX$（无图时纯文本即可）
+  options?: { key: 'A'|'B'|'C'|'D'|'E'|'F'; text: string }[]; // single/multiple 必填，2–6 项
+  answer: string | string[] | boolean; // single: "A"；multiple: ["A","C"]；judge: true/false；fill: 不单独存（用 acceptedAnswers）
+  acceptedAnswers?: string[];          // fill 必填（≥1 个可接受字符串）
+  answerDisplay: string;   // 展示用标准答案，如 "C"、"1152"、"对"
+  hint?: string;           // ① 思路提示（不剧透答案）
+  steps: string[];         // ② 关键步骤（≥1 条，每条一步，逐条揭示）
+  analysis?: string;       // ③ 完整解答/补充说明（可选；无则用 steps 汇总）
+  pitfalls?: string[];     // ④ 易错点（可选）
+}
+```
+
+- 类型联动校验（Zod `superRefine`）：`single` 的 `answer` 必须是存在的选项 key；`multiple` 至少 2 个不重复 key；`fill` 必须有 `acceptedAnswers`；`judge` 的 `answer` 为布尔；`id` 全局唯一、以 `ch{chapterId}-` 开头。
+- 样例（单选题）：
+
+```json
+{
+  "id": "ch3-001",
+  "chapterId": 3,
+  "type": "single",
+  "difficulty": "basic",
+  "topics": ["Cache映射", "地址位数计算"],
+  "stem": "某计算机主存地址为 32 位，按字节编址，Cache 数据区容量为 32KB，块大小为 64B，采用直接映射。则 Cache 地址中 tag 字段的位数为（  ）。",
+  "options": [
+    { "key": "A", "text": "15" },
+    { "key": "B", "text": "16" },
+    { "key": "C", "text": "17" },
+    { "key": "D", "text": "18" }
+  ],
+  "answer": "C",
+  "answerDisplay": "C（17 位）",
+  "hint": "把主存地址拆成 tag / index / offset 三段，先算 offset 和 index 各占几位。",
+  "steps": [
+    "块大小为 64B = 2^6 字节，按字节编址，所以块内地址 offset 占 6 位。",
+    "Cache 行数 = 32KB ÷ 64B = 512 = 2^9，直接映射下 index 占 9 位。",
+    "tag 位数 = 主存地址位数 − index 位数 − offset 位数 = 32 − 9 − 6 = 17 位。",
+    "对照选项，tag 字段为 17 位，选 C。"
+  ],
+  "pitfalls": ["直接映射的 tag 不含 index 和 offset 的位", "KB 要写成 2 的幂再参与指数运算"]
+}
+```
+
+> 说明：以上为格式示例；正式题目与解析以 `raw/` 资料整理并人工核对后为准，入库前保证 `answer` 与 `answerDisplay` 一致。
+
+### 4.3 题库文件与加载
+
+```
+src/content/
+  chapters.ts        // 8 章元数据
+  schema.ts          // Zod schema + 类型导出
+  bank/
+    ch1.json … ch8.json   // 每章一个 JSON 数组，可先空数组
+  index.ts           // import.meta.glob 汇总 + 校验 + 导出
+```
+
+- `index.ts` 用 `import.meta.glob('./bank/ch*.json', { eager: true })` 汇总为 `Question[]`，并派生 `questionsByChapter`、`byId` 索引。
+- 开发模式校验失败直接 `throw`（带题目 id 与字段路径）；生产模式记录 `console.error` 并跳过非法题。
+- `npm run validate:bank`（`scripts/validate-bank.mjs`，用 `tsx` 运行）对 `bank/*.json` 全量校验并输出每章题量、题型/难度分布统计，录题后必跑。
+
+### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`）
+
+```ts
+interface PersistedState {
+  version: 1;
+
+  // 答题流水：每次提交一条，统计唯一数据源（上限 5000 条，超出丢弃最旧）
+  answerLog: {
+    questionId: string;
+    chapterId: number;
+    correct: boolean;
+    source: 'practice' | 'exam' | 'mistake-retry' | 'favorite-retry';
+    ts: number;            // epoch ms
+  }[];
+
+  // 错题本
+  mistakes: Record<string, {
+    wrongCount: number;    // 累计答错次数
+    streak: 0 | 1;         // 错题重练连续答对次数（达到 2 即移出）
+    firstWrongAt: number;
+    lastWrongAt: number;
+  }>;
+
+  favorites: string[];     // questionId 列表（保持收藏时间顺序）
+
+  // 模拟考试
+  activeExam: ExamSession | null;    // 最多 1 场未交卷
+  examRecords: ExamRecord[];         // 已交卷记录（用于结果页刷新回看）
+
+  settings: { /* 预留：如未来 LLM 配置 */ };
+}
+
+interface ExamSession {
+  id: string;              // crypto.randomUUID()
+  chapterIds: number[];
+  questionIds: string[];   // 抽题顺序即试卷题序
+  durationSec: number;
+  startedAt: number;       // epoch ms，用于恢复倒计时
+  answers: Record<string, string | string[] | boolean>;
+  marked: string[];        // 标记“不确定”的题
+  status: 'active';
+}
+
+interface ExamRecord {
+  id: string;
+  submittedAt: number;
+  durationSec: number;
+  usedSec: number;
+  chapterIds: number[];
+  questionIds: string[];
+  answers: Record<string, string | string[] | boolean>;
+  results: { questionId: string; correct: boolean; userAnswer: ...; }[];
+  correctCount: number;
+  totalCount: number;
+}
+```
+
+- 持久化使用 `zustand/middleware` 的 `persist`，`version` + `migrate` 占位便于后续升级。
+- 不持久化派生态（正确率、进度等一律由 `answerLog`/`mistakes` 实时计算）。
+
+## 5. 核心业务逻辑（纯函数模块，全部配 Vitest 单测）
+
+### 5.1 `core/grading.ts`
+
+- `judge(question, userAnswer): boolean`
+  - `single`：字符串相等。
+  - `multiple`：集合完全相等（排序后比较），少选/多选/错选判错。
+  - `judge`：布尔相等。
+  - `fill`：`normalize(userAnswer)` 后与 `acceptedAnswers.map(normalize)` 任一匹配。
+- `normalizeFill(s)`：`trim` → 全角转半角（可选，做）→ 去掉全部空白 → 小写；不做数值容差（保证与题库预置可接受答案一致）。
+- `formatUserAnswer(question, userAnswer)`：用于结果页/错题本展示（如多选 "A、C"，判断 "对/错"）。
+
+### 5.2 `core/assembleExam.ts`
+
+- 输入：`{ chapterIds, count, pool }`，输出：`questionIds`（长度 ≤ count）。
+- 抽题规则：
+  1. 过滤出所选章节的题目；若不足 count，先用全部并在返回中带 `actualCount` 供 UI 提示。
+  2. **名额分配**：按各章节题量占比计算 `quota_i = count * n_i / N`，取整数部分，剩余名额按小数部分从大到小（最大余数法）分配；某章题量小于名额则封顶并把多余名额再按余数分给其他章。
+  3. 每章内部 Fisher–Yates 洗牌后取前 `quota_i` 题；最后整体洗牌得到试卷题序。
+- 纯函数、注入随机源（默认 `Math.random`）便于单测。
+
+### 5.3 `core/mistakeBook.ts`（状态机）
+
+| 事件 | 当前状态 | 结果 |
+|---|---|---|
+| `recordWrong(qid)`（任何来源答错） | 不在错题本 | 入本：`wrongCount=1, streak=0` |
+| `recordWrong(qid)` | 已在错题本 | `wrongCount+1, streak=0` |
+| `recordRetryCorrect(qid)`（错题重练答对） | 在错题本 `streak=0` | `streak=1`（显示「已连对 1 次」） |
+| `recordRetryCorrect(qid)` | 在错题本 `streak=1` | **移出错题本**，返回 `{ removed: true }` 供 UI 提示「已掌握」 |
+| `removeManually(qid)` | 在错题本 | 移出 |
+| 收藏/章节练习/模拟考中答对同一错题 | 在错题本 | 不改变状态（只有「错题重练」计入连对；避免非重练场景误清错题） |
+
+### 5.4 `core/stats.ts`（口径与 PRD F7 一致）
+
+- `chapterStats(state, bank)`：每章 `{ total, uniqueDone, attempts, correctAttempts, accuracy, mistakeCount }`；
+  - `attempts/correctAttempts/accuracy` 来自 `answerLog`（按 `chapterId` 聚合，`accuracy = correct/attempts`，无作答为 `null`）；
+  - `uniqueDone` = 该章在 `answerLog` 中出现过的不同 `questionId` 数；
+  - `mistakeCount` = 该章当前错题本中的题目数。
+- `topicStats(state, bank)`：按题目的 `topics` 展开聚合（一题多标签分别计入）→ `{ topic, chapterId, attempts, wrongCount, accuracy }[]`；过滤 `attempts ≥ 3`，按 `wrongCount` 降序取 Top 10 给 UI。
+- `weakChapters(state, bank)`：`attempts ≥ 5 && accuracy < 0.6`，按 `accuracy` 升序。
+- `overview(state, bank)`：`{ uniqueDoneTotal, attempts, accuracy, mistakeCount, favoriteCount }` 供首页卡片。
+
+### 5.5 `core/tutor.ts`（规则版助手 + 预留接口）
+
+```ts
+interface TutorProvider {
+  id: string;                                  // 'rule' | 未来 'llm'
+  getHint(q: Question): string | null;         // ① 思路提示
+  getSteps(q: Question): string[];             // ② 关键步骤（逐条揭示）
+  getSolution(q: Question): { answerDisplay: string; analysis?: string }; // ③ 完整答案
+  getPitfalls(q: Question): string[];          // ④ 易错点
+}
+```
+
+- MVP 只有 `RuleTutorProvider`：直接读取题目预置字段；字段缺失时对应层级显示"暂无提示"。
+- 未来 `LlmTutorProvider` 只需实现同一接口（可另加异步追问方法），UI 组件 `LayeredHint` 不感知来源。
+- 「讲题追问」UI 逻辑：`LayeredHint` 组件接收 `question` 与 `mode: 'after-correct' | 'after-wrong' | 'review'`；答错时默认仅展开思路提示，关键步骤逐条点击揭示；答对/回顾时默认展开完整解析。
+
+## 6. 路由与页面/组件设计
+
+| 路由（HashRouter） | 页面组件 | 说明 |
+|---|---|---|
+| `/` | `HomePage` | 概览卡片 + 继续练习 + 薄弱章节摘要 |
+| `/practice` | `ChapterListPage` | 8 张章节卡片（题目统计来自 `chapterStats`） |
+| `/practice/:chapterId` | `PracticePage` | 设置态（顺序/随机、题型筛选）→ 答题态（逐题即时反馈）；状态用组件内 state，不持久化（刷新重开本节） |
+| `/exam` | `ExamSetupPage` | 章节多选、题量、时长（默认全选/20 题/30 分钟）；若有 `activeExam` 提示"有未交卷考试：继续/放弃重开" |
+| `/exam/:examId` | `ExamPage` | 倒计时 + 答题卡 + 交卷；未交卷刷新自动恢复（从 `activeExam` 读，剩余时间 = `durationSec - (now - startedAt)/1000`，≤0 自动交卷） |
+| `/exam/:examId/result` | `ExamResultPage` | 从 `examRecords` 读取该 id；含各章正确率与逐题回顾 |
+| `/mistakes` | `MistakeBookPage` | 章节筛选、列表、开始重练、手动移出 |
+| `/mistakes/retry` | `MistakeRetryPage` | 重练答题页（复用 `QuestionRunner`，来源 `mistake-retry`） |
+| `/favorites` | `FavoritesPage` | 收藏列表、筛选、取消收藏、开始重练 |
+| `/favorites/retry` | `FavoriteRetryPage` | 复用 `QuestionRunner`，来源 `favorite-retry` |
+| `/report` | `ReportPage` | 章节统计表 + 知识点错误 Top + 薄弱章节卡片 + 清空数据入口 |
+
+**共享组件（`src/components/`）**
+
+- `AppShell`：顶部导航 + 内容容器（max-width 1200px）。
+- `QuestionCard`：题干（Markdown/KaTeX 渲染）+ `AnswerInput`（单选/多选/判断/填空）+ 提交按钮。
+- `MarkdownView`：`react-markdown` + remark-math + rehype-katex + rehype-sanitize 封装。
+- `ExplanationPanel`：判分结果条 + 正确答案 + `LayeredHint` + 收藏按钮。
+- `LayeredHint`：四级折叠条（思路提示 / 关键步骤[逐条揭示] / 完整答案 / 易错点），对接 `TutorProvider`。
+- `QuestionRunner`：通用答题流（题序、当前索引、作答记录、上一题/下一题、结束小结），被章节练习/错题重练/收藏重练复用，差异通过 props + 回调注入（如即时判分 vs 考试暂存）。
+- `ExamAnswerCard`、`CountdownTimer`、`Sentence? no`、`StatBar`、`EmptyState`、`ConfirmDialog`、`Badge`（题型/难度/状态标签）。
+
+## 7. 状态管理设计（`src/store/useAppStore.ts`）
+
+- 一个 store，按领域暴露 actions：
+  - 答题：`submitAnswer({ questionId, chapterId, userAnswer, source })` → 内部调 `judge`，写 `answerLog`；若错则 `recordWrong`；若 `source==='mistake-retry'` 且对则 `recordRetryCorrect`。返回 `{ correct }`。
+  - 收藏：`toggleFavorite(qid)`、`removeFavorite(qid)`。
+  - 错题：`removeMistake(qid)`。
+  - 考试：`startExam(config)` → 调 `assembleExam` 建 `activeExam`；`setExamAnswer(qid, ans)`；`toggleMark(qid)`；`submitExam(examId, { auto?: boolean })` → 判分全部题、写 `answerLog`(source='exam')、错题入本、生成 `ExamRecord`、清空 `activeExam`；`abandonExam()`。
+  - 其他：`clearAllData()`（保留版本号，重置为初始态）。
+- 考试提交的持久化顺序：先生成 record 并写入 `examRecords`，再清 `activeExam`，避免中途失败丢结果。
+- 选择器 hooks：`useChapterStats`、`useOverview`、`useWeakChapters`、`useTopicTop` 封装 `stats` 计算（用 `useMemo` 按 `answerLog`/`mistakes` 引用缓存）。
+
+## 8. 视觉系统（清爽学院风，Tailwind 主题令牌）
+
+| 令牌 | 值 | 用途 |
+|---|---|---|
+| `--bg` | `#F4F7FB` | 页面底色（浅灰蓝） |
+| `--surface` | `#FFFFFF` | 卡片/面板 |
+| `--primary` | `#2456C8`（学院蓝） | 主按钮、导航激活、链接 |
+| `--primary-soft` | `#E8EFFC` | 选中项/标签浅底 |
+| `--success` / `--success-soft` | `#15803D` / `#E8F7EE` | 答对、已掌握 |
+| `--danger` / `--danger-soft` | `#C62828` / `#FDECEC` | 答错、倒计时告急 |
+| `--warning` | `#B45309` / `#FEF3C7` | 待巩固、提示 |
+| `--text` / `--text-secondary` | `#0F172A` / `#5B6B82` | 正文 / 辅助文字 |
+| `--border` | `#E2E8F0` | 卡片描边、分割线 |
+| 字体 | `"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif` | 中文无衬线 |
+| 圆角/阴影 | 卡片 `12px`、按钮 `8px`；阴影 `0 1px 3px rgba(15,23,42,.08)` | 轻量层次 |
+
+- 间距采用 4px 基准；题干 17px/1.8；导航栏高 60px 固定吸顶；卡片网格 `grid-cols-4`。
+- 状态色仅用于判分与状态标签，不用于装饰。
+
+## 9. 目录结构
+
+```
+CopKnowledgeAide/
+├─ docs/                    # research.md / PRD.md / tech-design.md
+├─ raw/                     # 用户提供的原始 PPT / 真题 / 作业（不打包）
+├─ scripts/
+│  └─ validate-bank.mjs     # 题库校验 + 统计报告（npm run validate:bank）
+├─ src/
+│  ├─ main.tsx / App.tsx    # 入口 + 路由表
+│  ├─ index.css             # Tailwind 入口与设计令牌
+│  ├─ content/              # chapters.ts / schema.ts / index.ts / bank/ch1..8.json
+│  ├─ core/                 # grading.ts / assembleExam.ts / mistakeBook.ts / stats.ts / tutor.ts
+│  ├─ store/useAppStore.ts
+│  ├─ components/           # AppShell, QuestionCard, LayeredHint, ExplanationPanel, QuestionRunner, ...
+│  ├─ pages/                # HomePage, ChapterListPage, PracticePage, ExamSetupPage, ExamPage, ...
+│  ├─ hooks/                # useChapterStats 等
+│  ├─ lib/                  # 格式化、常量、cn 等
+│  └─ test/                 # 单测（或与 core 同目录 *.test.ts）
+├─ index.html / vite.config.ts / tailwind.config.js / tsconfig.json / package.json
+├─ AGENTS.md                # 阶段 4 产出
+└─ .gitignore
+```
+
+## 10. 里程碑计划
+
+### M1 基建 + 题库 + 章节练习（对应验收 A1 / A2 / A3 部分 / A10 部分）
+
+- `git init`、Vite + React + TS 脚手架、Tailwind 令牌、KaTeX/Markdown 渲染、HashRouter、Zustand persist 骨架、`.gitignore`。
+- `chapters.ts`、Zod `schema.ts`、`bank/ch1..8.json`（先用覆盖 8 章 × 4 题型 × 3 难度的**示例题约 24–32 题**开发，后续被你 `raw/` 正式题替换/扩充）、`validate-bank.mjs`。
+- `AppShell` + 顶部导航 + 首页骨架。
+- 章节列表 → 练习设置（顺序/随机、题型筛选）→ `QuestionRunner` 答题 → 即时判分 → `ExplanationPanel`（含基础解析展示）→ 上一题/下一题 → 小结。
+- `core/grading.ts` 单测。
+- **验收**：`npm run dev` 走通一章练习；`npm run test` 通过；`npm run validate:bank` 通过；git 提交 `M1: ...`。
+
+### M2 模拟考试 + 错题本 + 收藏（A4 / A5 / A6 / A7 / A8）
+
+- `core/assembleExam.ts` + 单测；`ExamSetupPage`（默认参数、未交卷提示）。
+- `ExamPage`：倒计时（最后 5 分钟标红）、答题卡、跳题、交卷确认（提示未答数）、到时自动交卷、刷新恢复。
+- `ExamResultPage`：得分概览、各章正确率、逐题回顾（含解析）、已入错题本提示。
+- `core/mistakeBook.ts` 状态机 + 单测；错题本列表/筛选/手动移出/重练页（连对 2 次移出提示）。
+- 收藏：解析区/回顾/错题本收藏按钮、收藏页筛选/取消/重练。
+- 首页统计卡片接真实数据。
+- **验收**：完整走通「组卷 → 答题 → 交卷 → 结果 → 错题重练 → 收藏重练」；刷新恢复；单测全绿；git 提交 `M2: ...`。
+
+### M3 智能体分层提示 + 学情诊断 + 打磨（A3 / A9 / A11 + P1 可选项）
+
+- `core/tutor.ts`（`TutorProvider` + `RuleTutorProvider`）+ `LayeredHint` 四级折叠组件（答错先看思路、步骤逐条揭示），接入解析区与结果页。
+- `core/stats.ts` + 单测；`ReportPage`（章节统计表、知识点错误 Top、薄弱章节「去加练」）；首页学情摘要与薄弱提示。
+- 视觉打磨（设计令牌/空状态/加载态/各类 Badge）；1280px+ 布局检查。
+- 清空数据（二次确认）；P1 挑选：键盘快捷键、导出/导入备份、答题卡标记不确定（如工期允许）。
+- 最终验收：逐条过 A1–A11，浏览器实点；`npm run build` 产物抽查；更新部署说明（可部署 Qoder Sites，`base:'./'` + HashRouter 免重写）。
+- **验收**：全部验收项通过；git 提交 `M3: ...`。
+
+## 11. 测试与验收策略
+
+- **单测（Vitest）**：
+  - `grading`：四题型判分边界（多选少选/多选、填空空格大小写、判断题）。
+  - `assembleExam`：题量不足、单章、全章、名额余数分配、不重复抽题、确定性随机种子。
+  - `mistakeBook`：入本、累加、streak 1→2 移出、答错归零、非重练答对不改状态、手动移出。
+  - `stats`：正确率/进度/薄弱判定/知识点 Top 的阈值与口径。
+  - `content`：题库全量通过 Zod（`validate:bank` 同源）。
+- **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
+- **构建**：`npm run build` 成功，检查 `dist/` 体积合理（目标首包 JS gzip < 300KB，KaTeX 字体按需），本地 `npm run preview` 可运行。
+- **Git**：每里程碑一次提交，提交信息 `M1: ...` / `M2: ...` / `M3: ...`。
+
+## 12. 部署方案
+
+- `vite.config.ts` 设 `base: './'`，配合 `HashRouter`，`dist/` 可直接丢到任意静态目录/子路径。
+- Qoder Sites 或其他静态托管：仅需上传构建产物，无需后端与环境变量。
+- 本地：`npm run dev`（开发）/ `npm run preview`（构建产物预览）。
+
+## 13. 风险与应对
+
+| 风险 | 影响 | 应对 |
+|---|---|---|
+| PPT/真题资料尚未提供 | 题库内容空缺，影响真实体验验收 | M1 先用覆盖 8 章的小批示例题跑通；资料到位后按样板格式批量录入并 `validate:bank` |
+| 题目解析与答案人工错误 | 学生被误导 | 录入后你抽查；`answer` 与 `answerDisplay` 一致性校验；样板题先确认风格 |
+| 公式/上下标在 JSON 中书写易错 | 渲染异常 | 统一 `$...$` 语法；`MarkdownView` 解析失败兜底为纯文本；录题后浏览器检查 |
+| localStorage 数据丢失（清缓存/换浏览器） | 进度丢失 | 文档明示；M3 视工期加导出/导入 JSON（P1） |
+| 答题流水增长 | 存储变慢/超限 | `answerLog` 上限 5000 条滚动丢弃最旧；记录很小，单条约 <100B |
+| 考试会话跨页/断点 | 刷新丢答卷 | `activeExam` 持久化 + `startedAt` 计算剩余时间；页面加载时已超时自动交卷 |
+| 纯前端无法接真 AI | 助手智能度有限 | MVP 规则版 + `TutorProvider` 抽象，后续可接用户 API Key 的 LLM Provider |
+
+## 14. 决策记录（问答结论）
+
+| 问题 | 结论 |
+|---|---|
+| 前端技术栈 | React + Vite + TypeScript + Tailwind CSS + KaTeX + Zustand |
+| 交付方式 | 本地开发验证 + 产出可部署纯静态站 |
+| 里程碑 | 3 个：M1 题库+章节练习 → M2 模拟考试+错题本+收藏 → M3 学情报告+分层提示+打磨 |
+| 版本管理 | `git init` + 每个里程碑一次提交 |
+
+## 15. 待确认 / 下一步
+
+1. 确认本文档后进入阶段 4：编写 `AGENTS.md`（编码约定、命令、验证清单、录题规范）。
+2. **`raw/` 资料**：请把课程 PPT、期末真题、作业放进去，并告知大概章节与题量；M1 开工前会先看资料按章节切分。
+3. 题库样例数字为占位示意，正式题目以你提供并经你核对的资料为准。

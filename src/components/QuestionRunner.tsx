@@ -1,0 +1,212 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, ListChecks, RotateCcw, XCircle } from 'lucide-react';
+import type { Question } from '../content/schema';
+import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
+import type { UserAnswer } from '../core/grading';
+import { useAppStore, type AnswerSource } from '../store/useAppStore';
+import { cn } from '../lib/cn';
+import { Badge } from './Badge';
+import { ExplanationPanel } from './ExplanationPanel';
+import { MarkdownView } from './MarkdownView';
+import { QuestionCard } from './QuestionCard';
+
+interface Attempt {
+  userAnswer: UserAnswer;
+  correct: boolean;
+}
+
+interface QuestionRunnerProps {
+  questions: Question[];
+  source: AnswerSource;
+  title: string;
+  backHref: string;
+  backLabel: string;
+}
+
+const PRIMARY_BTN =
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary/90';
+const SECONDARY_BTN =
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-btn border border-line bg-surface px-4 text-sm text-ink transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40';
+
+export function QuestionRunner({ questions, source, title, backHref, backLabel }: QuestionRunnerProps) {
+  const submitAnswer = useAppStore((state) => state.submitAnswer);
+  const [index, setIndex] = useState(0);
+  const [phase, setPhase] = useState<'running' | 'summary'>('running');
+  const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
+
+  const total = questions.length;
+  const current = questions[index];
+  const attempt = current ? attempts[current.id] : undefined;
+
+  const stats = useMemo(() => {
+    const answered = questions.filter((q) => Boolean(attempts[q.id])).length;
+    const correct = questions.filter((q) => attempts[q.id]?.correct).length;
+    return { answered, correct, wrong: answered - correct };
+  }, [questions, attempts]);
+
+  const wrongQuestions = useMemo(
+    () => questions.filter((q) => attempts[q.id] && !attempts[q.id].correct),
+    [questions, attempts],
+  );
+
+  if (total === 0) return null;
+
+  const handleSubmit = (userAnswer: UserAnswer) => {
+    if (attempt) return;
+    const { correct } = submitAnswer({ questionId: current.id, chapterId: current.chapterId, userAnswer, source });
+    setAttempts((prev) => ({ ...prev, [current.id]: { userAnswer, correct } }));
+  };
+
+  const goPrev = () => setIndex((i) => Math.max(0, i - 1));
+
+  const goNext = () => {
+    if (index < total - 1) setIndex(index + 1);
+    else setPhase('summary');
+  };
+
+  const restart = () => {
+    setAttempts({});
+    setIndex(0);
+    setPhase('running');
+  };
+
+  const jumpTo = (questionId: string) => {
+    const target = questions.findIndex((q) => q.id === questionId);
+    if (target >= 0) {
+      setIndex(target);
+      setPhase('running');
+    }
+  };
+
+  if (phase === 'summary') {
+    const accuracy = stats.answered > 0 ? Math.round((stats.correct / stats.answered) * 100) : 0;
+    return (
+      <div className="mx-auto max-w-[760px]">
+        <div className="rounded-card border border-line bg-surface p-8 text-center shadow-card">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <ListChecks size={24} />
+          </div>
+          <h1 className="text-xl font-semibold">{title} · 练习小结</h1>
+          <p className="mt-1 text-sm text-ink-secondary">
+            本次共 {total} 题，已作答 {stats.answered} 题
+          </p>
+          <div className="mt-6 grid grid-cols-3 gap-4">
+            <Stat label="答对" value={`${stats.correct} 题`} tone="success" />
+            <Stat label="答错" value={`${stats.wrong} 题`} tone="danger" />
+            <Stat label="正确率" value={`${accuracy}%`} tone="primary" />
+          </div>
+          <div className="mt-7 flex items-center justify-center gap-3">
+            {wrongQuestions.length > 0 && (
+              <button type="button" onClick={() => jumpTo(wrongQuestions[0].id)} className={SECONDARY_BTN}>
+                回看错题
+              </button>
+            )}
+            <button type="button" onClick={restart} className={SECONDARY_BTN}>
+              <RotateCcw size={16} />
+              再练一遍
+            </button>
+            <Link to={backHref} className={PRIMARY_BTN}>
+              {backLabel}
+            </Link>
+          </div>
+        </div>
+
+        {wrongQuestions.length > 0 && (
+          <div className="mt-5 rounded-card border border-line bg-surface p-5 shadow-card">
+            <h2 className="mb-3 text-sm font-semibold">错题一览</h2>
+            <ul className="space-y-1.5">
+              {wrongQuestions.map((q) => (
+                <li key={q.id}>
+                  <button
+                    type="button"
+                    onClick={() => jumpTo(q.id)}
+                    className="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-bg"
+                  >
+                    <XCircle size={16} className="shrink-0 text-danger" />
+                    <span className="min-w-0 flex-1 truncate">
+                      <MarkdownView inline className="max-w-full align-bottom">
+                        {q.stem.replace(/\s+/g, ' ')}
+                      </MarkdownView>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-[860px]">
+      <div className="mb-4 flex items-end justify-between">
+        <div>
+          <Link to={backHref} className="inline-flex items-center gap-1 text-sm text-ink-secondary hover:text-primary">
+            <ArrowLeft size={16} />
+            {backLabel}
+          </Link>
+          <h1 className="mt-1 text-xl font-semibold">{title}</h1>
+        </div>
+        <div className="text-right">
+          <div className="text-sm text-ink-secondary">
+            第 <span className="font-semibold text-primary">{index + 1}</span> / {total} 题
+          </div>
+          <div className="mt-1 text-xs text-ink-secondary">
+            已答 {stats.answered} 题 · 答对 {stats.correct} 题
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-5 h-1.5 w-full overflow-hidden rounded-full bg-line">
+        <div
+          className="h-full rounded-full bg-primary transition-all"
+          style={{ width: `${((index + 1) / total) * 100}%` }}
+        />
+      </div>
+
+      <article className="rounded-card border border-line bg-surface p-6 shadow-card">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Badge tone="primary">{TYPE_LABELS[current.type]}</Badge>
+          <Badge>{DIFFICULTY_LABELS[current.difficulty]}</Badge>
+          {current.topics.map((topic) => (
+            <Badge key={topic}>{topic}</Badge>
+          ))}
+          <span className="ml-auto text-xs text-ink-secondary">{current.id}</span>
+        </div>
+        <QuestionCard
+          key={current.id}
+          question={current}
+          submitted={Boolean(attempt)}
+          userAnswer={attempt ? attempt.userAnswer : null}
+          onSubmit={handleSubmit}
+        />
+      </article>
+
+      {attempt && <ExplanationPanel question={current} userAnswer={attempt.userAnswer} correct={attempt.correct} />}
+
+      <div className="mt-5 flex items-center justify-between">
+        <button type="button" onClick={goPrev} disabled={index === 0} className={SECONDARY_BTN}>
+          <ArrowLeft size={16} />
+          上一题
+        </button>
+        <button type="button" onClick={goNext} className={PRIMARY_BTN}>
+          {index === total - 1 ? '完成练习' : '下一题'}
+          {index !== total - 1 && <ArrowRight size={16} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone: 'success' | 'danger' | 'primary' }) {
+  const toneClass =
+    tone === 'success' ? 'bg-success-soft text-success' : tone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-primary-soft text-primary';
+  return (
+    <div className={cn('rounded-card px-4 py-4', toneClass)}>
+      <div className="text-2xl font-semibold">{value}</div>
+      <div className="mt-1 text-xs opacity-80">{label}</div>
+    </div>
+  );
+}
