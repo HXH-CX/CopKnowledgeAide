@@ -165,5 +165,6 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 已完成 **关于页署名更新**：创作者改为「吸吸脆筒」（原 `HXH-CX`），致敬测试人员名单首位新增「贺小光」，测试人员副标题改为「个人与集体署名，名单持续补充中」；同步 `AboutPage` 测试断言与 PRD F10。
   - 验证：`npm run verify` 全通过（validate 328 题 + audit 186 处 KaTeX + test 61/61 + build，主 JS gzip 240.51 kB）。
   - 提交号：`94f0117`。
-  - 遗留问题：线上站点尚未重新发布（不含关于页与最新署名）；题库内容抽查与 ch4-037 核对仍待用户完成。
+  - 线上发布：Qoder Sites 更新现有站点（actionId `18dcf0f2-b81d-4937-8343-e26a0d786f70`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-RbfD25H4.js`）、`#/about` 展示关于页与「吸吸脆筒」「贺小光」署名，控制台无报错。
+  - 遗留问题：题库内容抽查与 ch4-037 核对仍待用户完成。
 - 里程碑 M1–M3 已全部完成，题库现为 328 题（客观 282 + 主观 46，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
