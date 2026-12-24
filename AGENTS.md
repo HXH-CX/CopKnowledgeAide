@@ -134,5 +134,10 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 修复 **切换时页面黑色竖线**：移除 `body` 的 `min-w-[1280px]`（窄于 1280 窗口/预览面板不再横向溢出），`html` 增加 `scrollbar-gutter: stable`，并统一定制浅色细滚动条（替换原生深色覆盖滚动条）；1280px 与 900px 宽度截图回归无横向滚动、布局正常，重新构建并发布线上站点。
 - 已完成 **首页「继续练习」卡片**：`core/stats.ts` 新增 `latestPractice`（取作答与看答案中时间最新的一条，忽略未知题目与题型不匹配记录，+3 单测）；`HomePage` 新增卡片，未交卷模拟考试优先（显示题数/已答数并跳转 `/exam/:id`），否则回到最近练习章节（显示上次题型与本章进度并跳 `/practice/:chapterId`），无记录时引导 `/practice`；同步 PRD 首页行、README 与 tech-design 当前状态。
   - 验证：`npm run test` 51/51 通过（stats 15）；`npm run build` 通过（JS gzip 289.81 kB）；内置浏览器走通无记录引导、作答第一章后显示「继续第一章 · 本章已完成 1 / 35 题」并跳转、注入未交卷考试后优先显示「继续考试」并跳转 `/exam/exam-test-1`，控制台无报错。
-  - 遗留问题：题库拆包（按章懒加载）待做；题库内容抽查与 ch4-037 核对仍待用户完成。
+  - 提交号：`126bb07`。
+  - 遗留问题：题库内容抽查与 ch4-037 核对仍待用户完成。
+- 已完成 **题库按章拆包**：`src/content/index.ts` 由 eager glob 改为按章动态 import（`loadChapter` / `loadAllQuestions` / `isChapterLoaded` / `isBankLoaded`，校验逻辑保留，`QUESTIONS` 原地按章序重建）；`src/App.tsx` 新增 `BankGate`：`/practice/:chapterId` 只加载对应章，其余路由加载全部章节，加载中显示占位、开发环境校验失败显示错误；首屏主 JS gzip 从 289.81 kB 降至 234.43 kB，另生成 ch1–ch8 共 8 个章节 chunk（合计约 61 kB gzip）；顺带修复模考组卷页未交卷提示把 `durationSec` 当分钟显示（1800 分钟 → 30 分钟）。
+  - 验证：`npm run test` 51/51、`npm run validate:bank`（328 题）、`npm run build` 通过（主 JS gzip 234.43 kB）；开发与 `npm run preview` 均验证直接打开 `#/practice/2` 只加载 ch2 chunk、返回首页后加载全部 8 章、第一章客观题作答与第二章主观题显示答案（`subjectiveViewed` 写入）、模考放弃后重新组卷进入 20 题考试页、未交卷提示显示「时长 30 分钟」，控制台无报错。
+  - 提交号：`fe38168`。
+  - 遗留问题：题库内容抽查与 ch4-037 核对仍待用户完成；线上站点尚未重新发布本次与首页「继续练习」改动。
 - 里程碑 M1–M3 已全部完成，题库现为 328 题（客观 282 + 主观 46，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
