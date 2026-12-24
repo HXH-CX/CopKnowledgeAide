@@ -158,4 +158,8 @@ src/test/    单测（或与 core 同目录 *.test.ts）
   - 提交号：`a5463e7`。
   - 线上发布：Qoder Sites 更新现有站点（actionId `e7f4aaac-ba08-41ba-ac13-7cd734bb6eef`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-1-fgszl6.js`）、首页新口径文案与 `#/practice/1` 填空提交后对照内置答案（不判对错），控制台无报错。
   - 遗留问题：GitHub Actions 首次运行结果仍未在本机确认。
+- 已完成 **关于页**：顶部导航新增「关于」入口（`/about`）；新增 `src/content/about.ts` 与 `AboutPage`，展示站点初衷、数据速览（8 章 / 328 题 / 免登录 / 数据仅存本机）、创作者与致敬测试人员名单（当前为集体署名）、计组主题励志语句、4 则机房小故事、技术小档案、数据说明与「开始刷题 / 查看学习报告」入口；同步 PRD（导航 7 入口、F10、A12）与 tech-design（路由、组件、当前状态）、README；新增 `AboutPage` 测试。
+  - 验证：`npm run verify` 全通过（validate 328 题 + audit + test 61/61 + build，主 JS gzip 240.45 kB）；内置浏览器实点 `/about` 全部区块渲染、顶部导航「关于」点击跳转正常、刷题/报告链接 href 正确，控制台无报错。
+  - 提交号：`65b12e8`。
+  - 遗留问题：创作者与测试人员当前使用集体/代号署名，真实姓名可在 `src/content/about.ts` 中替换；线上站点尚未重新发布。
 - 里程碑 M1–M3 已全部完成，题库现为 328 题（客观 282 + 主观 46，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
