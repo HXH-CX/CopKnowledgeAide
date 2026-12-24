@@ -175,4 +175,7 @@ src/test/    单测（或与 core 同目录 *.test.ts）
   - 验证：`npm run verify` 全通过（validate 519 题 + audit + test 66/66 + build，主 JS gzip 245.28 kB）；内置浏览器实点 `/about` 新故事/冷知识/黑话/人格测试渲染、切换「换一句」生效、选完 3 题显示「Cache 型选手」，控制台无报错。
   - 提交号：`63f646d`。
   - 线上发布：Qoder Sites 更新现有站点（actionId `8a87bc7a-0c3d-481e-8ae4-1f4d50a32b31`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-C45Y0n2c.js`）、`#/about` 显示 519 题、新故事/冷知识/黑话与人格测试及署名，控制台无报错。
+- 已完成 **README 展示更新**：新增 `docs/screenshots/` 下 5 张 1440px 实际页面截图（首页、章节练习与解析、学习报告、模拟考试、关于页小故事），README 增加「界面预览」表格并修正目录说明；截图使用演示用本地学习数据，不涉及代码改动。
+  - 验证：截图经人工查看内容与布局正常；`git status` 干净；未重新构建（仅文档与图片）。
+  - 提交号：`1c065c5`。
 - 里程碑 M1–M3 已全部完成，题库现为 519 题（客观 420 + 主观 99，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
