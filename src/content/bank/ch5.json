@@ -4,57 +4,1228 @@
     "chapterId": 5,
     "type": "single",
     "difficulty": "intermediate",
-    "topics": ["流水线", "吞吐率"],
-    "stem": "某计算机的指令流水线由 4 个功能段组成，各段的执行时间分别为 5ns、4ns、6ns、5ns，则该流水线的最大吞吐率为（ ）。",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "某计算机采用微程序控制方式，微指令字长为32位，其中操作控制字段为24位，判别测试字段为4位，下地址字段为4位，则该计算机最多可执行（ ）条微指令。",
     "options": [
-      { "key": "A", "text": "1/5ns" },
-      { "key": "B", "text": "1/6ns" },
-      { "key": "C", "text": "1/10ns" },
-      { "key": "D", "text": "1/20ns" }
+      {
+        "key": "A",
+        "text": "16"
+      },
+      {
+        "key": "B",
+        "text": "32"
+      },
+      {
+        "key": "C",
+        "text": "64"
+      },
+      {
+        "key": "D",
+        "text": "128"
+      }
     ],
-    "answer": "B",
-    "answerDisplay": "B（1/6ns）",
-    "hint": "流水线各段并行工作，节拍由哪一段决定？想清楚最大吞吐率与最长功能段时间的关系。",
+    "answer": "A",
+    "answerDisplay": "A（16）",
+    "hint": "微指令的下地址字段决定下一条微指令地址，4 位能寻址多少条？",
     "steps": [
-      "流水线各段并行工作，每个时钟周期（拍）必须取各段执行时间的最大值才能保证不冲突。",
-      "最长功能段为 6ns，因此流水线周期为 6ns。",
-      "最大吞吐率 = 1 / 最长功能段时间 = 1/6ns。"
+      "微指令的下地址字段用于给出下一条微指令地址。",
+      "下地址字段 4 位，可表示 2^4=16 个地址，最多执行 16 条微指令。"
     ],
-    "analysis": "流水线的最大吞吐率取决于最慢的功能段，瓶颈段的时间决定了整个流水线的节拍。",
-    "pitfalls": ["不要用各段时间之和或平均值计算，瓶颈段才是决定因素。"]
+    "analysis": "最多可执行 2^4=16 条微指令，选 A。",
+    "pitfalls": [
+      "不要用操作控制字段位数 24 或指令总字长计算。"
+    ]
   },
   {
     "id": "ch5-002",
     "chapterId": 5,
-    "type": "judge",
+    "type": "single",
     "difficulty": "basic",
-    "topics": ["硬布线控制器", "微程序控制器"],
-    "stem": "硬布线控制器的速度比微程序控制器快。（ ）",
-    "answer": true,
-    "answerDisplay": "对",
-    "hint": "从控制信号的产生方式入手：组合逻辑直接产生与逐条读取控制存储器，哪种延迟更小？",
-    "steps": [
-      "硬布线控制器由组合逻辑电路直接产生控制信号，信号延迟小、速度快。",
-      "微程序控制器通过逐条读取控制存储器中的微指令产生控制信号，需要多次访存，速度较慢。"
+    "topics": [
+      "CPU组成与寄存器"
     ],
-    "analysis": "硬布线控制器速度快但设计复杂、难以修改；微程序控制器规整灵活、易于修改和扩充，但速度较慢。",
-    "pitfalls": ["两者的优缺点正好互补：硬布线快而难改，微程序慢而灵活。"]
+    "stem": "CPU中的通用寄存器( )。",
+    "options": [
+      {
+        "key": "A",
+        "text": "只能存放数据,不能存放地址"
+      },
+      {
+        "key": "B",
+        "text": "可以存放数据和地址"
+      },
+      {
+        "key": "C",
+        "text": "只能存放地址,不能存放数据"
+      },
+      {
+        "key": "D",
+        "text": "既不能存放数据,也不能存放地址"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（可以存放数据和地址）",
+    "hint": "通用寄存器既可存操作数也可存地址指针。",
+    "steps": [
+      "通用寄存器面向程序员使用，可暂存数据和地址。",
+      "它还能作为基址、变址寄存器存放地址，因此既可存数据又可存地址。"
+    ],
+    "analysis": "通用寄存器可以存放数据和地址，选 B。"
   },
   {
     "id": "ch5-003",
     "chapterId": 5,
-    "type": "fill",
-    "difficulty": "basic",
-    "topics": ["微程序控制器", "控制存储器"],
-    "stem": "在微程序控制器中，微程序存放在____中。",
-    "acceptedAnswers": ["控制存储器", "控存", "控制只读存储器"],
-    "answerDisplay": "控制存储器",
-    "hint": "微程序控制器把微指令编成微程序，想一想这些微程序在 CPU 内部预存于哪个存储器。",
-    "steps": [
-      "微程序控制器将控制信号以微指令的形式编成微程序，预先存放在控制存储器（CM）中。",
-      "执行机器指令时，按操作码经译码产生微程序入口地址，逐条取出微指令并执行。"
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "标志寄存器"
     ],
-    "analysis": "一条机器指令对应一段微程序，微程序存放在 CPU 内部的控制存储器中，通常为只读存储器。",
-    "pitfalls": ["微程序存放的位置是控制存储器，不是主存或指令寄存器。"]
+    "stem": "8086中，标志寄存器中SF位表示（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "零标志"
+      },
+      {
+        "key": "B",
+        "text": "符号标志"
+      },
+      {
+        "key": "C",
+        "text": "无符号数溢出标志"
+      },
+      {
+        "key": "D",
+        "text": "带符号数溢出标志"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（符号标志）",
+    "hint": "SF 是 Sign Flag 的缩写。",
+    "steps": [
+      "8086 标志寄存器中 SF 是符号标志位。",
+      "它反映运算结果的最高位（符号位），结果为负时置 1。"
+    ],
+    "analysis": "SF 表示符号标志，选 B。",
+    "pitfalls": [
+      "OF 是溢出标志，ZF 是零标志。"
+    ]
+  },
+  {
+    "id": "ch5-004",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "微程序入口地址是( ）根据指令的操作码产生的。",
+    "options": [
+      {
+        "key": "A",
+        "text": "计数器"
+      },
+      {
+        "key": "B",
+        "text": "译码器"
+      },
+      {
+        "key": "C",
+        "text": "计时器"
+      },
+      {
+        "key": "D",
+        "text": "判断逻辑矩阵"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（译码器）",
+    "hint": "微程序入口地址由指令操作码经哪个部件映射得到？",
+    "steps": [
+      "机器指令操作码送入微地址形成部件（译码器）。",
+      "译码后找到该指令对应微程序的首地址，即微程序入口地址。"
+    ],
+    "analysis": "微程序入口地址由译码器根据操作码产生，选 B。"
+  },
+  {
+    "id": "ch5-005",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "CPU中不包括( )。",
+    "options": [
+      {
+        "key": "A",
+        "text": "通用寄存器"
+      },
+      {
+        "key": "B",
+        "text": "程序计数器"
+      },
+      {
+        "key": "C",
+        "text": "指令寄存器"
+      },
+      {
+        "key": "D",
+        "text": "地址译码器"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（地址译码器）",
+    "hint": "CPU 内部部件与主存译码部件要分清：地址译码器在哪里？",
+    "steps": [
+      "CPU 包含通用寄存器、程序计数器 PC、指令寄存器 IR 等。",
+      "地址译码器位于存储器中，用于选择存储单元，不属于 CPU。"
+    ],
+    "analysis": "CPU 中不包括地址译码器，选 D。",
+    "pitfalls": [
+      "地址寄存器在 CPU 内，地址译码器在存储器内。"
+    ]
+  },
+  {
+    "id": "ch5-006",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "指令周期与时序"
+    ],
+    "stem": "计算机操作的最小时间单位是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "指令周期"
+      },
+      {
+        "key": "B",
+        "text": "时钟周期"
+      },
+      {
+        "key": "C",
+        "text": "总线周期"
+      },
+      {
+        "key": "D",
+        "text": "微指令周期"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（时钟周期）",
+    "hint": "最小时间单位：节拍脉冲即时钟周期。",
+    "steps": [
+      "指令周期由若干机器周期组成，机器周期由若干时钟周期组成。",
+      "时钟周期（节拍脉冲）是计算机操作的最小时间单位。"
+    ],
+    "analysis": "最小时间单位是时钟周期，选 B。"
+  },
+  {
+    "id": "ch5-007",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "指令寄存器IR的位数取决于（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "存储器容量"
+      },
+      {
+        "key": "B",
+        "text": "机器字长"
+      },
+      {
+        "key": "C",
+        "text": "指令字长"
+      },
+      {
+        "key": "D",
+        "text": "微指令字长"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（指令字长）",
+    "hint": "IR 存放整条指令，位数由什么决定？",
+    "steps": [
+      "指令寄存器 IR 用于存放当前正在执行的整条指令。",
+      "因此其位数等于指令字长。"
+    ],
+    "analysis": "IR 位数取决于指令字长，选 C。",
+    "pitfalls": [
+      "程序计数器位数取决于主存地址位数，不要混淆。"
+    ]
+  },
+  {
+    "id": "ch5-008",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "指令周期与时序"
+    ],
+    "stem": "指令周期是指（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "CPU从主存取出一条指令的时间"
+      },
+      {
+        "key": "B",
+        "text": "CPU执行一条指令的时间"
+      },
+      {
+        "key": "C",
+        "text": "CPU从主存取出一条指令加上执行这条指令的时间"
+      },
+      {
+        "key": "D",
+        "text": "时钟周期时间"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C",
+    "hint": "指令周期包含取指和取指后的执行全过程。",
+    "steps": [
+      "CPU 先从主存取出指令，再对指令译码、执行。",
+      "从取出一条指令到执行完该指令的全部时间称为指令周期。"
+    ],
+    "analysis": "选 C（取出一条指令加执行这条指令的时间）。",
+    "pitfalls": [
+      "只算取指或只算执行都不完整。"
+    ]
+  },
+  {
+    "id": "ch5-009",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "流水线"
+    ],
+    "stem": "假设某计算机的指令流水线由4个功能段组成，每个功能段的执行时间分别为5ns、4ns、6ns、5ns，则该流水线的最大吞吐率为（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "1/5ns"
+      },
+      {
+        "key": "B",
+        "text": "1/6ns"
+      },
+      {
+        "key": "C",
+        "text": "1/10ns"
+      },
+      {
+        "key": "D",
+        "text": "1/20ns"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（1/6ns）",
+    "hint": "流水线最大吞吐率由耗时最长的功能段（瓶颈段）决定。",
+    "steps": [
+      "4 个功能段耗时分别为 5ns、4ns、6ns、5ns，最长段为 6ns。",
+      "最大吞吐率 = 1÷最长段时间 = 1/6ns。"
+    ],
+    "analysis": "最大吞吐率为 1/6ns，选 B。",
+    "pitfalls": [
+      "不要用总时间或平均时间求吞吐率。"
+    ]
+  },
+  {
+    "id": "ch5-010",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "在CPU中，跟踪后继指令地指的寄存器是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "指令寄存器"
+      },
+      {
+        "key": "B",
+        "text": "程序计数器"
+      },
+      {
+        "key": "C",
+        "text": "地址寄存器"
+      },
+      {
+        "key": "D",
+        "text": "状态条件寄存器"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（程序计数器）",
+    "hint": "哪个寄存器跟踪后继（下一条）指令地址？",
+    "steps": [
+      "程序计数器 PC 存放下一条待执行指令的地址。",
+      "每取一条指令 PC 自动更新为后继指令地址。"
+    ],
+    "analysis": "跟踪后继指令地址的寄存器是程序计数器，选 B。"
+  },
+  {
+    "id": "ch5-011",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "标志寄存器"
+    ],
+    "stem": "8086中,标志寄存器中OF位表示( )。",
+    "options": [
+      {
+        "key": "A",
+        "text": "零标志"
+      },
+      {
+        "key": "B",
+        "text": "符号标志"
+      },
+      {
+        "key": "C",
+        "text": "无符号数溢出标志"
+      },
+      {
+        "key": "D",
+        "text": "带符号数溢出标志"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（带符号数溢出标志）",
+    "hint": "OF 是 Overflow Flag 的缩写。",
+    "steps": [
+      "8086 标志寄存器中 OF 是溢出标志位。",
+      "它反映带符号数运算结果是否超出表示范围。"
+    ],
+    "analysis": "OF 表示带符号数溢出标志，选 D。",
+    "pitfalls": [
+      "CF 是无符号数进位/借位标志。"
+    ]
+  },
+  {
+    "id": "ch5-012",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "指令周期与时序"
+    ],
+    "stem": "一个节拍脉冲持续的时间长短是＿＿＿＿。",
+    "options": [
+      {
+        "key": "A",
+        "text": "指令周期"
+      },
+      {
+        "key": "B",
+        "text": "机器周期"
+      },
+      {
+        "key": "C",
+        "text": "时钟周期"
+      },
+      {
+        "key": "D",
+        "text": "以上都不是"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（时钟周期）",
+    "hint": "节拍脉冲是什么的时间长度？",
+    "steps": [
+      "时钟周期是时钟信号的一个节拍脉冲持续时间。",
+      "它是 CPU 操作最小的时间单位。"
+    ],
+    "analysis": "节拍脉冲持续时间是时钟周期，选 C。"
+  },
+  {
+    "id": "ch5-013",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "下列＿＿＿＿部件不包含在中央处理器CPU中。",
+    "options": [
+      {
+        "key": "A",
+        "text": "ALU"
+      },
+      {
+        "key": "B",
+        "text": "控制器"
+      },
+      {
+        "key": "C",
+        "text": "寄存器"
+      },
+      {
+        "key": "D",
+        "text": "DRAM"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（DRAM）",
+    "hint": "CPU = 运算器 + 控制器 + 寄存器组，DRAM 属于哪里？",
+    "steps": [
+      "CPU 包含 ALU、控制器和寄存器。",
+      "DRAM 是主存储器芯片，不属于 CPU。"
+    ],
+    "analysis": "DRAM 不包含在 CPU 中，选 D。"
+  },
+  {
+    "id": "ch5-014",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "微程序放在＿＿＿＿中。",
+    "options": [
+      {
+        "key": "A",
+        "text": "指令寄存器"
+      },
+      {
+        "key": "B",
+        "text": "RAM"
+      },
+      {
+        "key": "C",
+        "text": "控制存储器"
+      },
+      {
+        "key": "D",
+        "text": "内存"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（控制存储器）",
+    "hint": "微程序存放在控制器专用的只读存储器里，叫什么？",
+    "steps": [
+      "微程序由微指令组成，微程序控制器靠查控存执行。",
+      "存放微程序的专用存储器件称为控制存储器（CM）。"
+    ],
+    "analysis": "微程序放在控制存储器中，选 C。",
+    "pitfalls": [
+      "不要选内存或 RAM。"
+    ]
+  },
+  {
+    "id": "ch5-015",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "微程序控制器中，机器指令与微指令的关系是＿＿＿＿。",
+    "options": [
+      {
+        "key": "A",
+        "text": "每条机器指令由一段用微指令编成的微程序来解释执行"
+      },
+      {
+        "key": "B",
+        "text": "一条微指令由若干条机器指令组成"
+      },
+      {
+        "key": "C",
+        "text": "每条机器指令由一条微指令来执行"
+      },
+      {
+        "key": "D",
+        "text": "一段机器指令组成的程序可由一条微指令来执行"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A",
+    "hint": "机器指令与微指令的关系：一条机器指令对应一段微程序。",
+    "steps": [
+      "微程序控制器把机器指令的执行拆成若干微指令序列。",
+      "每条机器指令由一段微程序解释执行，一条微指令完成一个微操作。"
+    ],
+    "analysis": "微程序控制器用一段微程序解释执行一条机器指令，微程序由若干条微指令组成，一条微指令对应一个微操作。",
+    "pitfalls": [
+      "不要把机器指令与微指令的组成关系倒置。"
+    ]
+  },
+  {
+    "id": "ch5-016",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "指令周期与时序"
+    ],
+    "stem": "为协调计算机各部件的工作，需要 来提供统一的时钟。",
+    "options": [
+      {
+        "key": "A",
+        "text": "总线缓冲器"
+      },
+      {
+        "key": "B",
+        "text": "时钟发生器"
+      },
+      {
+        "key": "C",
+        "text": "总线控制器"
+      },
+      {
+        "key": "D",
+        "text": "操作命令发生器"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（时钟发生器）",
+    "hint": "统一时钟脉冲信号由哪个部件产生？",
+    "steps": [
+      "各部件按统一节拍工作，需要稳定的时钟脉冲。",
+      "时钟发生器产生统一的时钟信号协调各部件。"
+    ],
+    "analysis": "由时钟发生器提供统一时钟，选 B。"
+  },
+  {
+    "id": "ch5-017",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "指令周期与时序"
+    ],
+    "stem": "CPU处理操作的最基本时间单位是＿＿＿＿",
+    "options": [
+      {
+        "key": "A",
+        "text": "指令周期"
+      },
+      {
+        "key": "B",
+        "text": "cpu周期"
+      },
+      {
+        "key": "C",
+        "text": "机器周期"
+      },
+      {
+        "key": "D",
+        "text": "时钟周期"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（时钟周期）",
+    "hint": "同“最小时间单位”。",
+    "steps": [
+      "指令周期、机器周期依次由更小的时间单位组成。",
+      "CPU 处理操作最基本的时间单位是时钟周期。"
+    ],
+    "analysis": "最基本时间单位是时钟周期，选 D。"
+  },
+  {
+    "id": "ch5-018",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "程序计数器PC在＿＿＿＿中",
+    "options": [
+      {
+        "key": "A",
+        "text": "运算器"
+      },
+      {
+        "key": "B",
+        "text": "控制器"
+      },
+      {
+        "key": "C",
+        "text": "存储器"
+      },
+      {
+        "key": "D",
+        "text": "I/O接口"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（控制器）",
+    "hint": "PC 用来取下一条指令，属于控制器还是运算器？",
+    "steps": [
+      "控制器包含程序计数器 PC、指令寄存器 IR、指令译码器等。",
+      "PC 负责指出指令地址，属于控制器。"
+    ],
+    "analysis": "程序计数器 PC 在控制器中，选 B。"
+  },
+  {
+    "id": "ch5-019",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "CPU组成中不包括",
+    "options": [
+      {
+        "key": "A",
+        "text": "指令寄存器"
+      },
+      {
+        "key": "B",
+        "text": "地址寄存器"
+      },
+      {
+        "key": "C",
+        "text": "指令译码器"
+      },
+      {
+        "key": "D",
+        "text": "地址译码器"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（地址译码器）",
+    "hint": "地址译码器位于存储器，不在 CPU 内。",
+    "steps": [
+      "CPU 包含指令寄存器、地址寄存器、指令译码器。",
+      "地址译码器用于存储器中选择存储单元，不属于 CPU。"
+    ],
+    "analysis": "CPU 组成中不包括地址译码器，选 D。",
+    "pitfalls": [
+      "地址寄存器与地址译码器要区分。"
+    ]
+  },
+  {
+    "id": "ch5-020",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "在CPU中指令寄存器用来保存＿＿＿＿",
+    "options": [
+      {
+        "key": "A",
+        "text": "当前指令"
+      },
+      {
+        "key": "B",
+        "text": "当前指令地址"
+      },
+      {
+        "key": "C",
+        "text": "下一条指令"
+      },
+      {
+        "key": "D",
+        "text": "下一条指令地址"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（当前指令）",
+    "hint": "IR 中保存的是当前指令本身还是地址？",
+    "steps": [
+      "取出指令后送入指令寄存器 IR。",
+      "IR 用来保存当前正在执行的指令，供译码和执行使用。"
+    ],
+    "analysis": "选 A（当前指令）。",
+    "pitfalls": [
+      "当前指令地址在 PC 中。"
+    ]
+  },
+  {
+    "id": "ch5-021",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "标志寄存器"
+    ],
+    "stem": "状态寄存器用来存放＿＿＿＿。",
+    "options": [
+      {
+        "key": "A",
+        "text": "算术运算结果"
+      },
+      {
+        "key": "B",
+        "text": "逻辑运算结果"
+      },
+      {
+        "key": "C",
+        "text": "运算类型"
+      },
+      {
+        "key": "D",
+        "text": "算术、逻辑运算及测试指令的结果状态"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D",
+    "hint": "状态寄存器（标志寄存器）保存的是什么？",
+    "steps": [
+      "状态寄存器记录运算结果的特征标志，如进位、零、符号、溢出等。",
+      "它存放算术、逻辑运算及测试指令的结果状态。"
+    ],
+    "analysis": "选 D（算术、逻辑运算及测试指令的结果状态）。"
+  },
+  {
+    "id": "ch5-022",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "流水线"
+    ],
+    "stem": "流水cpu通常由并行工作的几个＿＿＿＿组成，这几个功能部件可以组成一个多级流水线",
+    "options": [
+      {
+        "key": "A",
+        "text": "多体交叉存储器"
+      },
+      {
+        "key": "B",
+        "text": "指令部件"
+      },
+      {
+        "key": "C",
+        "text": "指令队列"
+      },
+      {
+        "key": "D",
+        "text": "执行部件"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（执行部件）",
+    "hint": "流水 CPU 由多个并行工作的功能部件构成流水线。",
+    "steps": [
+      "流水线把指令处理过程划分为多个阶段，各阶段由独立功能部件完成。",
+      "流水 CPU 由并行工作的几个执行部件组成多级流水线。"
+    ],
+    "analysis": "选 D（执行部件）。"
+  },
+  {
+    "id": "ch5-023",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "标志寄存器"
+    ],
+    "stem": "8086中，标志寄存器中ZF位表示＿＿＿＿。",
+    "options": [
+      {
+        "key": "A",
+        "text": "零标志"
+      },
+      {
+        "key": "B",
+        "text": "符号标志"
+      },
+      {
+        "key": "C",
+        "text": "无符号数溢出标志"
+      },
+      {
+        "key": "D",
+        "text": "带符号数溢出标志"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（零标志）",
+    "hint": "ZF 是 Zero Flag 的缩写。",
+    "steps": [
+      "8086 标志寄存器中 ZF 是零标志位。",
+      "运算结果为 0 时 ZF=1，否则为 0。"
+    ],
+    "analysis": "ZF 表示零标志，选 A。"
+  },
+  {
+    "id": "ch5-024",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "CPU内通用寄存器的位数取决于",
+    "options": [
+      {
+        "key": "A",
+        "text": "存储器容量"
+      },
+      {
+        "key": "B",
+        "text": "机器字长"
+      },
+      {
+        "key": "C",
+        "text": "指令的长度"
+      },
+      {
+        "key": "D",
+        "text": "CPU的管脚数"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（机器字长）",
+    "hint": "通用寄存器位数与机器一次处理的数据宽度一致。",
+    "steps": [
+      "通用寄存器用于存放操作数，其宽度与 CPU 内部数据通路相匹配。",
+      "因此通用寄存器位数取决于机器字长。"
+    ],
+    "analysis": "取决于机器字长，选 B。",
+    "pitfalls": [
+      "IR 位数取决于指令字长，不要混淆。"
+    ]
+  },
+  {
+    "id": "ch5-025",
+    "chapterId": 5,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "程序计数器PC属于（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "运算器"
+      },
+      {
+        "key": "B",
+        "text": "控制器"
+      },
+      {
+        "key": "C",
+        "text": "存储器"
+      },
+      {
+        "key": "D",
+        "text": "ALU"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（控制器）",
+    "hint": "PC 属于控制器的组成部件。",
+    "steps": [
+      "控制器由程序计数器、指令寄存器、指令译码器和时序电路等组成。",
+      "程序计数器 PC 用于指出下一条指令地址，属于控制器。"
+    ],
+    "analysis": "程序计数器 PC 属于控制器，选 B。"
+  },
+  {
+    "id": "ch5-026",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "程序计数器PC用来指示从外存中取指令。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "程序计数器PC用来指示现行指令的地址。"
+    ],
+    "analysis": "程序计数器PC用来指示现行指令的地址。"
+  },
+  {
+    "id": "ch5-027",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "标志寄存器"
+    ],
+    "stem": "程序状态字寄存器 PSW 用来保存当前程序运行的状态信息。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "程序状态字寄存器 PSW 保存当前程序运行的状态信息，如运算结果的标志、中断允许标志等，所以正确。"
+    ],
+    "analysis": "程序状态字寄存器 PSW 保存当前程序运行的状态信息，如运算结果的标志、中断允许标志等，所以正确。"
+  },
+  {
+    "id": "ch5-028",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "硬布线控制器"
+    ],
+    "stem": "硬布线控制器的速度比微程序控制器快。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "比较硬布线控制器与微程序控制器的实现方式与速度。",
+    "steps": [
+      "硬布线控制器用组合逻辑电路直接产生控制信号，速度快。",
+      "微程序控制器需要访问控制存储器读取微指令，速度较慢。"
+    ],
+    "analysis": "硬布线控制器由门电路直接产生控制信号，速度比微程序控制器快，该说法正确。",
+    "pitfalls": [
+      "微程序控制器速度慢但规整、易修改。"
+    ]
+  },
+  {
+    "id": "ch5-029",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "指令寄存器 IR 用来存放当前正在执行的指令。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "指令寄存器 IR 用来存放当前正在执行的指令，以便进行译码和执行操作，所以正确。"
+    ],
+    "analysis": "指令寄存器 IR 用来存放当前正在执行的指令，以便进行译码和执行操作，所以正确。"
+  },
+  {
+    "id": "ch5-030",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "指令周期与时序"
+    ],
+    "stem": "指令周期的第一个阶段一定是取指阶段。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "指令周期的第一个阶段通常是取指阶段，先从主存取出指令，然后再进行译码、执行等阶段，所以正确。"
+    ],
+    "analysis": "指令周期的第一个阶段通常是取指阶段，先从主存取出指令，然后再进行译码、执行等阶段，所以正确。"
+  },
+  {
+    "id": "ch5-031",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "微程序控制器的设计思想是将控制逻辑采用存储逻辑来实现。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "微程序控制器将控制逻辑采用存储逻辑来实现，把控制信号编成微指令存放在控制存储器中，所以正确。"
+    ],
+    "analysis": "微程序控制器将控制逻辑采用存储逻辑来实现，把控制信号编成微指令存放在控制存储器中，所以正确。"
+  },
+  {
+    "id": "ch5-032",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "微程序控制器中，微指令的执行顺序主要由微指令的下地址字段决定。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "微程序控制器中，微指令的执行顺序主要由微指令的下地址字段决定，通过下地址字段指向下一条要执行的微指令地址，所以正确。"
+    ],
+    "analysis": "微程序控制器中，微指令的执行顺序主要由微指令的下地址字段决定，通过下地址字段指向下一条要执行的微指令地址，所以正确。"
+  },
+  {
+    "id": "ch5-033",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "标志寄存器"
+    ],
+    "stem": "标志寄存器 FR 用来存放运算结果的标志信息。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "标志寄存器 FR 用来存放运算结果的标志信息，如进位标志、溢出标志等，方便程序进行判断和处理，所以正确。"
+    ],
+    "analysis": "标志寄存器 FR 用来存放运算结果的标志信息，如进位标志、溢出标志等，方便程序进行判断和处理，所以正确。"
+  },
+  {
+    "id": "ch5-034",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "指令周期与时序"
+    ],
+    "stem": "指令周期的长短与指令的复杂程度无关。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "指令周期的长短与指令的复杂程度有关，复杂指令的执行时间长，指令周期也就长，简单指令则相反，所以错误。"
+    ],
+    "analysis": "指令周期的长短与指令的复杂程度有关，复杂指令的执行时间长，指令周期也就长，简单指令则相反，所以错误。"
+  },
+  {
+    "id": "ch5-035",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "微程序控制器的微程序存放在控制存储器中。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "微程序控制器的微程序存放在控制存储器中，控制存储器是专门用于存放微程序的只读存储器，所以正确。"
+    ],
+    "analysis": "微程序控制器的微程序存放在控制存储器中，控制存储器是专门用于存放微程序的只读存储器，所以正确。"
+  },
+  {
+    "id": "ch5-036",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "微指令的编码方式有直接编码、字段直接编码和字段间接编码等。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "微指令的编码方式有直接编码、字段直接编码和字段间接编码等多种，不同编码方式各有优缺点，所以正确。"
+    ],
+    "analysis": "微指令的编码方式有直接编码、字段直接编码和字段间接编码等多种，不同编码方式各有优缺点，所以正确。"
+  },
+  {
+    "id": "ch5-037",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "程序计数器 PC 的内容在每次取指后会自动加 1。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "对于单字节指令，PC 内容在每次取指后自动加 1；对于多字节指令，PC 内容在每次取指后增加的数值等于指令的字节数，所以该说法错误。"
+    ],
+    "analysis": "对于单字节指令，PC 内容在每次取指后自动加 1；对于多字节指令，PC 内容在每次取指后增加的数值等于指令的字节数，所以该说法错误。"
+  },
+  {
+    "id": "ch5-038",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "微程序控制器"
+    ],
+    "stem": "微指令的控制字段用来发出各种控制信号。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "微指令的控制字段用来发出各种控制信号，控制计算机各部件的动作，所以正确。"
+    ],
+    "analysis": "微指令的控制字段用来发出各种控制信号，控制计算机各部件的动作，所以正确。"
+  },
+  {
+    "id": "ch5-039",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "CPU组成与寄存器"
+    ],
+    "stem": "程序计数器 PC 用来存放当前正在执行的指令地址。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "程序计数器 PC 存放的是即将要执行的指令地址，而不是当前正在执行的指令地址，当前正在执行的指令存放在指令寄存器 IR 中，所以该说法错误。"
+    ],
+    "analysis": "程序计数器 PC 存放的是即将要执行的指令地址，而不是当前正在执行的指令地址，当前正在执行的指令存放在指令寄存器 IR 中，所以该说法错误。"
+  },
+  {
+    "id": "ch5-040",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "硬布线控制器"
+    ],
+    "stem": "硬布线控制器的设计主要采用组合逻辑电路。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "硬布线控制器主要采用组合逻辑电路设计，根据指令操作码和状态信号直接产生控制信号，所以正确。"
+    ],
+    "analysis": "硬布线控制器主要采用组合逻辑电路设计，根据指令操作码和状态信号直接产生控制信号，所以正确。"
+  },
+  {
+    "id": "ch5-041",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "basic",
+    "topics": [
+      "硬布线控制器"
+    ],
+    "stem": "硬布线控制器的控制信号是由组合逻辑电路直接产生的。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "硬布线控制器的控制信号是由组合逻辑电路直接产生的，根据指令和状态信号快速生成控制信号，所以正确。"
+    ],
+    "analysis": "硬布线控制器的控制信号是由组合逻辑电路直接产生的，根据指令和状态信号快速生成控制信号，所以正确。"
+  },
+  {
+    "id": "ch5-042",
+    "chapterId": 5,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "指令周期与时序"
+    ],
+    "stem": "指令周期是指 CPU 从主存取出一条指令加上执行这条指令的时间。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "指令周期就是 CPU 从主存取出一条指令加上执行这条指令所需要的时间，这是指令周期的定义，所以正确。"
+    ],
+    "analysis": "指令周期就是 CPU 从主存取出一条指令加上执行这条指令所需要的时间，这是指令周期的定义，所以正确。"
   }
 ]

@@ -3,83 +3,2374 @@
     "id": "ch3-001",
     "chapterId": 3,
     "type": "single",
-    "difficulty": "challenge",
-    "topics": ["Cache", "直接映射", "地址划分"],
-    "stem": "某计算机按字节编址，主存容量为 2MB，Cache 容量为 16KB，每个字块包含 8 个字，每个字 32 位，采用直接映射方式。则主存地址中标记（tag）字段的位数为（ ）。",
+    "difficulty": "basic",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "主存储器和CPU之间增加cache的目的是（ ）。",
     "options": [
-      { "key": "A", "text": "5" },
-      { "key": "B", "text": "7" },
-      { "key": "C", "text": "9" },
-      { "key": "D", "text": "12" }
+      {
+        "key": "A",
+        "text": "解决CPU和主存之间的速度匹配问题"
+      },
+      {
+        "key": "B",
+        "text": "扩大主存储器容量"
+      },
+      {
+        "key": "C",
+        "text": "扩大CPU中通用寄存器的数量"
+      },
+      {
+        "key": "D",
+        "text": "既扩大主存储器容量又扩大CPU中通用寄存器的数量"
+      }
     ],
-    "answer": "B",
-    "answerDisplay": "B（7 位）",
-    "hint": "直接映射地址由「标记 | 行号 | 块内地址」组成：先由主存容量、块大小和 Cache 行数分别确定各位数。",
+    "answer": "A",
+    "answerDisplay": "A",
+    "hint": "想想 Cache 位于哪两级存储之间，它的容量和速度定位是什么。",
     "steps": [
-      "主存 2MB = $2^{21}$ B，按字节编址，主存地址共 21 位。",
-      "每块大小 = 8 × 32 位 = 256 位 = 32B = $2^{5}$ B，块内地址占 5 位。",
-      "Cache 行数 = 16KB ÷ 32B = 512 = $2^{9}$，行号占 9 位。",
-      "直接映射地址结构为「标记 | 行号 | 块内地址」，标记位数 = 21 − 9 − 5 = 7 位。"
+      "Cache 位于 CPU 与主存之间，速度接近 CPU、容量小。",
+      "其作用是在速度快的 CPU 与速度较慢的主存之间起匹配缓冲作用，而不是扩大容量。"
     ],
-    "analysis": "块内地址由块大小决定，行号由 Cache 行数决定，其余高位全为标记位。",
-    "pitfalls": ["注意“每个字 32 位”即 4 字节，每块大小是 8 × 4B = 32B，不要漏乘字的字节数。"]
+    "analysis": "在 CPU 和主存之间增加 Cache 是为了解决两者速度不匹配问题，选 A。",
+    "pitfalls": [
+      "Cache 不会扩大主存容量，也不增加通用寄存器数量。"
+    ]
   },
   {
     "id": "ch3-002",
     "chapterId": 3,
     "type": "single",
-    "difficulty": "basic",
-    "topics": ["DRAM", "刷新", "SRAM"],
-    "stem": "使用时需要经常刷新的是（ ）。",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某SRAM中每个存储单元为8位，则以下描述正确的是（ ）\nI.数据线为8位 II.地址线为3位 III.存储字长为8位 IV.机器字长为8位",
     "options": [
-      { "key": "A", "text": "SRAM" },
-      { "key": "B", "text": "DRAM" },
-      { "key": "C", "text": "EPROM" },
-      { "key": "D", "text": "E²PROM" }
+      {
+        "key": "A",
+        "text": "仅 I、II"
+      },
+      {
+        "key": "B",
+        "text": "仅 I、III"
+      },
+      {
+        "key": "C",
+        "text": "仅 II、III"
+      },
+      {
+        "key": "D",
+        "text": "仅 I、III、IV"
+      }
     ],
     "answer": "B",
-    "answerDisplay": "B",
-    "hint": "从各类存储器的存储原理入手，想想哪一种靠电容存电荷、电荷会随时间泄漏。",
+    "answerDisplay": "B（仅 I、III）",
+    "hint": "8 位存储单元说明数据线位数与存储字长，地址线数与容量有关，注意题干未给容量。",
     "steps": [
-      "DRAM 用电容存储电荷表示信息，电荷会逐渐泄漏，必须每隔一定时间按行刷新一次。",
-      "SRAM 用触发器存储信息，只要电源不掉电，信息就不会丢失。",
-      "EPROM、E²PROM 属于只读存储器，断电后信息不丢失，也不需要刷新。"
+      "每个存储单元 8 位，因此数据线为 8 位，存储字长为 8 位。",
+      "地址线取决于存储单元个数，题干未给出容量，不能断定地址线为 3 位。",
+      "机器字长是 CPU 一次处理的数据位数，与 SRAM 芯片无关。"
     ],
-    "analysis": "只有动态随机存储器 DRAM 需要周期性刷新。",
-    "pitfalls": ["SRAM 与 DRAM 都是易失性存储器，但只有 DRAM 需要刷新。"]
+    "analysis": "I、III 正确，II、IV 无法由题干得出，选 B。",
+    "pitfalls": [
+      "不要把存储字长与机器字长混为一谈。"
+    ]
   },
   {
     "id": "ch3-003",
     "chapterId": 3,
-    "type": "judge",
+    "type": "single",
     "difficulty": "basic",
-    "topics": ["DRAM", "刷新"],
-    "stem": "动态 RAM 的刷新是以行为单位进行的。（ ）",
-    "answer": true,
-    "answerDisplay": "对",
-    "hint": "回忆 DRAM 存储阵列的行列结构和刷新放大器，想想一次刷新选中的是单个存储元、一列还是一整行。",
-    "steps": [
-      "DRAM 的存储阵列按行、列组织，一行上的所有存储元共用一个刷新放大器。",
-      "每次刷新只需选中一行并读出放大后重新写入，因此刷新以行为单位进行。"
+    "topics": [
+      "Cache"
     ],
-    "analysis": "DRAM 刷新是以行为单位进行的，常见刷新方式有集中刷新、分散刷新和异步刷新。",
-    "pitfalls": ["刷新不是按存储元或按列逐个进行，而是整行同时刷新。"]
+    "stem": "在CPU和内存之间引入高速缓存的目的是＿＿＿＿。",
+    "options": [
+      {
+        "key": "A",
+        "text": "增加内存容量"
+      },
+      {
+        "key": "B",
+        "text": "增加CPU主频"
+      },
+      {
+        "key": "C",
+        "text": "解决速度不匹配问题"
+      },
+      {
+        "key": "D",
+        "text": "增加CPU字长"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（解决速度不匹配问题）",
+    "hint": "回忆 Cache 在存储层次中承担的角色。",
+    "steps": [
+      "CPU 速度快、主存速度慢，二者直接匹配会拖慢 CPU。",
+      "高速缓存存放主存近期常用内容，缓解速度差异。"
+    ],
+    "analysis": "引入高速缓存是为了解决 CPU 与内存速度不匹配问题，选 C。",
+    "pitfalls": [
+      "Cache 不增加容量也不提高主频。"
+    ]
   },
   {
     "id": "ch3-004",
     "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "在主存和CPU之间增加Cache的目的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "扩大主存的容量"
+      },
+      {
+        "key": "B",
+        "text": "增加CPU中通用寄存器的数量"
+      },
+      {
+        "key": "C",
+        "text": "解决CPU和主存之间的速度匹配"
+      },
+      {
+        "key": "D",
+        "text": "代替CPU中的寄存器工作"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C",
+    "hint": "想想主存与 CPU 之间的速度差异如何缓解。",
+    "steps": [
+      "CPU 速度快而主存速度慢，直接访问主存会限制 CPU 效率。",
+      "在两者之间加 Cache 存近期常用指令和数据，缓解速度不匹配。"
+    ],
+    "analysis": "在 CPU 和主存之间增加 Cache 是为了解决速度匹配问题，选 C。",
+    "pitfalls": [
+      "Cache 不扩大主存容量，也不代替寄存器。"
+    ]
+  },
+  {
+    "id": "ch3-005",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "challenge",
+    "topics": [
+      "并行存储器"
+    ],
+    "stem": "某计算机主存按字节编址，由4个64M x 8位的DRAM芯片采用交叉编址方式构成，并与宽度为32位的存储器总线相连，主存每次最多读写32位数据，若double型变量x的主存地址为804 001AH，则读取x需要的存储周期数是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "1"
+      },
+      {
+        "key": "B",
+        "text": "2"
+      },
+      {
+        "key": "C",
+        "text": "3"
+      },
+      {
+        "key": "D",
+        "text": "4"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（3）",
+    "hint": "先算变量长度，再看 32 位总线每次能取多少字节，最后按交叉编址流水方式估算周期。",
+    "steps": [
+      "double 型变量占 64 位即 8 字节，主存总线宽 32 位，每次最多读写 4 字节。",
+      "读取 8 字节数据按流水线方式分次访问，需要 3 个存取周期。"
+    ],
+    "analysis": "读取 double 型变量需要 3 个存储周期，选 C。",
+    "pitfalls": [
+      "流水线首末周期重叠，不能简单用 8÷4=2。"
+    ]
+  },
+  {
+    "id": "ch3-006",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "以下有关cache更新的叙述中，正确的是（ ）",
+    "options": [
+      {
+        "key": "A",
+        "text": "若读cache命中，则使用写回法或写穿法"
+      },
+      {
+        "key": "B",
+        "text": "若写cache命中，则使用写分配法或非写分配法"
+      },
+      {
+        "key": "C",
+        "text": "若读cache缺失（未命中），则使用写回法或写穿法"
+      },
+      {
+        "key": "D",
+        "text": "若写cache缺失（未命中），则使用写分配法或非写分配法"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D",
+    "hint": "写策略分写回/写穿与写分配/非写分配，它们分别用于写命中和写缺失。",
+    "steps": [
+      "写回法与写穿法是写 Cache 命中时的两种写策略。",
+      "写分配法与非写分配法是写 Cache 缺失时的两种处理方式。"
+    ],
+    "analysis": "若写 Cache 缺失，则使用写分配法或非写分配法，选 D。",
+    "pitfalls": [
+      "读命中、读缺失与写策略无关。"
+    ]
+  },
+  {
+    "id": "ch3-007",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "并行存储器"
+    ],
+    "stem": "某计算机主存容量为64KB，按字节编址，采用4体交叉存储方式，每个存储体的存储字长为16位，则该计算机的存储周期为（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "2个时钟周期"
+      },
+      {
+        "key": "B",
+        "text": "4个时钟周期"
+      },
+      {
+        "key": "C",
+        "text": "8个时钟周期"
+      },
+      {
+        "key": "D",
+        "text": "16个时钟周期"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（4个时钟周期）",
+    "hint": "理解 m 体交叉存储中存储周期与时钟周期、交叉体数的关系。",
+    "steps": [
+      "4 体交叉存储中每个存储体轮流工作，访存可重叠进行。",
+      "交叉存储的存储周期为交叉体数量的时钟周期数，即 4 个时钟周期。"
+    ],
+    "analysis": "存储周期为 4 个时钟周期，选 B。",
+    "pitfalls": [
+      "不要把 4 体交叉的存储周期误算为 8 或 16 个时钟周期。"
+    ]
+  },
+  {
+    "id": "ch3-008",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "DRAM按（ ）进行刷新",
+    "options": [
+      {
+        "key": "A",
+        "text": "存储元"
+      },
+      {
+        "key": "B",
+        "text": "存储体"
+      },
+      {
+        "key": "C",
+        "text": "行"
+      },
+      {
+        "key": "D",
+        "text": "列"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（行）",
+    "hint": "DRAM 利用电容充电状态存信息，刷新一次针对一整组存储元。",
+    "steps": [
+      "DRAM 存储阵列按行组织，刷新时行地址选通、整行同时刷新。",
+      "因此 DRAM 按行进行刷新。"
+    ],
+    "analysis": "DRAM 按行进行刷新，选 C。",
+    "pitfalls": [
+      "不是按列或按单个存储元刷新。"
+    ]
+  },
+  {
+    "id": "ch3-009",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "使用时需要经常刷新的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "SRAM"
+      },
+      {
+        "key": "B",
+        "text": "DRAM"
+      },
+      {
+        "key": "C",
+        "text": "EPROM"
+      },
+      {
+        "key": "D",
+        "text": "E^2PROM"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（DRAM）",
+    "hint": "区分静态 RAM、动态 RAM 与只读存储器的信息保持方式。",
+    "steps": [
+      "SRAM 靠触发器保存信息，只要供电就无需刷新。",
+      "DRAM 靠电容存电荷，电荷会泄漏，必须经常刷新。"
+    ],
+    "analysis": "使用时需要经常刷新的是 DRAM，选 B。",
+    "pitfalls": [
+      "EPROM/EEPROM 是非易失只读类，不需要刷新。"
+    ]
+  },
+  {
+    "id": "ch3-010",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "存储层次结构"
+    ],
+    "stem": "计算机系统采用层次化存储结构是为了（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "便于保存大量的数据"
+      },
+      {
+        "key": "B",
+        "text": "减少主机箱的体积"
+      },
+      {
+        "key": "C",
+        "text": "便于读写操作"
+      },
+      {
+        "key": "D",
+        "text": "解决容量、速度、价格之间的矛盾"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D",
+    "hint": "存储器为什么要分层：速度、容量、价格三者难以兼得。",
+    "steps": [
+      "高速存储器价格高、容量小，低速存储器价格低、容量大。",
+      "层次化结构用 Cache—主存—辅存组合，兼顾速度、容量与成本。"
+    ],
+    "analysis": "层次化存储结构是为了解决容量、速度、价格之间的矛盾，选 D。"
+  },
+  {
+    "id": "ch3-011",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "下面关于半导体存储器的叙述中，错误的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "存储器的核心部分是存储体，由若干个存储单元构成；"
+      },
+      {
+        "key": "B",
+        "text": "一个存储单元有一个编号，就是存储单元的地址"
+      },
+      {
+        "key": "C",
+        "text": "存储单元由若干存放“0”和“1”的存储元件构成"
+      },
+      {
+        "key": "D",
+        "text": "同一个存储器中，每个存储单元的宽度可以不同"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D",
+    "hint": "逐条判断存储体、存储单元地址、存储元、存储单元宽度等基本概念。",
+    "steps": [
+      "存储体由若干存储单元构成，存储单元有唯一地址，由存储元组成，A/B/C 正确。",
+      "同一存储器中各存储单元的宽度（位数）是一致的，D 错误。"
+    ],
+    "analysis": "同一个存储器中每个存储单元的宽度不能不同，选 D。",
+    "pitfalls": [
+      "注意题干问的是错误叙述。"
+    ]
+  },
+  {
+    "id": "ch3-012",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "并行存储器"
+    ],
+    "stem": "某计算机使用4体交叉编址存储器，假定在存储器总线上出现的主存地址（十进制）序列为8005，8006，8007，8008，8001，8002，8003，8004，8000，则可能发生访存冲突的是（）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "8004和8008"
+      },
+      {
+        "key": "B",
+        "text": "8002和8007"
+      },
+      {
+        "key": "C",
+        "text": "8001和8008"
+      },
+      {
+        "key": "D",
+        "text": "8000和8004"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（8000和8004）",
+    "hint": "4 体交叉编址按地址低位模 4 分体，同属一个体才可能冲突。",
+    "steps": [
+      "4 体交叉用地址最低 2 位（模 4）作为体号。",
+      "8000 与 8004 模 4 均为 0，落在同一存储体，可能发生访存冲突。"
+    ],
+    "analysis": "8000 和 8004 同属一个体，可能冲突，选 D。",
+    "pitfalls": [
+      "交叉编址冲突判断看地址低位，不能只看差值。"
+    ]
+  },
+  {
+    "id": "ch3-013",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "采用指令cache与数据cache分离的主要目的是（ ）",
+    "options": [
+      {
+        "key": "A",
+        "text": "降低cache的缺失损失"
+      },
+      {
+        "key": "B",
+        "text": "提高cache命中率"
+      },
+      {
+        "key": "C",
+        "text": "降低cpu平均访存时间"
+      },
+      {
+        "key": "D",
+        "text": "减少指令流水线资源冲突"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（减少指令流水线资源冲突）",
+    "hint": "指令流水线同时取指令和取数据，若共用同一 Cache 会怎样？",
+    "steps": [
+      "流水线中取指与取数可能同时进行，若共用一个 Cache 会争用端口与资源。",
+      "指令 Cache 与数据 Cache 分离可减少这种资源冲突。"
+    ],
+    "analysis": "分离指令 Cache 与数据 Cache 是为了减少指令流水线资源冲突，选 D。",
+    "pitfalls": [
+      "主要目的不是提高命中率或降低缺失损失。"
+    ]
+  },
+  {
+    "id": "ch3-014",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某单片机的系统程序，不允许用户在执行时改变，则可以选用（ ）作为存储芯片。",
+    "options": [
+      {
+        "key": "A",
+        "text": "SRAM"
+      },
+      {
+        "key": "B",
+        "text": "闪速存储器"
+      },
+      {
+        "key": "C",
+        "text": "cache"
+      },
+      {
+        "key": "D",
+        "text": "辅助存储器"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（闪速存储器）",
+    "hint": "系统程序不允许用户执行时改变，需要非易失且可擦写的存储芯片。",
+    "steps": [
+      "SRAM 掉电丢失，cache 是高速缓存，辅存不是存储芯片。",
+      "闪速存储器（Flash）非易失、可在系统中擦写，适合存放固化程序。"
+    ],
+    "analysis": "选用闪速存储器，选 B。"
+  },
+  {
+    "id": "ch3-015",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "Cache的主要作用是( )。",
+    "options": [
+      {
+        "key": "A",
+        "text": "扩充内存"
+      },
+      {
+        "key": "B",
+        "text": "匹配CPU与内存的速度"
+      },
+      {
+        "key": "C",
+        "text": "提高CPU的利用率"
+      },
+      {
+        "key": "D",
+        "text": "提高内存存储空间利用率"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（匹配CPU与内存的速度）",
+    "hint": "Cache 的定位与主存容量扩充无关。",
+    "steps": [
+      "Cache 容量小、速度快，位于 CPU 与内存之间。",
+      "用于缓解 CPU 与内存速度差距，匹配两者速度。"
+    ],
+    "analysis": "Cache 的主要作用是匹配 CPU 与内存的速度，选 B。"
+  },
+  {
+    "id": "ch3-016",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "在Cache的地址映射中，若主存中的任意一块均可映射到Cache内的任意一行的位置上，则这种方法称为＿＿＿＿。",
+    "options": [
+      {
+        "key": "A",
+        "text": "全相联映射"
+      },
+      {
+        "key": "B",
+        "text": "直接映射"
+      },
+      {
+        "key": "C",
+        "text": "组相联映射"
+      },
+      {
+        "key": "D",
+        "text": "混合映射"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（全相联映射）",
+    "hint": "看“任意一块可映射到任意一行”这种限制最少的条件。",
+    "steps": [
+      "直接映射：主存块只能到固定的 Cache 行；组相联：到某组内任意行。",
+      "任意块可映射到任意行，是全相联映射的特点。"
+    ],
+    "analysis": "任意主存块可映射到 Cache 任意行，称为全相联映射，选 A。",
+    "pitfalls": [
+      "注意与组相联映射区分。"
+    ]
+  },
+  {
+    "id": "ch3-017",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "DRAM的特点是( )。",
+    "options": [
+      {
+        "key": "A",
+        "text": "工作中存储内容动态地变化"
+      },
+      {
+        "key": "B",
+        "text": "工作中需要动态地改变访存地址"
+      },
+      {
+        "key": "C",
+        "text": "每隔一定时间刷新一遍"
+      },
+      {
+        "key": "D",
+        "text": "掉电后内容不会丢失"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（每隔一定时间刷新一遍）",
+    "hint": "DRAM 靠电容存储电荷，需定期补充电荷。",
+    "steps": [
+      "DRAM 存储内容不会自动变化，掉电会丢失，访存地址由地址线给出。",
+      "电容电荷会泄漏，因此必须每隔一定时间刷新一遍。"
+    ],
+    "analysis": "DRAM 需要每隔一定时间刷新一遍，选 C。",
+    "pitfalls": [
+      "A 是对“动态”的字面误解。"
+    ]
+  },
+  {
+    "id": "ch3-018",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "辅助存储器"
+    ],
+    "stem": "外存储器与内存储器相比，外存储器",
+    "options": [
+      {
+        "key": "A",
+        "text": "速度快，容量大，成本高"
+      },
+      {
+        "key": "B",
+        "text": "速度慢，容量大，成本低"
+      },
+      {
+        "key": "C",
+        "text": "速度快，容量小，成本高"
+      },
+      {
+        "key": "D",
+        "text": "速度慢，容量大，成本高"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（速度慢，容量大，成本低）",
+    "hint": "外存与内存对比：速度、容量、成本三方面。",
+    "steps": [
+      "外存储器断电可长期保存，容量大，单位成本低。",
+      "外存需要机械或接口寻道，速度比内存慢。"
+    ],
+    "analysis": "外存速度慢、容量大、成本低，选 B。"
+  },
+  {
+    "id": "ch3-019",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "并行存储器"
+    ],
+    "stem": "4体交叉模式存储器访存效率最高可是顺序访问方式的＿＿＿＿倍。",
+    "options": [
+      {
+        "key": "A",
+        "text": "2"
+      },
+      {
+        "key": "B",
+        "text": "4"
+      },
+      {
+        "key": "C",
+        "text": "8"
+      },
+      {
+        "key": "D",
+        "text": "2.5"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（4）",
+    "hint": "m 体交叉存储器流水访存的带宽是顺序方式的多少倍？",
+    "steps": [
+      "m 体交叉流水方式下，每经过一个模块存取时间就能连续输出数据。",
+      "带宽是顺序访问方式的 m 倍，m=4 时即 4 倍。"
+    ],
+    "analysis": "4 体交叉访存效率最高是顺序方式的 4 倍，选 B。",
+    "pitfalls": [
+      "原卷答案 D 有误，按教材口径修订为 B。"
+    ]
+  },
+  {
+    "id": "ch3-020",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某SRAM的存储容量为8K x 8位，则地址线和数据线的数量分别为（ ）",
+    "options": [
+      {
+        "key": "A",
+        "text": "8、8"
+      },
+      {
+        "key": "B",
+        "text": "13、8"
+      },
+      {
+        "key": "C",
+        "text": "3、3"
+      },
+      {
+        "key": "D",
+        "text": "8、3"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（13、8）",
+    "hint": "8K=2^13 个存储单元给地址线，8 位宽给数据线。",
+    "steps": [
+      "容量 8K×8 位，存储单元数 8K=2^13，地址线 13 根。",
+      "每个单元 8 位，数据线 8 根。"
+    ],
+    "analysis": "地址线 13 根、数据线 8 根，选 B。",
+    "pitfalls": [
+      "不要把字长与容量混淆。"
+    ]
+  },
+  {
+    "id": "ch3-021",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "并行存储器"
+    ],
+    "stem": "交叉存储器实质上是并行存储器，它属于在（ ）并行。",
+    "options": [
+      {
+        "key": "A",
+        "text": "时间上"
+      },
+      {
+        "key": "B",
+        "text": "空间上"
+      },
+      {
+        "key": "C",
+        "text": "地址上"
+      },
+      {
+        "key": "D",
+        "text": "内容上"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（时间上）",
+    "hint": "并行分时间并行与空间并行，交叉存储器靠多体同时工作。",
+    "steps": [
+      "交叉存储器由多个存储体组成，不同存储体可在同一时间并行工作。",
+      "多个独立硬件资源同时工作属于空间上的并行。"
+    ],
+    "analysis": "交叉存储器属于空间上的并行，选 A。",
+    "pitfalls": [
+      "时间并行通常指流水线。"
+    ]
+  },
+  {
+    "id": "ch3-022",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "下列有关RAM和ROM的叙述中，正确的是（ ）\nI. RAM是易失性的存储器，ROM是非易失性存储器\nII. RAM和ROM都采用随机存取方式进行信息访问\nIII. RAM和ROM都可用作cache\nIV. RAM和ROM都需要进行刷新。",
+    "options": [
+      {
+        "key": "A",
+        "text": "仅 I 和 II"
+      },
+      {
+        "key": "B",
+        "text": "仅 II 和 III"
+      },
+      {
+        "key": "C",
+        "text": "仅I、II 和 III"
+      },
+      {
+        "key": "D",
+        "text": "仅II、III 和 IV"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（仅 I 和 II）",
+    "hint": "逐条判断 RAM/ROM 的易失性、访问方式、能否做 Cache、是否需刷新。",
+    "steps": [
+      "RAM 易失、ROM 非易失，I 正确；二者都随机存取，II 正确。",
+      "ROM 速度慢不能做 Cache，III 错；ROM 不需刷新，IV 错。"
+    ],
+    "analysis": "仅 I 和 II 正确，选 A。",
+    "pitfalls": [
+      "SRAM 可做 Cache，需要刷新的是 DRAM 和 SRAM。"
+    ]
+  },
+  {
+    "id": "ch3-023",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某SRAM芯片，其存储容量为64K×16位，该芯片的地址线和数据线数目为（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "64，16"
+      },
+      {
+        "key": "B",
+        "text": "16，16"
+      },
+      {
+        "key": "C",
+        "text": "64，8"
+      },
+      {
+        "key": "D",
+        "text": "16，64"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（16，16）",
+    "hint": "64K=2^16 给地址线，16 位宽给数据线。",
+    "steps": [
+      "存储容量 64K×16 位，单元数 64K=2^16，地址线 16 根。",
+      "数据线位数等于每单元位数 16 根。"
+    ],
+    "analysis": "地址线 16、数据线 16，选 B。",
+    "pitfalls": [
+      "地址线数与容量是 2 的幂次关系。"
+    ]
+  },
+  {
+    "id": "ch3-024",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "存储周期是指（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "存储器的读出时间"
+      },
+      {
+        "key": "B",
+        "text": "存储器的写入时间"
+      },
+      {
+        "key": "C",
+        "text": "存储器进行连续读或写操作所允许的最短时间间隔"
+      },
+      {
+        "key": "D",
+        "text": "存储器进行连续写操作所允许的最短时间间隔"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C",
+    "hint": "区分存取时间与存储周期。",
+    "steps": [
+      "存取时间指从启动一次访存到读出完成的时间。",
+      "存储周期指连续两次读或写操作所允许的最短时间间隔。"
+    ],
+    "analysis": "存储周期是连续读/写允许的最短时间间隔，选 C。",
+    "pitfalls": [
+      "存储周期不等于存取时间，通常大于存取时间。"
+    ]
+  },
+  {
+    "id": "ch3-025",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "并行存储器"
+    ],
+    "stem": "双端口存储器所以能高速进行读写，是因为采用",
+    "options": [
+      {
+        "key": "A",
+        "text": "高速芯片"
+      },
+      {
+        "key": "B",
+        "text": "两套相互独立的读写电路"
+      },
+      {
+        "key": "C",
+        "text": "流水技术"
+      },
+      {
+        "key": "D",
+        "text": "新型器件"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（两套相互独立的读写电路）",
+    "hint": "双端口存储器为什么能同时被两个端口访问？",
+    "steps": [
+      "双端口存储器为每个端口配置独立的地址、数据寄存器和读写电路。",
+      "两套相互独立的读写电路支持高速并行访问。"
+    ],
+    "analysis": "因为采用两套相互独立的读写电路，选 B。",
+    "pitfalls": [
+      "流水技术是交叉/流水存储器的概念。"
+    ]
+  },
+  {
+    "id": "ch3-026",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "某计算机的字长16位,它的存储容量是64KB,若按字编址,那么它的寻址范围是",
+    "options": [
+      {
+        "key": "A",
+        "text": "64K"
+      },
+      {
+        "key": "B",
+        "text": "32K"
+      },
+      {
+        "key": "C",
+        "text": "64KB"
+      },
+      {
+        "key": "D",
+        "text": "32KB"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（32K）",
+    "hint": "按字编址时寻址范围 = 总容量（字节）÷ 字长（字节）。",
+    "steps": [
+      "字长 16 位=2 字节，容量 64KB=64K 字节。",
+      "按字编址寻址单元数 = 64K÷2 = 32K。"
+    ],
+    "analysis": "寻址范围是 32K，选 B。",
+    "pitfalls": [
+      "寻址范围单位是“字”不是字节，不是 64K。"
+    ]
+  },
+  {
+    "id": "ch3-027",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "下列存储器中，在工作期间需要周期性地刷新的是（）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "SRAM"
+      },
+      {
+        "key": "B",
+        "text": "SDRAM"
+      },
+      {
+        "key": "C",
+        "text": "ROM"
+      },
+      {
+        "key": "D",
+        "text": "FLASH"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（SDRAM）",
+    "hint": "哪些芯片靠电容存储电荷？",
+    "steps": [
+      "SDRAM 是同步动态随机存储器，存储单元为电容。",
+      "DRAM 类需要周期性刷新，SRAM、ROM、FLASH 不需要。"
+    ],
+    "analysis": "SDRAM 需周期性刷新，选 B。",
+    "pitfalls": [
+      "FLASH 是非易失存储器，不需刷新。"
+    ]
+  },
+  {
+    "id": "ch3-028",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "并行存储器"
+    ],
+    "stem": "双端口存储器是并行存储器的一种，属于＿＿＿＿ 上的并行。",
+    "options": [
+      {
+        "key": "A",
+        "text": "空间"
+      },
+      {
+        "key": "B",
+        "text": "时间"
+      },
+      {
+        "key": "C",
+        "text": "空间和时间"
+      },
+      {
+        "key": "D",
+        "text": "以上均不对"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（空间）",
+    "hint": "参考交叉存储器的空间并行判断：双端口属于哪类并行？",
+    "steps": [
+      "双端口存储器具有两套独立读写电路，两个端口可并行访问。",
+      "依靠独立硬件同时工作，属于空间上的并行。"
+    ],
+    "analysis": "双端口存储器属于空间上的并行，选 A。"
+  },
+  {
+    "id": "ch3-029",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "challenge",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "假定DRAM芯片中存储阵列的行数为r、列数为c、对于一个2K x 1位的DRAM芯片，为保证其地址引脚数量最少，并尽量减小刷新开销，则r、c的取值分别是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "2048、1"
+      },
+      {
+        "key": "B",
+        "text": "64、32"
+      },
+      {
+        "key": "C",
+        "text": "32、64"
+      },
+      {
+        "key": "D",
+        "text": "1、2048"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（32、64）",
+    "hint": "2K×1 位 DRAM 地址复用，行列地址线合计 11，且刷新按行希望行数少。",
+    "steps": [
+      "2K=2^11 需 11 根地址线，行列复用可分配为行 5 列 6 或行 6 列 5。",
+      "刷新按行进行，为减小刷新开销应使行数少，取行 2^5、列 2^6。"
+    ],
+    "analysis": "r=32、c=64，选 C。",
+    "pitfalls": [
+      "刷新开销取决于行数而不是列数。"
+    ]
+  },
+  {
+    "id": "ch3-030",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "在下列因素中，与CACHE命中率无关的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "程序本身"
+      },
+      {
+        "key": "B",
+        "text": "CACHE容量"
+      },
+      {
+        "key": "C",
+        "text": "地址映射方式"
+      },
+      {
+        "key": "D",
+        "text": "CPU主频"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（CPU主频）",
+    "hint": "Cache 命中率由程序局部性、Cache 大小、映射与替换策略等决定。",
+    "steps": [
+      "程序访问局部性、Cache 容量、地址映射方式都会影响命中率。",
+      "CPU 主频只影响工作速度，不改变访问命中概率。"
+    ],
+    "analysis": "与 Cache 命中率无关的是 CPU 主频，选 D。",
+    "pitfalls": [
+      "原卷答案有误，按同卷同题答案修订为 D。"
+    ]
+  },
+  {
+    "id": "ch3-031",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "以下DRAM刷新方式中，存在明显“死区”时间的是（ ）",
+    "options": [
+      {
+        "key": "A",
+        "text": "异步刷新"
+      },
+      {
+        "key": "B",
+        "text": "集中刷新"
+      },
+      {
+        "key": "C",
+        "text": "分散刷新"
+      },
+      {
+        "key": "D",
+        "text": "以上都不是"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（集中刷新）",
+    "hint": "比较集中刷新、分散刷新、异步刷新三种方式的时序。",
+    "steps": [
+      "集中刷新在一段集中时间内逐行刷新，此期间不能访存，形成“死区”。",
+      "分散刷新把刷新分散到每个存取周期，异步刷新按行分散调度，无明显死区。"
+    ],
+    "analysis": "存在明显死区的是集中刷新，选 B。"
+  },
+  {
+    "id": "ch3-032",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "下列各类存储器中，不采用随机存取方式的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "EPROM"
+      },
+      {
+        "key": "B",
+        "text": "CDROM"
+      },
+      {
+        "key": "C",
+        "text": "DRAM"
+      },
+      {
+        "key": "D",
+        "text": "SRAM"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（CDROM）",
+    "hint": "EPROM/DRAM/SRAM 都可随机存取，光盘靠光道旋转顺序读取。",
+    "steps": [
+      "EPROM、DRAM、SRAM 均属于随机存取存储器。",
+      "CDROM 是光盘，寻道后按光道读取，不采用随机存取方式。"
+    ],
+    "analysis": "CDROM 不采用随机存取方式，选 B。"
+  },
+  {
+    "id": "ch3-033",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "challenge",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "假设DRAM存储体的结构为64行 x 64列，存取周期为0.5μs，刷新周期为2ms，若采用集中刷新方式，则在刷新周期内，可用于读写或保持状态的连续时长为（ ）",
+    "options": [
+      {
+        "key": "A",
+        "text": "32μs"
+      },
+      {
+        "key": "B",
+        "text": "64μs"
+      },
+      {
+        "key": "C",
+        "text": "1968μs"
+      },
+      {
+        "key": "D",
+        "text": "3936μs"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（1968μs）",
+    "hint": "集中刷新所需时间 = 行数 × 存取周期，再用刷新周期减去它。",
+    "steps": [
+      "64 行，每行刷新耗时一个存取周期 0.5μs，集中刷新总时间 = 64×0.5=32μs。",
+      "可用于连续读写的时长 = 2ms − 32μs = 2000−32 = 1968μs。"
+    ],
+    "analysis": "可选连续读写时长为 1968μs，选 C。",
+    "pitfalls": [
+      "注意单位换算 2ms=2000μs。"
+    ]
+  },
+  {
+    "id": "ch3-034",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "存储层次结构"
+    ],
+    "stem": "存储系统的分级结构按速度排序，下列正确的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "cache > 主存> 光盘> 磁盘"
+      },
+      {
+        "key": "B",
+        "text": "cache > 磁盘> 主存> 光盘"
+      },
+      {
+        "key": "C",
+        "text": "cache > 主存> 磁盘> 光盘"
+      },
+      {
+        "key": "D",
+        "text": "cache > 光盘> 磁盘> 主存"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C",
+    "hint": "按速度从快到慢排列：Cache → 主存 → 磁盘 → 光盘。",
+    "steps": [
+      "Cache 速度最快，其次是主存。",
+      "磁盘是磁表面存储器，速度快于光盘。"
+    ],
+    "analysis": "排序为 cache > 主存 > 磁盘 > 光盘，选 C。"
+  },
+  {
+    "id": "ch3-035",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "虚拟存储器"
+    ],
+    "stem": "虚拟存储器是建立在多层次存储结构上，用来解决( ）的问题。",
+    "options": [
+      {
+        "key": "A",
+        "text": "存储"
+      },
+      {
+        "key": "B",
+        "text": "外存"
+      },
+      {
+        "key": "C",
+        "text": "主存容量不足"
+      },
+      {
+        "key": "D",
+        "text": "外存容量不足"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（主存容量不足）",
+    "hint": "虚拟存储器把主存和辅存统一起来，向用户提供更大的逻辑空间。",
+    "steps": [
+      "程序按逻辑地址访问，超出主存容量的部分存放在辅存。",
+      "它解决的是主存容量不足问题，而不是外存或存储方式问题。"
+    ],
+    "analysis": "虚拟存储器用于解决主存容量不足的问题，选 C。"
+  },
+  {
+    "id": "ch3-036",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某个DRAM芯片，其容量为1K x 1位，采用地址复用技术，读写控制线为一条，除电源和接地引脚外，该芯片的引脚数最小是（ ）",
+    "options": [
+      {
+        "key": "A",
+        "text": "8"
+      },
+      {
+        "key": "B",
+        "text": "9"
+      },
+      {
+        "key": "C",
+        "text": "10"
+      },
+      {
+        "key": "D",
+        "text": "11"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（9）",
+    "hint": "1K=2^10 需 10 位地址，复用后地址线 5 根，再加各类控制、数据线。",
+    "steps": [
+      "1K×1 位需 10 位地址，复用后地址线 5 根；数据 I/O 1 根。",
+      "加行选通、列选通、读写控制线各 1 根，共 5+1+1+1+1=9 根。"
+    ],
+    "analysis": "最小引脚数为 9，选 B。",
+    "pitfalls": [
+      "题目已给读写控制线一条，要计入。"
+    ]
+  },
+  {
+    "id": "ch3-037",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "下列关于Cache的说法中，正确的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "Cache的容量越大，命中率越高。"
+      },
+      {
+        "key": "B",
+        "text": "Cache的命中率与主存的容量无关。"
+      },
+      {
+        "key": "C",
+        "text": "Cache的命中率与Cache的组织方式无关。"
+      },
+      {
+        "key": "D",
+        "text": "Cache的命中率与Cache的替换算法无关。"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A",
+    "hint": "逐项判断 Cache 命中率与容量、主存、组织方式、替换算法的关系。",
+    "steps": [
+      "Cache 容量越大通常命中率越高，A 正确。",
+      "命中率还与主存容量、组织方式、替换算法有关，B/C/D 错误。"
+    ],
+    "analysis": "正确的是 A。",
+    "pitfalls": [
+      "其余选项都错误表达了命中率的影响因素。"
+    ]
+  },
+  {
+    "id": "ch3-038",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "存储层次结构"
+    ],
+    "stem": "计算机的存储器采用分级存储体系的目的是",
+    "options": [
+      {
+        "key": "A",
+        "text": "便于读写数据"
+      },
+      {
+        "key": "B",
+        "text": "减小机箱的体积"
+      },
+      {
+        "key": "C",
+        "text": "便于系统升级"
+      },
+      {
+        "key": "D",
+        "text": "解决存储容量、价格与存取速度间的矛盾"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D",
+    "hint": "同“层次化存储结构的目的”。",
+    "steps": [
+      "不同层次存储器速度、容量、价格各不相同。",
+      "分级存储体系用组合方式解决容量、价格与存取速度的矛盾。"
+    ],
+    "analysis": "目的是解决存储容量、价格与存取速度间的矛盾，选 D。"
+  },
+  {
+    "id": "ch3-039",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "相联存储器是按＿＿＿＿进行寻址的存储器。",
+    "options": [
+      {
+        "key": "A",
+        "text": "地址指定方式"
+      },
+      {
+        "key": "B",
+        "text": "堆栈存取方式"
+      },
+      {
+        "key": "C",
+        "text": "内容指定方式"
+      },
+      {
+        "key": "D",
+        "text": "地址指定与堆栈存取方式结合"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（内容指定方式）",
+    "hint": "相联存储器不是按地址而是按什么查找？",
+    "steps": [
+      "普通存储器按地址指定单元。",
+      "相联存储器把内容（如关键字）与所有单元并行比较，按内容指定方式寻址。"
+    ],
+    "analysis": "相联存储器按内容指定方式寻址，选 C。"
+  },
+  {
+    "id": "ch3-040",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某容量为256MB的存储器由若干4M x 8位的芯片构成，该DRAM芯片的地址引脚和数据引脚总数是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "19"
+      },
+      {
+        "key": "B",
+        "text": "22"
+      },
+      {
+        "key": "C",
+        "text": "30"
+      },
+      {
+        "key": "D",
+        "text": "36"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（19）",
+    "hint": "4M=2^22 需 22 位地址，DRAM 地址复用取一半，再加 8 位数据线。",
+    "steps": [
+      "4M=2^22 个单元需 22 位地址，DRAM 地址复用后地址引脚 11 根。",
+      "每个单元 8 位，数据引脚 8 根，共 11+8=19 根。"
+    ],
+    "analysis": "引脚总数为 19，选 A。",
+    "pitfalls": [
+      "不要把 22 位地址直接全部算作引脚。"
+    ]
+  },
+  {
+    "id": "ch3-041",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "下列叙述中正确的是＿＿＿＿。",
+    "options": [
+      {
+        "key": "A",
+        "text": "主存只能由RAM组成"
+      },
+      {
+        "key": "B",
+        "text": "主存只能由ROM组成"
+      },
+      {
+        "key": "C",
+        "text": "主存由ROM和RAM组成"
+      },
+      {
+        "key": "D",
+        "text": "以上都不对"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（主存由ROM和RAM组成）",
+    "hint": "主存由 RAM 和 ROM 共同组成，分别存放可读写数据与固化的系统程序。",
+    "steps": [
+      "主存中既有 RAM（可读写），也有 ROM（存放 BIOS、启动程序等）。",
+      "因此主存由 ROM 和 RAM 组成。"
+    ],
+    "analysis": "主存由 ROM 和 RAM 组成，选 C。",
+    "pitfalls": [
+      "主存不全是 RAM。"
+    ]
+  },
+  {
+    "id": "ch3-042",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "存储层次结构"
+    ],
+    "stem": "下列部件（设备）中，存取速度最快的是",
+    "options": [
+      {
+        "key": "A",
+        "text": "光盘存储器"
+      },
+      {
+        "key": "B",
+        "text": "CPU的寄存器"
+      },
+      {
+        "key": "C",
+        "text": "软盘存储器"
+      },
+      {
+        "key": "D",
+        "text": "硬盘存储器"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（CPU的寄存器）",
+    "hint": "比较寄存器、Cache、主存、磁盘、光盘的速度层次。",
+    "steps": [
+      "CPU 寄存器就在 CPU 内部，无需总线访问。",
+      "寄存器速度最快，其次 Cache、主存，再是硬盘、软盘、光盘。"
+    ],
+    "analysis": "存取速度最快的是 CPU 的寄存器，选 B。"
+  },
+  {
+    "id": "ch3-043",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "challenge",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某SRAM芯片，其容量为1K×8位，加上电源端和接地端后，该芯片的引出线的最少数目应为",
+    "options": [
+      {
+        "key": "A",
+        "text": "23"
+      },
+      {
+        "key": "B",
+        "text": "25"
+      },
+      {
+        "key": "C",
+        "text": "50"
+      },
+      {
+        "key": "D",
+        "text": "20"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（20）",
+    "hint": "1K×8 位：10 位地址线 + 8 位数据线 + 电源与接地端。",
+    "steps": [
+      "1K=2^10 需 10 根地址线，8 位数据需 8 根数据线。",
+      "加上电源端和接地端各 1 根，共 10+8+2=20 根。"
+    ],
+    "analysis": "最少数目为 20，选 D。",
+    "pitfalls": [
+      "按本题口径将电源与接地端计入后为 20 根。"
+    ]
+  },
+  {
+    "id": "ch3-044",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "虚拟存储器"
+    ],
+    "stem": "虚拟存储器可看做是一个容量非常大的＿＿＿＿存储器，有了它，用户无需考虑所编程序在＿＿＿＿中是否放得下或放在什么位置等问题",
+    "options": [
+      {
+        "key": "A",
+        "text": "逻辑，辅存"
+      },
+      {
+        "key": "B",
+        "text": "逻辑，主存"
+      },
+      {
+        "key": "C",
+        "text": "物理，辅存"
+      },
+      {
+        "key": "D",
+        "text": "物理，主存"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（逻辑，主存）",
+    "hint": "虚拟存储器把辅存当主存后备，向用户呈现逻辑地址空间。",
+    "steps": [
+      "虚拟存储器容量可远大于实际主存，相当于逻辑上很大的存储器。",
+      "用户编程时无需考虑程序在主存中是否放得下或放在何处。"
+    ],
+    "analysis": "虚拟存储器可看作容量非常大的逻辑存储器，选 B。",
+    "pitfalls": [
+      "第二个空是主存而不是辅存。"
+    ]
+  },
+  {
+    "id": "ch3-045",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "存储器进行一次完整的读写操作所需的全部时间称为（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "存取时间"
+      },
+      {
+        "key": "B",
+        "text": "存储周期"
+      },
+      {
+        "key": "C",
+        "text": "机器周期"
+      },
+      {
+        "key": "D",
+        "text": "CPU周期"
+      }
+    ],
+    "answer": "B",
+    "answerDisplay": "B（存储周期）",
+    "hint": "区分存取时间、存储周期与机器周期的定义。",
+    "steps": [
+      "存取时间是从启动访存到读出（或写入）完成的时间。",
+      "进行一次完整读写操作所需的全部时间是存储周期，即连续访存最短间隔。"
+    ],
+    "analysis": "选 B（存储周期）。",
+    "pitfalls": [
+      "原卷答案 A 有误，按教材口径修订为 B。"
+    ]
+  },
+  {
+    "id": "ch3-046",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "动态存储器DRAM的刷新通常是以( )为单位进行。",
+    "options": [
+      {
+        "key": "A",
+        "text": "存储位元"
+      },
+      {
+        "key": "B",
+        "text": "存储单元"
+      },
+      {
+        "key": "C",
+        "text": "行"
+      },
+      {
+        "key": "D",
+        "text": "列"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（行）",
+    "hint": "与 DRAM 刷新按行进行的结论一致。",
+    "steps": [
+      "DRAM 内部存储阵列按行组织，每行有行选通电路。",
+      "刷新时同时刷新一整行，因此刷新以行为单位。"
+    ],
+    "analysis": "DRAM 刷新以行为单位，选 C。"
+  },
+  {
+    "id": "ch3-047",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "一个 256K×8的存储器，其地址线和数据线总和为（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "16"
+      },
+      {
+        "key": "B",
+        "text": "18"
+      },
+      {
+        "key": "C",
+        "text": "26"
+      },
+      {
+        "key": "D",
+        "text": "20"
+      }
+    ],
+    "answer": "C",
+    "answerDisplay": "C（26）",
+    "hint": "256K=2^18 给地址线，×8 给数据线，再求和。",
+    "steps": [
+      "容量 256K×8 位，存储单元 256K=2^18，地址线 18 根。",
+      "数据线 8 根，总和 18+8=26 根。"
+    ],
+    "analysis": "选 C（26）。",
+    "pitfalls": [
+      "总和是地址线与数据线相加，不是只算地址线。"
+    ]
+  },
+  {
+    "id": "ch3-048",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "假设某计算机字长为32位，按字节编址，则该计算机的地址线有（ ）根。",
+    "options": [
+      {
+        "key": "A",
+        "text": "32"
+      },
+      {
+        "key": "B",
+        "text": "24"
+      },
+      {
+        "key": "C",
+        "text": "16"
+      },
+      {
+        "key": "D",
+        "text": "8"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（32）",
+    "hint": "按字节编址时，32 位计算机通常配 32 位地址总线，寻址 4GB。",
+    "steps": [
+      "按字节编址，n 根地址线可寻址 2^n 字节。",
+      "32 位计算机默认 32 位地址对应 4GB 寻址空间，地址线 32 根。"
+    ],
+    "analysis": "选 A（32 根）。",
+    "pitfalls": [
+      "题干未给主存容量，按 32 位地址默认口径作答。"
+    ]
+  },
+  {
+    "id": "ch3-049",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "虚拟存储器"
+    ],
+    "stem": "常用的虚拟存储器由＿＿＿＿两级存储器组成，其中辅存是大容量的磁表面存储器",
+    "options": [
+      {
+        "key": "A",
+        "text": "主存—辅存"
+      },
+      {
+        "key": "B",
+        "text": "快存—主存"
+      },
+      {
+        "key": "C",
+        "text": "快存—辅存"
+      },
+      {
+        "key": "D",
+        "text": "通用寄存器—主存"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（主存—辅存）",
+    "hint": "虚拟存储器的两级是主存与辅存。",
+    "steps": [
+      "虚拟存储器建立在主存—辅存层次上，辅存作为后备。",
+      "两级存储器是主存—辅存，其中辅存是大容量磁表面存储器。"
+    ],
+    "analysis": "选 A（主存—辅存）。",
+    "pitfalls": [
+      "快存—主存是 Cache 层次。"
+    ]
+  },
+  {
+    "id": "ch3-050",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "EPROM是指（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "读写存储器"
+      },
+      {
+        "key": "B",
+        "text": "只读存储器"
+      },
+      {
+        "key": "C",
+        "text": "可编程的只读存储起器"
+      },
+      {
+        "key": "D",
+        "text": "光擦除可编程的只读存储器"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（光擦除可编程的只读存储器）",
+    "hint": "拆开缩写：E=Erase 擦除，P=Programmable 可编程，ROM=只读存储器。",
+    "steps": [
+      "EPROM 是可擦除可编程只读存储器。",
+      "其擦除方式是用紫外线照射芯片窗口，即光擦除。"
+    ],
+    "analysis": "EPROM 指光擦除可编程的只读存储器，选 D。",
+    "pitfalls": [
+      "EEPROM 是电擦除，注意区分。"
+    ]
+  },
+  {
+    "id": "ch3-051",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "主（内）存用来存放（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "程序"
+      },
+      {
+        "key": "B",
+        "text": "数据"
+      },
+      {
+        "key": "C",
+        "text": "微程序"
+      },
+      {
+        "key": "D",
+        "text": "程序和数据"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（程序和数据）",
+    "hint": "主存中既存程序也存数据。",
+    "steps": [
+      "冯·诺依曼计算机中指令和数据均存放在主存。",
+      "主存用于存放当前运行的程序和数据。"
+    ],
+    "analysis": "主存用来存放程序和数据，选 D。"
+  },
+  {
+    "id": "ch3-052",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "并行存储器"
+    ],
+    "stem": "双端口存储器所以能进行高速度/写操作，是因为采用( )。",
+    "options": [
+      {
+        "key": "A",
+        "text": "高速芯片"
+      },
+      {
+        "key": "B",
+        "text": "新型器件"
+      },
+      {
+        "key": "C",
+        "text": "流水技术"
+      },
+      {
+        "key": "D",
+        "text": "两套相互独立的读写电路"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D（两套相互独立的读写电路）",
+    "hint": "同双端口存储器高速读写的硬件原因。",
+    "steps": [
+      "双端口存储器有两套独立的读写控制电路和端口寄存器。",
+      "两个端口可同时访存，实现高速读写。"
+    ],
+    "analysis": "因为采用两套相互独立的读写电路，选 D。"
+  },
+  {
+    "id": "ch3-053",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "下列有关闪存（Flash Memory）的叙述中，错误的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "信息可读可写，并且读、写速度一样快"
+      },
+      {
+        "key": "B",
+        "text": "存储元由mos管组成，是一种半导体存储器"
+      },
+      {
+        "key": "C",
+        "text": "掉电后信息不丢失，是一种非易失性存储器"
+      },
+      {
+        "key": "D",
+        "text": "采用随机访问方式，可替代计算机外部存储器"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A",
+    "hint": "Flash 写入前需要先擦除，读快写慢。",
+    "steps": [
+      "闪存是非易失半导体存储器，可随机访问，可替代部分外存。",
+      "但写入前须按块擦除，读、写速度不一样，A 错误。"
+    ],
+    "analysis": "错误的是 A。",
+    "pitfalls": [
+      "注意题干问错误叙述。"
+    ]
+  },
+  {
+    "id": "ch3-054",
+    "chapterId": 3,
+    "type": "single",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某一SRAM芯片，容量为16K×1位，则其地址线有",
+    "options": [
+      {
+        "key": "A",
+        "text": "14根"
+      },
+      {
+        "key": "B",
+        "text": "16K根"
+      },
+      {
+        "key": "C",
+        "text": "18K根"
+      },
+      {
+        "key": "D",
+        "text": "32根"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（14根）",
+    "hint": "16K=2^14 个存储单元。",
+    "steps": [
+      "容量 16K×1 位，存储单元数 16K=2^14。",
+      "地址线数等于 14 根。"
+    ],
+    "analysis": "选 A（14 根）。"
+  },
+  {
+    "id": "ch3-055",
+    "chapterId": 3,
     "type": "fill",
     "difficulty": "intermediate",
-    "topics": ["主存容量", "地址计算"],
-    "stem": "当存储器容量为 8K 时，若首地址为 0000H，那么末地址的十六进制表示是____。",
-    "acceptedAnswers": ["1FFFH", "1FFF", "0x1FFF"],
-    "answerDisplay": "1FFFH",
-    "hint": "先把 8K 容量换算成十六进制，再注意存储区单元个数与末地址“减 1”的关系。",
-    "steps": [
-      "8K = 8192 = $2^{13}$，写成十六进制为 2000H。",
-      "从首地址 0000H 开始连续占用 2000H 个单元，末地址 = 0000H + 2000H − 1 = 1FFFH。"
+    "topics": [
+      "Cache"
     ],
-    "analysis": "容量为 8K 的存储区地址范围是 0000H ~ 1FFFH，共 2000H = 8192 个单元。",
-    "pitfalls": ["计算末地址时忘记减 1 是最常见的错误。"]
+    "stem": "主存和cache的地址映射方式有全相联映射方式、＿＿＿＿和组相联映射方式三种。",
+    "acceptedAnswers": [
+      "直接映射",
+      "直接映射方式"
+    ],
+    "answerDisplay": "直接映射",
+    "hint": "主存块只能映射到 Cache 中固定一行的映射方式叫什么？",
+    "steps": [
+      "全相联：任意块到任意行；组相联：块到某组内任意行。",
+      "介于两者之间、限制最严的就是直接映射。"
+    ],
+    "analysis": "三种映射方式为全相联映射、直接映射、组相联映射。",
+    "pitfalls": [
+      "不要填“组相联映射”，题干已列出。"
+    ]
+  },
+  {
+    "id": "ch3-056",
+    "chapterId": 3,
+    "type": "fill",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "DRAM常用的刷新策略有两种，分别是集中式刷新和＿＿＿＿。",
+    "acceptedAnswers": [
+      "分散式刷新",
+      "分散刷新"
+    ],
+    "answerDisplay": "分散式刷新",
+    "hint": "DRAM 刷新策略除集中式外，另一种把刷新分散到各存取周期中。",
+    "steps": [
+      "集中刷新：在集中时间段依次刷新所有行，存在死区。",
+      "分散式刷新：每个存取周期后安排一次行刷新。"
+    ],
+    "analysis": "另一种刷新策略是分散式刷新。",
+    "pitfalls": [
+      "异步刷新是分散刷新的调度改进。"
+    ]
+  },
+  {
+    "id": "ch3-057",
+    "chapterId": 3,
+    "type": "fill",
+    "difficulty": "intermediate",
+    "topics": [
+      "存储器基础"
+    ],
+    "stem": "当存储器容量为8K时，若首地址为0000H，那么末地址的十六进制表示是＿＿＿＿。",
+    "acceptedAnswers": [
+      "1FFFH"
+    ],
+    "answerDisplay": "1FFFH",
+    "hint": "8K=2^13 个字节单元，末地址 = 首地址 + 容量 − 1。",
+    "steps": [
+      "8K = 2^13 = 8192 个单元，地址从 0000H 开始。",
+      "末地址 = 0000H + 2000H − 1 = 1FFFH。"
+    ],
+    "analysis": "末地址为 1FFFH。",
+    "pitfalls": [
+      "注意减 1，满 8K 地址从 0000H 到 1FFFH。"
+    ]
+  },
+  {
+    "id": "ch3-058",
+    "chapterId": 3,
+    "type": "fill",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "某存储芯片在系统中首地址为4000H，该芯片容量为40KB，则它的末地址为＿＿＿＿。",
+    "acceptedAnswers": [
+      "DFFFH"
+    ],
+    "answerDisplay": "DFFFH",
+    "hint": "容量 40KB = 40960 字节 = A000H，末地址 = 首地址 + 容量 − 1。",
+    "steps": [
+      "容量 40KB = 40×1024 = 40960 字节 = A000H。",
+      "末地址 = 首地址 + 容量 − 1 = 4000H + A000H − 1 = DFFFH。"
+    ],
+    "analysis": "末地址为 DFFFH。",
+    "pitfalls": [
+      "先把 40KB 换算为十六进制 A000H，再减 1。"
+    ]
+  },
+  {
+    "id": "ch3-059",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "动态 RAM 的刷新是以行为单位进行的。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "动态 RAM 的刷新是以行为单位进行的，因为动态 RAM 是利用电容存储电荷来保存信息，需要定期刷新，所以正确。"
+    ],
+    "analysis": "动态 RAM 的刷新是以行为单位进行的，因为动态 RAM 是利用电容存储电荷来保存信息，需要定期刷新，所以正确。"
+  },
+  {
+    "id": "ch3-060",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "半导体随机存储器 RAM 中的任何一个单元都可以随机访问。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "半导体随机存储器 RAM 可以随机访问任何一个存储单元，读写操作方便，所以正确。"
+    ],
+    "analysis": "半导体随机存储器 RAM 可以随机访问任何一个存储单元，读写操作方便，所以正确。"
+  },
+  {
+    "id": "ch3-061",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "存储字长是指存储单元中存放的二进制代码的位数。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "存储字长就是存储单元中存放的二进制代码的位数，它反映了存储单元能存储数据的大小，所以正确。"
+    ],
+    "analysis": "存储字长就是存储单元中存放的二进制代码的位数，它反映了存储单元能存储数据的大小，所以正确。"
+  },
+  {
+    "id": "ch3-062",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "可编程只读存储器 PROM 中的内容可以由用户反复性写入。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "可编程只读存储器 PROM 中的内容可以由用户一次性写入，写入后就不能再更改，常用于存储一些固定的程序和数据，所以错误。"
+    ],
+    "analysis": "可编程只读存储器 PROM 中的内容可以由用户一次性写入，写入后就不能再更改，常用于存储一些固定的程序和数据，所以错误。"
+  },
+  {
+    "id": "ch3-063",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "主存和 CPU 之间增加高速缓冲存储器的目的是解决 CPU 和主存之间的速度匹配问题。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "主存速度相对较慢，CPU 速度快，增加高速缓冲存储器 Cache 就是为了解决两者之间的速度匹配问题，提高系统性能，所以正确。"
+    ],
+    "analysis": "主存速度相对较慢，CPU 速度快，增加高速缓冲存储器 Cache 就是为了解决两者之间的速度匹配问题，提高系统性能，所以正确。"
+  },
+  {
+    "id": "ch3-064",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "只读存储器 ROM 中的内容在断电后会丢失。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "只读存储器 ROM 中的内容在断电后不会丢失，常用于存放固定不变的程序和数据，所以错误。"
+    ],
+    "analysis": "只读存储器 ROM 中的内容在断电后不会丢失，常用于存放固定不变的程序和数据，所以错误。"
+  },
+  {
+    "id": "ch3-065",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "Cache 的命中率是指 CPU 访问 Cache 命中的次数与访问 Cache 总次数的差值。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "Cache 的命中率是指 CPU 访问 Cache 命中的次数与访问 Cache 总次数的比值，命中率越高，说明 Cache 的效果越好，所以错误。"
+    ],
+    "analysis": "Cache 的命中率是指 CPU 访问 Cache 命中的次数与访问 Cache 总次数的比值，命中率越高，说明 Cache 的效果越好，所以错误。"
+  },
+  {
+    "id": "ch3-066",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "静态 RAM 只要电源不掉电，所保存的信息就不会丢失。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "静态 RAM 只要电源不掉电，所保存的信息就不会丢失，因为它是利用触发器来存储信息，所以正确。"
+    ],
+    "analysis": "静态 RAM 只要电源不掉电，所保存的信息就不会丢失，因为它是利用触发器来存储信息，所以正确。"
+  },
+  {
+    "id": "ch3-067",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "动态RAM和静态RAM都不是易失性半导体存储器。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "动态RAM和静态RAM都是易失性半导体存储器。"
+    ],
+    "analysis": "动态RAM和静态RAM都是易失性半导体存储器。"
+  },
+  {
+    "id": "ch3-068",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "虚拟存储器"
+    ],
+    "stem": "操作数的物理地址是指操作数在主存中的实际地址。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "操作数的物理地址就是操作数在主存中的实际地址，与逻辑地址相对，通过地址变换得到，所以正确。"
+    ],
+    "analysis": "操作数的物理地址就是操作数在主存中的实际地址，与逻辑地址相对，通过地址变换得到，所以正确。"
+  },
+  {
+    "id": "ch3-069",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "动态 RAM 的刷新间隔时间一般为几秒。（ ）",
+    "answer": false,
+    "answerDisplay": "错",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "动态 RAM 的刷新间隔时间一般为几毫秒，以保证存储的信息不丢失，所以错误。"
+    ],
+    "analysis": "动态 RAM 的刷新间隔时间一般为几毫秒，以保证存储的信息不丢失，所以错误。"
+  },
+  {
+    "id": "ch3-070",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "半导体存储器"
+    ],
+    "stem": "动态 RAM 刷新时，不需要 CPU 干预。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "动态 RAM 刷新时，有专门的刷新电路，不需要 CPU 干预，可自动完成刷新操作，所以正确。"
+    ],
+    "analysis": "动态 RAM 刷新时，有专门的刷新电路，不需要 CPU 干预，可自动完成刷新操作，所以正确。"
+  },
+  {
+    "id": "ch3-071",
+    "chapterId": 3,
+    "type": "judge",
+    "difficulty": "intermediate",
+    "topics": [
+      "Cache"
+    ],
+    "stem": "高速缓冲存储器 Cache 的内容是主存部分内容的副本。（ ）",
+    "answer": true,
+    "answerDisplay": "对",
+    "hint": "逐句审题，结合相关概念判断表述是否正确。",
+    "steps": [
+      "Cache 是为了提高 CPU 访问主存速度而设置的高速缓冲存储器，其内容是主存部分内容的副本，所以正确。"
+    ],
+    "analysis": "Cache 是为了提高 CPU 访问主存速度而设置的高速缓冲存储器，其内容是主存部分内容的副本，所以正确。"
   }
 ]

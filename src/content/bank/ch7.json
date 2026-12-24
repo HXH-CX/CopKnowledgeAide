@@ -3,14 +3,103 @@
     "id": "ch7-001",
     "chapterId": 7,
     "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "外围设备概述"
+    ],
+    "stem": "通常所说的I/O设备指的是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "输入输出设备"
+      },
+      {
+        "key": "B",
+        "text": "通信设备"
+      },
+      {
+        "key": "C",
+        "text": "网络设备"
+      },
+      {
+        "key": "D",
+        "text": "控制设备"
+      }
+    ],
+    "answer": "A",
+    "answerDisplay": "A（输入输出设备）",
+    "hint": "I/O 是 Input/Output 的缩写。",
+    "steps": [
+      "I/O 即 Input/Output。",
+      "通常所说的 I/O 设备指输入输出设备。"
+    ],
+    "analysis": "I/O 设备指输入输出设备，选 A。"
+  },
+  {
+    "id": "ch7-002",
+    "chapterId": 7,
+    "type": "single",
+    "difficulty": "basic",
+    "topics": [
+      "A/D与D/A转换"
+    ],
+    "stem": "D/A转换器是（ ）。",
+    "options": [
+      {
+        "key": "A",
+        "text": "把计算机输出的模拟量转为数字量"
+      },
+      {
+        "key": "B",
+        "text": "把模拟量转为数字量，把数字量输入到计算机"
+      },
+      {
+        "key": "C",
+        "text": "把数字量转为模拟量,把转化结果输入到计算机"
+      },
+      {
+        "key": "D",
+        "text": "把计算机输出的数字量转为模拟量"
+      }
+    ],
+    "answer": "D",
+    "answerDisplay": "D",
+    "hint": "D/A = Digital to Analog，数字量转模拟量。",
+    "steps": [
+      "D 表示 Digital（数字量），A 表示 Analog（模拟量）。",
+      "D/A 转换器把计算机输出的数字量转换为模拟量。"
+    ],
+    "analysis": "D/A 转换器把计算机输出的数字量转为模拟量，选 D。",
+    "pitfalls": [
+      "A/D 转换器才是把模拟量转换为数字量。"
+    ]
+  },
+  {
+    "id": "ch7-003",
+    "chapterId": 7,
+    "type": "single",
     "difficulty": "intermediate",
-    "topics": ["显示器", "刷新存储器"],
+    "topics": [
+      "显示器"
+    ],
     "stem": "某 CRT 显示器的分辨率为 1024×1024 像素，可显示的颜色数为 256 种，则其刷新存储器的容量为（ ）。",
     "options": [
-      { "key": "A", "text": "512KB" },
-      { "key": "B", "text": "1MB" },
-      { "key": "C", "text": "256KB" },
-      { "key": "D", "text": "8MB" }
+      {
+        "key": "A",
+        "text": "512KB"
+      },
+      {
+        "key": "B",
+        "text": "1MB"
+      },
+      {
+        "key": "C",
+        "text": "256KB"
+      },
+      {
+        "key": "D",
+        "text": "8MB"
+      }
     ],
     "answer": "B",
     "answerDisplay": "B（1MB）",
@@ -21,14 +110,18 @@
       "$1024 \\times 1024 \\times 8 \\text{ bit} = 2^{20} \\times 8 \\text{ bit} = 2^{20} \\text{ B} = 1\\text{MB}$。"
     ],
     "analysis": "刷新存储器（显存）保存整屏图像的数字化信息，容量由分辨率与颜色深度共同决定。",
-    "pitfalls": ["注意 bit 与 Byte 的换算：8 bit = 1 Byte，算完位数后要除以 8。"]
+    "pitfalls": [
+      "注意 bit 与 Byte 的换算：8 bit = 1 Byte，算完位数后要除以 8。"
+    ]
   },
   {
-    "id": "ch7-002",
+    "id": "ch7-004",
     "chapterId": 7,
     "type": "judge",
     "difficulty": "basic",
-    "topics": ["磁盘", "磁盘地址"],
+    "topics": [
+      "磁盘存储器"
+    ],
     "stem": "访问磁盘时，应给出的寻址信息包括台号、柱面（磁道）号、磁头号和扇区号。（ ）",
     "answer": true,
     "answerDisplay": "对",
@@ -40,16 +133,24 @@
       "每条磁道又划分为若干扇区，读写的最小单位是扇区，因此需要扇区号。"
     ],
     "analysis": "磁盘地址一般由台号、柱面号、磁头号、扇区号四部分组成。",
-    "pitfalls": ["柱面号用于定位磁道，不要漏写台号与扇区号。"]
+    "pitfalls": [
+      "柱面号用于定位磁道，不要漏写台号与扇区号。"
+    ]
   },
   {
-    "id": "ch7-003",
+    "id": "ch7-005",
     "chapterId": 7,
     "type": "fill",
     "difficulty": "intermediate",
-    "topics": ["显示器", "工作带宽"],
-    "stem": "显示器的工作带宽可用每屏像素总数乘以垂直扫描频率（场频）估算。某显示器分辨率为 1024×768，场频为 70Hz，则其工作带宽约为____MHz。",
-    "acceptedAnswers": ["55", "55.05", "55.1"],
+    "topics": [
+      "显示器"
+    ],
+    "stem": "显示器的工作带宽可用每屏像素总数乘以垂直扫描频率（场频）估算。某显示器分辨率为 1024×768，场频为 70Hz，则其工作带宽约为＿＿＿＿MHz。",
+    "acceptedAnswers": [
+      "55",
+      "55.05",
+      "55.1"
+    ],
     "answerDisplay": "55",
     "hint": "按题给估算式：先算每屏像素总数，再乘以场频并换算成 MHz。",
     "steps": [
@@ -57,6 +158,8 @@
       "工作带宽 ≈ 像素总数 × 场频 = 786432 × 70 ≈ 55.05MHz，约 55MHz。"
     ],
     "analysis": "带宽反映每秒钟电子枪扫描过的总像素数，是衡量显示器性能的重要指标。",
-    "pitfalls": ["行频 = 场频 × 行数，注意区分行频与工作带宽（带宽还要乘以每行像素数）。"]
+    "pitfalls": [
+      "行频 = 场频 × 行数，注意区分行频与工作带宽（带宽还要乘以每行像素数）。"
+    ]
   }
 ]

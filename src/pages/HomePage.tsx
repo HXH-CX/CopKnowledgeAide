@@ -38,7 +38,7 @@ export function HomePage() {
                 <ListChecks size={17} />
                 开始章节练习
               </Link>
-              <span className="text-xs text-ink-secondary">当前题库共 {QUESTIONS.length} 道示例题</span>
+              <span className="text-xs text-ink-secondary">当前题库共 {QUESTIONS.length} 道题</span>
             </div>
           </div>
           <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
