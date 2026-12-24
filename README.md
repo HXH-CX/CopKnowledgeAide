@@ -4,6 +4,16 @@
 
 面向《计算机组成原理》（白中英、戴志涛 · 科学出版社 第六版，第 1–8 章）期末复习的刷题 Web 应用。纯前端静态单页应用，桌面端（≥1280px）使用，中文界面；无需登录，学习数据全部保存在本机浏览器中。
 
+## 界面预览
+
+| 首页与学习概览 | 章节练习与即时解析 |
+| --- | --- |
+| ![首页与学习概览](docs/screenshots/home.png) | ![章节练习与即时解析](docs/screenshots/practice.png) |
+| 学习报告与薄弱章节 | 模拟考试组卷 |
+| ![学习报告与薄弱章节](docs/screenshots/report.png) | ![模拟考试组卷](docs/screenshots/exam.png) |
+
+![关于页：机房小故事](docs/screenshots/about.png)
+
 ## 功能
 
 - **章节练习**：按 8 章逐章练习，支持顺序 / 随机出题与题型筛选。
@@ -70,7 +80,7 @@ npm run preview        # 预览构建产物（默认 http://localhost:4173）
 ## 目录结构
 
 ```
-docs/                       需求研究、PRD、技术设计
+docs/                       需求研究、PRD、技术设计、界面截图（screenshots/）
 raw/                        课程原始资料（只读，不随仓库提交）
 scripts/validate-bank.mjs   题库校验与分布统计脚本
 scripts/audit-bank.mjs      题库内容审计脚本（KaTeX / 提示 / 答案引用 / 重复题干）
