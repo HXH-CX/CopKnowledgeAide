@@ -148,4 +148,8 @@ src/test/    单测（或与 core 同目录 *.test.ts）
   - 验证：`npm run validate:bank` 通过（328 题）；`npm run test` 51/51；`npm run build` 通过（主 JS gzip 234.43 kB）；审计脚本复跑无 KaTeX/占位模板/提示剧透残留；开发服务器抽查 ch1-003 答错默认展示新思路提示、ch4-037 新参考答案渲染，控制台无报错。
   - 提交号：`e286ebd`。
   - 线上发布：Qoder Sites 更新现有站点（actionId `39eb78eb-c4d4-4c17-bc1f-f09c82242f24`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-EWSnQrsH.js` + ch1 chunk）、`#/practice/1` 第 3 题答错后展示新版思路提示，控制台无报错。
+- 已完成 **工程化：题库审计、组件测试与 CI**：新增 `scripts/audit-bank.mjs` 与 `npm run audit:bank`（KaTeX 公式、未配对 `$`、占位/样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干）；新增 `npm run verify` 串联 validate/audit/test/build；引入 `@testing-library/react`、`@testing-library/user-event`、`jsdom` 与 `src/test/setup.ts`（注入内存 localStorage 规避 Node 24 全局实现遮蔽），补充 `MarkdownView`、`QuestionRunner`、`SubjectiveCard`、`App` 4 个测试文件共 9 条测试；新增 `.github/workflows/ci.yml`（Node 20，`npm ci` + `npm run verify`）；同步 README 与 tech-design。
+  - 验证：`npm run audit:bank` 通过（328 题、186 处 KaTeX）；`npm run test` 60/60 通过（核心 51 + 组件/页面 9）；`npm run verify` 全通过（validate 328 题 + audit + test + build，主 JS gzip 234.43 kB）。
+  - 提交号：`8320e0f`。
+  - 遗留问题：GitHub Actions 需推送后观察首次运行结果；题库人工抽查与 ch4-037 核对仍待用户完成。
 - 里程碑 M1–M3 已全部完成，题库现为 328 题（客观 282 + 主观 46，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
