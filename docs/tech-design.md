@@ -433,3 +433,4 @@ CopKnowledgeAide/
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片（`core/stats.ts` 的 `latestPractice`）：有未交卷模拟考试时优先恢复考试，否则回到最近作答或看答案的章节，无记录时引导选择章节。
+5. 题库已改为按章异步加载（`src/content/index.ts` 的 `loadChapter` / `loadAllQuestions` + `App.tsx` 的 `BankGate`）：直接进入章节练习仅加载该章 chunk，其余页面加载全部 8 章；主 JS gzip 从 289.81 kB 降至 234.43 kB，8 个章节 chunk 合计约 61 kB gzip。

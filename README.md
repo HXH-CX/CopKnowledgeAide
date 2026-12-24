@@ -33,6 +33,8 @@
 
 题目与解析据课程原始复习资料整理；主观题参考答案仅录自原卷中有完整答案且不依赖插图的题目，供自测核对，若有出入请以教材为准。
 
+构建时题库按章拆分为独立 chunk：直接进入章节练习仅加载对应章节，其余页面按需加载全部 8 章。
+
 ## 技术栈
 
 React 18 · Vite 5 · TypeScript（strict）· Tailwind CSS · React Router（HashRouter）· Zustand（persist）· react-markdown / remark-math / remark-gfm / rehype-katex / KaTeX · Zod · Vitest。

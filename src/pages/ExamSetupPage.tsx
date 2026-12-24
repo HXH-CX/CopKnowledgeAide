@@ -45,7 +45,7 @@ export function ExamSetupPage() {
             <div>
               <h2 className="text-lg font-semibold">有一场未交卷的模拟考试</h2>
               <p className="mt-1 text-sm text-ink-secondary">
-                共 {activeExam.questionIds.length} 题 · 时长 {activeExam.durationSec} 分钟 · 开始于{' '}
+                共 {activeExam.questionIds.length} 题 · 时长 {Math.round(activeExam.durationSec / 60)} 分钟 · 开始于{' '}
                 {new Date(activeExam.startedAt).toLocaleString('zh-CN', { hour12: false })}
               </p>
               <p className="mt-1 text-xs text-ink-secondary">可以继续作答，或放弃本场考试后重新组卷。</p>
