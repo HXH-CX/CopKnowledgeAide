@@ -34,6 +34,13 @@ afterEach(() => {
 });
 
 describe('SubjectiveCard', () => {
+  it('AI 推导题目显示提示徽标', () => {
+    const question = getQuestionById('ch2-063');
+    if (!question) return;
+    render(<SubjectiveCard question={{ ...question, aiDerived: true }} />);
+    expect(screen.getByText('AI 推导答案，仅供参考')).toBeTruthy();
+  });
+
   it('显示答案后渲染参考答案并记录看答案进度，再次点击可收起', async () => {
     const user = userEvent.setup();
     const question = getQuestionById('ch2-063');

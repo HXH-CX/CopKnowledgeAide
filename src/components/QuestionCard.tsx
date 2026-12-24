@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import type { Question } from '../content/schema';
 import { correctOptionKeys, type UserAnswer } from '../core/grading';
 import { cn } from '../lib/cn';
@@ -128,6 +128,12 @@ export function QuestionCard({
 
   return (
     <div>
+      {question.aiDerived && (
+        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1 text-xs font-medium text-warning">
+          <Sparkles size={13} />
+          AI 推导答案，仅供参考
+        </div>
+      )}
       <MarkdownView className="text-[17px] leading-[1.8]">{question.stem}</MarkdownView>
 
       {question.options && (

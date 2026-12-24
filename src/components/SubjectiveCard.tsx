@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpenCheck, CheckCircle2, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
+import { BookOpenCheck, CheckCircle2, Eye, EyeOff, Plus, Sparkles, Trash2 } from 'lucide-react';
 import type { Question } from '../content/schema';
 import { useAppStore } from '../store/useAppStore';
 import { cn } from '../lib/cn';
@@ -43,6 +43,12 @@ export function SubjectiveCard({ question, retryMode = false, mastered = false, 
 
   return (
     <div>
+      {question.aiDerived && (
+        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1 text-xs font-medium text-warning">
+          <Sparkles size={13} />
+          AI 推导答案，仅供参考
+        </div>
+      )}
       <MarkdownView className="text-[17px] leading-[1.8]">{question.stem}</MarkdownView>
 
       <div className="mt-5 flex flex-wrap items-center gap-2.5">

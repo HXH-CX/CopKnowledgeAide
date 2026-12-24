@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { loadAllQuestions } from '../content';
+import { QUESTIONS, loadAllQuestions } from '../content';
 import { AboutPage } from './AboutPage';
 
 beforeAll(async () => {
@@ -22,7 +22,7 @@ describe('AboutPage', () => {
     );
 
     expect(screen.getByRole('heading', { name: '关于计组刷题助手' })).toBeTruthy();
-    expect(screen.getByText('328 题')).toBeTruthy();
+    expect(screen.getByText(`${QUESTIONS.length} 题`)).toBeTruthy();
     expect(screen.getByRole('heading', { name: '创作者' })).toBeTruthy();
     expect(screen.getByText('吸吸脆筒')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '致敬测试人员名单' })).toBeTruthy();

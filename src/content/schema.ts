@@ -47,6 +47,7 @@ export interface Question {
   steps: string[];
   analysis?: string;
   pitfalls?: string[];
+  aiDerived?: boolean;
 }
 
 const optionSchema = z
@@ -73,6 +74,7 @@ export const questionSchema = z
     steps: z.array(z.string().trim().min(1)),
     analysis: z.string().trim().min(1).optional(),
     pitfalls: z.array(z.string().trim().min(1)).optional(),
+    aiDerived: z.boolean().optional(),
   })
   .strict()
   .superRefine((q, ctx) => {
