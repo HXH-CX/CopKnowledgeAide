@@ -174,5 +174,5 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 已完成 **关于页趣味扩充**：小故事由 4 则增至 8 则（新增流水线的早高峰、Cache 的合租广告、DMA 的快递专线、虚拟存储的房产中介）；新增「今日抽签」鼓励语切换（8 条）、10 条励志语录、8 条计组冷知识、6 条「计组黑话翻译器」与互动「你是哪种计组复习人格？」（3 题 4 种结果，纯本地状态可重置）；文案集中在 `src/content/about.ts`；同步 PRD F10、README 与 tech-design 测试数；`AboutPage` 测试补充抽签切换与人格测试交互。
   - 验证：`npm run verify` 全通过（validate 519 题 + audit + test 66/66 + build，主 JS gzip 245.28 kB）；内置浏览器实点 `/about` 新故事/冷知识/黑话/人格测试渲染、切换「换一句」生效、选完 3 题显示「Cache 型选手」，控制台无报错。
   - 提交号：`63f646d`。
-  - 遗留问题：线上站点尚未重新发布（含题库扩充与关于页扩充）。
+  - 线上发布：Qoder Sites 更新现有站点（actionId `8a87bc7a-0c3d-481e-8ae4-1f4d50a32b31`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-C45Y0n2c.js`）、`#/about` 显示 519 题、新故事/冷知识/黑话与人格测试及署名，控制台无报错。
 - 里程碑 M1–M3 已全部完成，题库现为 519 题（客观 420 + 主观 99，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
