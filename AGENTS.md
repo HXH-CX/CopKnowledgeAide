@@ -139,5 +139,6 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 已完成 **题库按章拆包**：`src/content/index.ts` 由 eager glob 改为按章动态 import（`loadChapter` / `loadAllQuestions` / `isChapterLoaded` / `isBankLoaded`，校验逻辑保留，`QUESTIONS` 原地按章序重建）；`src/App.tsx` 新增 `BankGate`：`/practice/:chapterId` 只加载对应章，其余路由加载全部章节，加载中显示占位、开发环境校验失败显示错误；首屏主 JS gzip 从 289.81 kB 降至 234.43 kB，另生成 ch1–ch8 共 8 个章节 chunk（合计约 61 kB gzip）；顺带修复模考组卷页未交卷提示把 `durationSec` 当分钟显示（1800 分钟 → 30 分钟）。
   - 验证：`npm run test` 51/51、`npm run validate:bank`（328 题）、`npm run build` 通过（主 JS gzip 234.43 kB）；开发与 `npm run preview` 均验证直接打开 `#/practice/2` 只加载 ch2 chunk、返回首页后加载全部 8 章、第一章客观题作答与第二章主观题显示答案（`subjectiveViewed` 写入）、模考放弃后重新组卷进入 20 题考试页、未交卷提示显示「时长 30 分钟」，控制台无报错。
   - 提交号：`fe38168`。
-  - 遗留问题：题库内容抽查与 ch4-037 核对仍待用户完成；线上站点尚未重新发布本次与首页「继续练习」改动。
+  - 遗留问题：题库内容抽查与 ch4-037 核对仍待用户完成。
+- 已完成 **线上重新发布**：通过 Qoder Sites 更新现有站点（projectId `01a2a7db-f5c7-7496-9527-2e98f5ab3c7d`，actionId `832a4635-17da-421c-afe9-771d2b1ced32`，access_mode public），发布内容含首页「继续练习」、题库按章拆包与考试时长显示修复；线上 `https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-DYPk_tzS.js` + 章节 chunk）、`#/practice/2` 仅加载 ch2、首页加载全部 8 章并显示继续练习卡片，控制台无报错。
 - 里程碑 M1–M3 已全部完成，题库现为 328 题（客观 282 + 主观 46，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
