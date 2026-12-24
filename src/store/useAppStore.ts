@@ -82,10 +82,14 @@ interface AppStore extends PersistedState {
   toggleFavorite: (questionId: string) => void;
   removeFavorite: (questionId: string) => void;
   removeMistake: (questionId: string) => void;
+  restoreMistake: (questionId: string, record: MistakeEntry) => void;
   startExam: (input: StartExamInput) => string;
   setExamAnswer: (questionId: string, answer: UserAnswer) => void;
+  toggleExamMark: (questionId: string) => void;
   submitExam: (examId: string) => void;
   abandonExam: () => void;
+  clearAllData: () => void;
+  importBackup: (data: PersistedState) => void;
 }
 
 function initialState(): PersistedState {
@@ -153,6 +157,9 @@ export const useAppStore = create<AppStore>()(
       removeMistake: (questionId) => {
         set((state) => ({ mistakes: removeMistakeFromMap(state.mistakes, questionId) }));
       },
+      restoreMistake: (questionId, record) => {
+        set((state) => ({ mistakes: { ...state.mistakes, [questionId]: record } }));
+      },
       startExam: ({ chapterIds, count, durationSec }) => {
         const { questionIds, actualCount } = assembleExam({ chapterIds, count, pool: QUESTIONS });
         if (actualCount === 0) throw new Error('所选章节没有可用题目');
@@ -180,6 +187,16 @@ export const useAppStore = create<AppStore>()(
             answers[questionId] = answer;
           }
           return { activeExam: { ...exam, answers } };
+        });
+      },
+      toggleExamMark: (questionId) => {
+        set((state) => {
+          const exam = state.activeExam;
+          if (!exam) return {};
+          const marked = exam.marked.includes(questionId)
+            ? exam.marked.filter((id) => id !== questionId)
+            : [...exam.marked, questionId];
+          return { activeExam: { ...exam, marked } };
         });
       },
       submitExam: (examId) => {
@@ -245,6 +262,12 @@ export const useAppStore = create<AppStore>()(
       },
       abandonExam: () => {
         set({ activeExam: null });
+      },
+      clearAllData: () => {
+        set(initialState());
+      },
+      importBackup: (data) => {
+        set({ ...initialState(), ...data, version: 1, settings: {} });
       },
     }),
     {

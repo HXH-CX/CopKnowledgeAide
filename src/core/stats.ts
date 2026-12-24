@@ -15,15 +15,49 @@ export interface OverviewStats {
   favoriteCount: number;
 }
 
+export interface ChapterStat {
+  chapterId: number;
+  total: number;
+  uniqueDone: number;
+  attempts: number;
+  correctAttempts: number;
+  accuracy: number | null;
+  mistakeCount: number;
+}
+
+export interface TopicStat {
+  topic: string;
+  chapterId: number;
+  attempts: number;
+  correctAttempts: number;
+  wrongCount: number;
+  accuracy: number;
+}
+
+export const WEAK_MIN_ATTEMPTS = 5;
+export const WEAK_ACCURACY_THRESHOLD = 0.6;
+export const TOPIC_MIN_ATTEMPTS = 3;
+export const TOPIC_TOP_LIMIT = 10;
+
+interface LoggedQuestion {
+  question: Question;
+  correct: boolean;
+}
+
+function collectLoggedQuestions(state: StatsSource, bank: readonly Question[]): LoggedQuestion[] {
+  const byId = new Map(bank.map((question) => [question.id, question]));
+  return state.answerLog.flatMap((entry) => {
+    const question = byId.get(entry.questionId);
+    return question ? [{ question, correct: entry.correct }] : [];
+  });
+}
+
 export function overview(state: StatsSource, bank: readonly Question[]): OverviewStats {
   const validIds = new Set(bank.map((question) => question.id));
-  const done = new Set<string>();
-  let correctAttempts = 0;
-  for (const entry of state.answerLog) {
-    if (validIds.has(entry.questionId)) done.add(entry.questionId);
-    if (entry.correct) correctAttempts += 1;
-  }
-  const attempts = state.answerLog.length;
+  const logged = collectLoggedQuestions(state, bank);
+  const done = new Set(logged.map((item) => item.question.id));
+  const correctAttempts = logged.filter((item) => item.correct).length;
+  const attempts = logged.length;
   return {
     uniqueDoneTotal: done.size,
     attempts,
@@ -32,4 +66,101 @@ export function overview(state: StatsSource, bank: readonly Question[]): Overvie
     mistakeCount: Object.keys(state.mistakes).filter((id) => validIds.has(id)).length,
     favoriteCount: state.favorites.filter((id) => validIds.has(id)).length,
   };
+}
+
+export function chapterStats(state: StatsSource, bank: readonly Question[]): ChapterStat[] {
+  const rows = new Map<number, ChapterStat>();
+  for (const question of bank) {
+    const existing = rows.get(question.chapterId);
+    if (existing) {
+      existing.total += 1;
+    } else {
+      rows.set(question.chapterId, {
+        chapterId: question.chapterId,
+        total: 1,
+        uniqueDone: 0,
+        attempts: 0,
+        correctAttempts: 0,
+        accuracy: null,
+        mistakeCount: 0,
+      });
+    }
+  }
+
+  const doneByChapter = new Map<number, Set<string>>();
+  for (const { question, correct } of collectLoggedQuestions(state, bank)) {
+    const row = rows.get(question.chapterId);
+    if (!row) continue;
+    row.attempts += 1;
+    if (correct) row.correctAttempts += 1;
+    let done = doneByChapter.get(question.chapterId);
+    if (!done) {
+      done = new Set();
+      doneByChapter.set(question.chapterId, done);
+    }
+    done.add(question.id);
+  }
+
+  const byId = new Map(bank.map((question) => [question.id, question]));
+  for (const questionId of Object.keys(state.mistakes)) {
+    const question = byId.get(questionId);
+    if (!question) continue;
+    const row = rows.get(question.chapterId);
+    if (row) row.mistakeCount += 1;
+  }
+
+  return [...rows.values()]
+    .map((row) => ({
+      ...row,
+      uniqueDone: doneByChapter.get(row.chapterId)?.size ?? 0,
+      accuracy: row.attempts > 0 ? row.correctAttempts / row.attempts : null,
+    }))
+    .sort((a, b) => a.chapterId - b.chapterId);
+}
+
+export function weakChapters(state: StatsSource, bank: readonly Question[]): ChapterStat[] {
+  return chapterStats(state, bank)
+    .filter(
+      (row) =>
+        row.attempts >= WEAK_MIN_ATTEMPTS && row.accuracy !== null && row.accuracy < WEAK_ACCURACY_THRESHOLD,
+    )
+    .sort((a, b) => (a.accuracy ?? 1) - (b.accuracy ?? 1));
+}
+
+export function topicStats(state: StatsSource, bank: readonly Question[]): TopicStat[] {
+  const rows = new Map<string, TopicStat>();
+  for (const { question, correct } of collectLoggedQuestions(state, bank)) {
+    for (const topic of question.topics) {
+      const key = `${question.chapterId}::${topic}`;
+      let row = rows.get(key);
+      if (!row) {
+        row = {
+          topic,
+          chapterId: question.chapterId,
+          attempts: 0,
+          correctAttempts: 0,
+          wrongCount: 0,
+          accuracy: 0,
+        };
+        rows.set(key, row);
+      }
+      row.attempts += 1;
+      if (correct) {
+        row.correctAttempts += 1;
+      } else {
+        row.wrongCount += 1;
+      }
+    }
+  }
+
+  return [...rows.values()]
+    .filter((row) => row.attempts >= TOPIC_MIN_ATTEMPTS)
+    .map((row) => ({ ...row, accuracy: row.correctAttempts / row.attempts }))
+    .sort(
+      (a, b) =>
+        b.wrongCount - a.wrongCount ||
+        a.accuracy - b.accuracy ||
+        a.topic.localeCompare(b.topic, 'zh-Hans-CN'),
+    )
+    .slice(0, TOPIC_TOP_LIMIT);
 }

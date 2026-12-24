@@ -155,7 +155,12 @@ export function ExamResultPage() {
                   </div>
                   <QuestionCard question={question} submitted userAnswer={result.userAnswer} />
                 </article>
-                <ExplanationPanel question={question} userAnswer={result.userAnswer} correct={result.correct} />
+                <ExplanationPanel
+                  question={question}
+                  userAnswer={result.userAnswer}
+                  correct={result.correct}
+                  hintMode="review"
+                />
               </div>
             );
           })}

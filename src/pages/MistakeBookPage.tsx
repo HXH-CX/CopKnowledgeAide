@@ -4,7 +4,7 @@ import { Inbox, PlayCircle, Trash2 } from 'lucide-react';
 import { CHAPTERS, getChapterById } from '../content/chapters';
 import { getQuestionById } from '../content';
 import { TYPE_LABELS } from '../content/labels';
-import { useAppStore } from '../store/useAppStore';
+import { useAppStore, type MistakeEntry } from '../store/useAppStore';
 import { Badge } from '../components/Badge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FavoriteButton } from '../components/FavoriteButton';
@@ -18,8 +18,10 @@ export function MistakeBookPage() {
   const navigate = useNavigate();
   const mistakes = useAppStore((state) => state.mistakes);
   const removeMistake = useAppStore((state) => state.removeMistake);
+  const restoreMistake = useAppStore((state) => state.restoreMistake);
   const [filter, setFilter] = useState<ChapterFilter>('all');
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ questionId: string; record: MistakeEntry } | null>(null);
 
   const entries = useMemo(
     () =>
@@ -63,6 +65,25 @@ export function MistakeBookPage() {
           开始重练（{visible.length} 题）
         </button>
       </div>
+
+      {undo && (
+        <div
+          aria-live="polite"
+          className="mt-5 flex items-center justify-between gap-3 rounded-btn border border-line bg-primary-soft px-4 py-2.5 text-sm text-primary"
+        >
+          <span>已移出「{undo.questionId}」</span>
+          <button
+            type="button"
+            onClick={() => {
+              restoreMistake(undo.questionId, undo.record);
+              setUndo(null);
+            }}
+            className="font-medium underline-offset-2 hover:underline"
+          >
+            撤销
+          </button>
+        </div>
+      )}
 
       {entries.length === 0 ? (
         <div className="mt-6 rounded-card border border-line bg-surface p-10 text-center shadow-card">
@@ -165,7 +186,10 @@ export function MistakeBookPage() {
         confirmLabel="移出"
         danger
         onConfirm={() => {
-          if (pendingRemove) removeMistake(pendingRemove);
+          if (pendingEntry) {
+            removeMistake(pendingEntry.question.id);
+            setUndo({ questionId: pendingEntry.question.id, record: pendingEntry.record });
+          }
           setPendingRemove(null);
         }}
         onCancel={() => setPendingRemove(null)}

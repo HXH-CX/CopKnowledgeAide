@@ -1,0 +1,391 @@
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, ArrowRight, BarChart3, CheckCircle2, Database, Download, Trash2, Upload } from 'lucide-react';
+import { CHAPTERS, getChapterById } from '../content/chapters';
+import { QUESTIONS } from '../content';
+import {
+  chapterStats,
+  overview,
+  topicStats,
+  weakChapters,
+  WEAK_ACCURACY_THRESHOLD,
+  WEAK_MIN_ATTEMPTS,
+} from '../core/stats';
+import { useAppStore } from '../store/useAppStore';
+import { Badge } from '../components/Badge';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { cn } from '../lib/cn';
+import { formatPercent } from '../lib/format';
+import { PRIMARY_BTN, SECONDARY_BTN } from '../lib/ui';
+import { parseBackup, serializeBackup } from '../lib/backup';
+
+interface Notice {
+  tone: 'success' | 'danger';
+  text: string;
+}
+
+export function ReportPage() {
+  const answerLog = useAppStore((state) => state.answerLog);
+  const mistakes = useAppStore((state) => state.mistakes);
+  const favorites = useAppStore((state) => state.favorites);
+  const examRecords = useAppStore((state) => state.examRecords);
+  const activeExam = useAppStore((state) => state.activeExam);
+  const importBackup = useAppStore((state) => state.importBackup);
+  const clearAllData = useAppStore((state) => state.clearAllData);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const report = useMemo(() => {
+    const source = { answerLog, mistakes, favorites };
+    return {
+      overview: overview(source, QUESTIONS),
+      chapters: chapterStats(source, QUESTIONS),
+      weak: weakChapters(source, QUESTIONS),
+      topics: topicStats(source, QUESTIONS),
+    };
+  }, [answerLog, mistakes, favorites]);
+
+  const weakIds = new Set(report.weak.map((row) => row.chapterId));
+  const chapterRows = CHAPTERS.map((chapter) => {
+    const stat = report.chapters.find((row) => row.chapterId === chapter.id);
+    return {
+      chapter,
+      stat: stat ?? {
+        chapterId: chapter.id,
+        total: 0,
+        uniqueDone: 0,
+        attempts: 0,
+        correctAttempts: 0,
+        accuracy: null,
+        mistakeCount: 0,
+      },
+    };
+  });
+  const hasAnyData =
+    answerLog.length > 0 ||
+    Object.keys(mistakes).length > 0 ||
+    favorites.length > 0 ||
+    examRecords.length > 0 ||
+    activeExam !== null;
+
+  const handleExport = () => {
+    const blob = new Blob([serializeBackup(useAppStore.getState())], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    link.href = url;
+    link.download = `copknow-backup-${stamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setNotice({ tone: 'success', text: '已导出学习数据备份（JSON 文件）。' });
+  };
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const data = parseBackup(await file.text());
+      importBackup(data);
+      setNotice({
+        tone: 'success',
+        text: `已导入学习数据：作答记录 ${data.answerLog.length} 条、错题 ${Object.keys(data.mistakes).length} 道、收藏 ${data.favorites.length} 题。`,
+      });
+    } catch (error) {
+      setNotice({ tone: 'danger', text: `导入失败：${error instanceof Error ? error.message : '未知错误'}` });
+    }
+  };
+
+  const handleClear = () => {
+    clearAllData();
+    setConfirmClear(false);
+    setNotice({ tone: 'success', text: '已清空全部学习数据。' });
+  };
+
+  return (
+    <div className="mx-auto max-w-[1040px]">
+      <div>
+        <h1 className="text-2xl font-semibold">学习报告</h1>
+        <p className="mt-1 text-sm text-ink-secondary">
+          基于本机全部作答记录（章节练习、模拟考试、错题重练、收藏重练）实时统计，找到需要重点加练的章节与知识点。
+        </p>
+      </div>
+
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(
+            'mt-5 flex items-start gap-2 rounded-btn px-4 py-3 text-sm',
+            notice.tone === 'success' ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
+          )}
+        >
+          {notice.tone === 'success' ? (
+            <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+          ) : (
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          )}
+          <span className="flex-1">{notice.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="shrink-0 text-xs underline-offset-2 hover:underline"
+          >
+            关闭
+          </button>
+        </div>
+      )}
+
+      {report.overview.attempts === 0 ? (
+        <div className="mt-6 rounded-card border border-line bg-surface p-10 text-center shadow-card">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <BarChart3 size={24} />
+          </div>
+          <h2 className="text-lg font-semibold">还没有学习数据</h2>
+          <p className="mt-2 text-sm text-ink-secondary">
+            完成章节练习或模拟考试后，这里会生成章节进度与正确率、知识点错误 Top 与薄弱章节推荐。
+          </p>
+          <Link to="/practice" className={cn(PRIMARY_BTN, 'mt-5')}>
+            去章节练习
+          </Link>
+        </div>
+      ) : (
+        <>
+          <section className="mt-6">
+            <div className="mb-4">
+              <h2 className="text-lg font-semibold">薄弱章节</h2>
+              <p className="mt-1 text-sm text-ink-secondary">
+                章节作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%
+                时判定为薄弱章节，点击「去加练」直接进入该章练习。
+              </p>
+            </div>
+            {report.weak.length > 0 ? (
+              <div className="grid grid-cols-2 gap-4">
+                {report.weak.map((stat) => {
+                  const chapter = getChapterById(stat.chapterId);
+                  if (!chapter) return null;
+                  return (
+                    <article
+                      key={stat.chapterId}
+                      className="rounded-card border border-line bg-surface p-5 shadow-card"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-medium text-primary">{chapter.label}</span>
+                            <Badge tone="warning">薄弱</Badge>
+                          </div>
+                          <h3 className="mt-1.5 text-base font-semibold">{chapter.title}</h3>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-2xl font-semibold text-warning">
+                            {formatPercent(stat.accuracy)}
+                          </div>
+                          <div className="text-xs text-ink-secondary">正确率</div>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-4">
+                        <span className="text-xs text-ink-secondary">
+                          作答 {stat.attempts} 次 · 错题 {stat.mistakeCount} 题
+                        </span>
+                        <Link
+                          to={`/practice/${chapter.id}`}
+                          className="inline-flex h-8 items-center gap-1 rounded-btn bg-primary-soft px-3 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-white"
+                        >
+                          去加练
+                          <ArrowRight size={13} />
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 rounded-card border border-line bg-surface px-5 py-4 text-sm text-ink-secondary shadow-card">
+                <CheckCircle2 size={18} className="shrink-0 text-success" />
+                当前没有薄弱章节：暂无同时满足“作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于{' '}
+                {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%”的章节。
+              </div>
+            )}
+          </section>
+
+          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+            <h2 className="text-base font-semibold">章节维度</h2>
+            <p className="mt-1 text-sm text-ink-secondary">
+              正确率 = 答对次数 ÷ 总作答次数；进度 = 做过的不同题目数 ÷ 章节总题数。
+            </p>
+            <table className="mt-4 w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-ink-secondary">
+                  <th className="py-2 font-medium">章节</th>
+                  <th className="w-56 py-2 font-medium">进度（已做 / 总题）</th>
+                  <th className="w-24 py-2 font-medium">作答次数</th>
+                  <th className="w-44 py-2 font-medium">正确率</th>
+                  <th className="w-20 py-2 font-medium">错题数</th>
+                </tr>
+              </thead>
+              <tbody>
+                {chapterRows.map(({ chapter, stat }) => {
+                  const progress = stat.total > 0 ? stat.uniqueDone / stat.total : 0;
+                  const weak = weakIds.has(chapter.id);
+                  return (
+                    <tr key={chapter.id} className="border-b border-line last:border-0">
+                      <td className="py-3">
+                        <div className="flex items-center gap-2">
+                          <span>
+                            {chapter.label} {chapter.title}
+                          </span>
+                          {weak && <Badge tone="warning">薄弱</Badge>}
+                        </div>
+                      </td>
+                      <td className="py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+                            <div
+                              className="h-full rounded-full bg-primary"
+                              style={{ width: `${Math.round(progress * 100)}%` }}
+                            />
+                          </div>
+                          <span className="w-14 shrink-0 text-right text-xs font-medium tabular-nums">
+                            {stat.uniqueDone} / {stat.total}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 tabular-nums">{stat.attempts}</td>
+                      <td className="py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+                            <div
+                              className={cn('h-full rounded-full', weak ? 'bg-warning' : 'bg-primary')}
+                              style={{ width: `${Math.round((stat.accuracy ?? 0) * 100)}%` }}
+                            />
+                          </div>
+                          <span
+                            className={cn(
+                              'w-10 shrink-0 text-right text-xs font-medium tabular-nums',
+                              weak && 'text-warning',
+                            )}
+                          >
+                            {formatPercent(stat.accuracy)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className={cn('py-3 tabular-nums', stat.mistakeCount > 0 && 'font-medium text-warning')}>
+                        {stat.mistakeCount}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+
+          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+            <h2 className="text-base font-semibold">知识点错误 Top</h2>
+            <p className="mt-1 text-sm text-ink-secondary">
+              按知识点标签聚合全部作答；仅纳入作答次数 ≥ 3 的知识点，按错误次数降序展示前 10 个。
+            </p>
+            {report.topics.length > 0 ? (
+              <table className="mt-4 w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line text-left text-xs text-ink-secondary">
+                    <th className="w-14 py-2 font-medium">排名</th>
+                    <th className="py-2 font-medium">知识点</th>
+                    <th className="w-48 py-2 font-medium">所属章节</th>
+                    <th className="w-24 py-2 font-medium">作答次数</th>
+                    <th className="w-24 py-2 font-medium">错误次数</th>
+                    <th className="w-24 py-2 font-medium">正确率</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.topics.map((row, index) => {
+                    const chapter = getChapterById(row.chapterId);
+                    return (
+                      <tr key={`${row.chapterId}-${row.topic}`} className="border-b border-line last:border-0">
+                        <td className="py-2.5">
+                          <span
+                            className={cn(
+                              'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
+                              index < 3 ? 'bg-warning-soft text-warning' : 'bg-bg text-ink-secondary',
+                            )}
+                          >
+                            {index + 1}
+                          </span>
+                        </td>
+                        <td className="py-2.5 font-medium">{row.topic}</td>
+                        <td className="py-2.5 text-ink-secondary">
+                          {chapter ? `${chapter.label} ${chapter.title}` : row.chapterId}
+                        </td>
+                        <td className="py-2.5 tabular-nums">{row.attempts}</td>
+                        <td className="py-2.5 font-medium tabular-nums text-danger">{row.wrongCount}</td>
+                        <td className="py-2.5 tabular-nums">{formatPercent(row.accuracy)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <p className="mt-4 rounded-btn bg-bg px-4 py-3 text-sm text-ink-secondary">
+                暂无满足条件（作答次数 ≥ 3）的知识点，多练几题后再来看看。
+              </p>
+            )}
+          </section>
+        </>
+      )}
+
+      <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <Database size={16} className="text-ink-secondary" />
+              <h2 className="text-base font-semibold">数据管理</h2>
+            </div>
+            <p className="mt-1 max-w-[560px] text-sm text-ink-secondary">
+              全部学习数据仅保存在本机浏览器中。可导出 JSON 备份用于换浏览器迁移，或清空后重新开始。
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={handleExport} disabled={!hasAnyData} className={SECONDARY_BTN}>
+              <Download size={15} />
+              导出备份
+            </button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} className={SECONDARY_BTN}>
+              <Upload size={15} />
+              导入备份
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              disabled={!hasAnyData}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-btn border border-danger bg-surface px-4 text-sm font-medium text-danger transition-colors hover:bg-danger hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Trash2 size={15} />
+              清空全部学习数据
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={handleImportFile}
+            />
+          </div>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="清空全部学习数据？"
+        description="将清除全部作答记录、错题本、收藏、考试记录与未完成的考试，且无法恢复。建议先导出备份。"
+        confirmLabel="确认清空"
+        danger
+        onConfirm={handleClear}
+        onCancel={() => setConfirmClear(false)}
+      />
+    </div>
+  );
+}

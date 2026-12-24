@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ListChecks, RotateCcw, XCircle } from 'lucide-react';
 import type { Question } from '../content/schema';
@@ -50,6 +50,32 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
     () => questions.filter((q) => attempts[q.id]?.mastered).length,
     [questions, attempts],
   );
+
+  useEffect(() => {
+    if (phase !== 'running') return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setIndex((i) => Math.max(0, i - 1));
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        setIndex((i) => Math.min(total - 1, i + 1));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [phase, total]);
 
   if (total === 0) return null;
 
@@ -148,6 +174,15 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
     );
   }
 
+  const shortcutHint =
+    current.type === 'single'
+      ? '快捷键：数字 / A–D 直接作答 · ← / → 切题'
+      : current.type === 'multiple'
+        ? '快捷键：数字 / A–D 勾选选项 · Enter 确认答案 · ← / → 切题'
+        : current.type === 'fill'
+          ? '快捷键：Enter 提交 · ← / → 切题'
+          : '快捷键：← / → 切题';
+
   return (
     <div className="mx-auto max-w-[860px]">
       <div className="mb-4 flex items-end justify-between">
@@ -190,11 +225,13 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
           submitted={Boolean(attempt)}
           userAnswer={attempt ? attempt.userAnswer : null}
           onSubmit={handleSubmit}
+          keyboard
         />
       </article>
 
       {attempt && (
         <ExplanationPanel
+          key={current.id}
           question={current}
           userAnswer={attempt.userAnswer}
           correct={attempt.correct}
@@ -202,11 +239,12 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
         />
       )}
 
-      <div className="mt-5 flex items-center justify-between">
+      <div className="mt-5 flex items-center justify-between gap-4">
         <button type="button" onClick={goPrev} disabled={index === 0} className={SECONDARY_BTN}>
           <ArrowLeft size={16} />
           上一题
         </button>
+        <span className="text-xs text-ink-secondary">{shortcutHint}</span>
         <button type="button" onClick={goNext} className={PRIMARY_BTN}>
           {index === total - 1 ? '完成练习' : '下一题'}
           {index !== total - 1 && <ArrowRight size={16} />}

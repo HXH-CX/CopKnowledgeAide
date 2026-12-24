@@ -3,16 +3,23 @@ import type { Question } from '../content/schema';
 import { formatUserAnswer, type UserAnswer } from '../core/grading';
 import { cn } from '../lib/cn';
 import { FavoriteButton } from './FavoriteButton';
-import { MarkdownView } from './MarkdownView';
+import { LayeredHint, type LayeredHintMode } from './LayeredHint';
 
 interface ExplanationPanelProps {
   question: Question;
   userAnswer: UserAnswer | null;
   correct: boolean;
   mastered?: boolean;
+  hintMode?: LayeredHintMode;
 }
 
-export function ExplanationPanel({ question, userAnswer, correct, mastered = false }: ExplanationPanelProps) {
+export function ExplanationPanel({
+  question,
+  userAnswer,
+  correct,
+  mastered = false,
+  hintMode,
+}: ExplanationPanelProps) {
   return (
     <section className="mt-5 rounded-card border border-line bg-surface p-6 shadow-card">
       <div
@@ -39,37 +46,12 @@ export function ExplanationPanel({ question, userAnswer, correct, mastered = fal
         </div>
       )}
 
-      <div className="mt-5 space-y-4">
-        <div>
-          <h4 className="mb-1 text-sm font-semibold text-ink">关键步骤</h4>
-          <ol className="list-decimal space-y-1.5 pl-5 marker:text-sm marker:font-medium marker:text-ink-secondary">
-            {question.steps.map((step, index) => (
-              <li key={index} className="pl-1">
-                <MarkdownView inline>{step}</MarkdownView>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        {question.analysis && (
-          <div>
-            <h4 className="mb-1 text-sm font-semibold text-ink">完整解答</h4>
-            <MarkdownView>{question.analysis}</MarkdownView>
-          </div>
-        )}
-
-        {question.pitfalls && question.pitfalls.length > 0 && (
-          <div className="rounded-btn border border-warning-soft bg-warning-soft/60 px-4 py-3">
-            <h4 className="mb-1 text-sm font-semibold text-warning">易错点</h4>
-            <ul className="list-disc space-y-1 pl-5 text-[15px] leading-[1.8] text-ink">
-              {question.pitfalls.map((pitfall, index) => (
-                <li key={index}>
-                  <MarkdownView inline>{pitfall}</MarkdownView>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+      <div className="mt-4">
+        <LayeredHint
+          key={question.id}
+          question={question}
+          mode={hintMode ?? (correct ? 'after-correct' : 'after-wrong')}
+        />
       </div>
     </section>
   );

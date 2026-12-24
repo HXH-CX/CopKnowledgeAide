@@ -11,7 +11,7 @@ import { MistakeBookPage } from './pages/MistakeBookPage';
 import { MistakeRetryPage } from './pages/MistakeRetryPage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { FavoriteRetryPage } from './pages/FavoriteRetryPage';
-import { ComingSoonPage } from './pages/ComingSoonPage';
+import { ReportPage } from './pages/ReportPage';
 
 export function App() {
   return (
@@ -28,7 +28,7 @@ export function App() {
           <Route path="/mistakes/retry" element={<MistakeRetryPage />} />
           <Route path="/favorites" element={<FavoritesPage />} />
           <Route path="/favorites/retry" element={<FavoriteRetryPage />} />
-          <Route path="/report" element={<ComingSoonPage title="学习报告" />} />
+          <Route path="/report" element={<ReportPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

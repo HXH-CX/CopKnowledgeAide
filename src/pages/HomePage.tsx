@@ -1,17 +1,22 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpenCheck, Heart, ListChecks, Target, XCircle } from 'lucide-react';
-import { CHAPTERS } from '../content/chapters';
+import { ArrowRight, BookOpenCheck, CheckCircle2, Heart, ListChecks, Target, XCircle } from 'lucide-react';
+import { CHAPTERS, getChapterById } from '../content/chapters';
 import { getQuestionsByChapter, QUESTIONS } from '../content';
-import { overview } from '../core/stats';
+import { overview, weakChapters, WEAK_ACCURACY_THRESHOLD, WEAK_MIN_ATTEMPTS } from '../core/stats';
 import { formatPercent } from '../lib/format';
 import { useAppStore } from '../store/useAppStore';
+import { Badge } from '../components/Badge';
 
 export function HomePage() {
   const answerLog = useAppStore((state) => state.answerLog);
   const mistakes = useAppStore((state) => state.mistakes);
   const favorites = useAppStore((state) => state.favorites);
   const stats = useMemo(() => overview({ answerLog, mistakes, favorites }, QUESTIONS), [answerLog, mistakes, favorites]);
+  const weak = useMemo(
+    () => weakChapters({ answerLog, mistakes, favorites }, QUESTIONS),
+    [answerLog, mistakes, favorites],
+  );
 
   return (
     <div>
@@ -95,6 +100,57 @@ export function HomePage() {
             <div className="mt-1 text-xs text-ink-secondary">收藏的题目</div>
           </Link>
         </div>
+      </section>
+
+      <section className="mt-8">
+        <div className="mb-4 flex items-end justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">薄弱章节</h2>
+            <p className="mt-1 text-sm text-ink-secondary">
+              章节作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%
+              时标记为薄弱章节，点击「去加练」直接进入该章练习。
+            </p>
+          </div>
+          <Link to="/report" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+            查看学习报告
+            <ArrowRight size={15} />
+          </Link>
+        </div>
+        {weak.length > 0 ? (
+          <div className="grid grid-cols-4 gap-4">
+            {weak.map((stat) => {
+              const chapter = getChapterById(stat.chapterId);
+              if (!chapter) return null;
+              return (
+                <div key={stat.chapterId} className="rounded-card border border-line bg-surface p-5 shadow-card">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-primary">{chapter.label}</span>
+                    <Badge tone="warning">薄弱</Badge>
+                  </div>
+                  <h3 className="mt-2 text-[15px] font-semibold">{chapter.title}</h3>
+                  <p className="mt-1.5 text-xs text-ink-secondary">
+                    作答 {stat.attempts} 次 · 正确率{' '}
+                    <span className="font-medium text-warning">{formatPercent(stat.accuracy)}</span>
+                  </p>
+                  <Link
+                    to={`/practice/${chapter.id}`}
+                    className="mt-3 inline-flex h-8 items-center gap-1 rounded-btn bg-primary-soft px-3 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-white"
+                  >
+                    去加练
+                    <ArrowRight size={13} />
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 rounded-card border border-line bg-surface px-5 py-4 text-sm text-ink-secondary shadow-card">
+            <CheckCircle2 size={18} className="shrink-0 text-success" />
+            {stats.attempts === 0
+              ? '还没有作答记录，完成几次练习后这里会提示需要重点加练的章节。'
+              : '当前没有薄弱章节，继续保持。'}
+          </div>
+        )}
       </section>
 
       <section className="mt-8">

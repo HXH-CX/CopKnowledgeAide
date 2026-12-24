@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import type { Question } from '../content/schema';
 import { correctOptionKeys, type UserAnswer } from '../core/grading';
@@ -11,6 +11,7 @@ interface QuestionCardProps {
   userAnswer: UserAnswer | null;
   onSubmit?: (answer: UserAnswer) => void;
   onChange?: (answer: UserAnswer) => void;
+  keyboard?: boolean;
 }
 
 const PICKABLE = 'border-line bg-surface hover:border-primary hover:bg-primary-soft';
@@ -18,11 +19,70 @@ const PICKED = 'border-primary bg-primary-soft';
 const CORRECT = 'border-success bg-success-soft';
 const WRONG = 'border-danger bg-danger-soft';
 
-export function QuestionCard({ question, submitted = false, userAnswer, onSubmit, onChange }: QuestionCardProps) {
+export function QuestionCard({
+  question,
+  submitted = false,
+  userAnswer,
+  onSubmit,
+  onChange,
+  keyboard = false,
+}: QuestionCardProps) {
   const [selected, setSelected] = useState<string[]>(() => (Array.isArray(userAnswer) ? userAnswer : []));
   const [text, setText] = useState(() => (typeof userAnswer === 'string' ? userAnswer : ''));
   const correctKeys = correctOptionKeys(question);
   const live = !submitted && Boolean(onChange);
+
+  useEffect(() => {
+    if (!keyboard || submitted || live) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (question.type === 'single' || question.type === 'multiple') {
+        const options = question.options ?? [];
+        const key = event.key.toLowerCase();
+        let index = -1;
+        if (key >= '1' && key <= '9') index = Number(key) - 1;
+        else if (key.length === 1 && key >= 'a' && key <= 'f') index = key.charCodeAt(0) - 97;
+        if (index >= 0 && index < options.length) {
+          event.preventDefault();
+          const optionKey = options[index].key;
+          if (question.type === 'single') {
+            if (onChange) onChange(optionKey);
+            else onSubmit?.(optionKey);
+          } else {
+            const next = selected.includes(optionKey)
+              ? selected.filter((item) => item !== optionKey)
+              : [...selected, optionKey];
+            setSelected(next);
+            if (onChange) onChange(next);
+          }
+          return;
+        }
+        if (question.type === 'multiple' && event.key === 'Enter' && selected.length > 0) {
+          event.preventDefault();
+          onSubmit?.(selected);
+        }
+        return;
+      }
+
+      if (question.type === 'fill' && event.key === 'Enter' && text.trim()) {
+        event.preventDefault();
+        onSubmit?.(text);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [keyboard, submitted, live, question, selected, text, onSubmit, onChange]);
 
   const isPicked = (key: string) => {
     if (question.type === 'single') return userAnswer === key;
@@ -108,7 +168,7 @@ export function QuestionCard({ question, submitted = false, userAnswer, onSubmit
             type="button"
             disabled={selected.length === 0}
             onClick={() => onSubmit?.(selected)}
-            className="h-10 rounded-btn bg-primary px-5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-10 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             确认答案
           </button>
@@ -154,13 +214,13 @@ export function QuestionCard({ question, submitted = false, userAnswer, onSubmit
               }}
               disabled={submitted}
               placeholder={live ? '请输入答案，填写后自动保存' : '请输入答案，按回车或点击提交'}
-              className="h-11 flex-1 rounded-btn border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-secondary/60 focus:border-primary disabled:bg-bg"
+              className="h-11 flex-1 rounded-btn border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-secondary focus:border-primary disabled:bg-bg"
             />
             {!live && (
               <button
                 type="submit"
                 disabled={submitted || !text.trim()}
-                className="h-11 rounded-btn bg-primary px-5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-11 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 提交答案
               </button>

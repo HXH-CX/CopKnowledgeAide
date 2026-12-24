@@ -143,7 +143,7 @@ export function PracticePage() {
             type="button"
             onClick={start}
             disabled={filtered.length === 0}
-            className="inline-flex h-10 items-center gap-2 rounded-btn bg-primary px-6 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-10 items-center gap-2 rounded-btn bg-primary px-6 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ListChecks size={16} />
             开始练习（{filtered.length} 题）

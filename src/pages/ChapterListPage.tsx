@@ -1,10 +1,26 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ListChecks } from 'lucide-react';
 import { CHAPTERS } from '../content/chapters';
-import { getQuestionsByChapter } from '../content';
-import { TYPE_LABELS } from '../content/labels';
+import { QUESTIONS } from '../content';
+import { chapterStats, WEAK_ACCURACY_THRESHOLD, WEAK_MIN_ATTEMPTS, type ChapterStat } from '../core/stats';
+import { cn } from '../lib/cn';
+import { formatPercent } from '../lib/format';
+import { useAppStore } from '../store/useAppStore';
 
 export function ChapterListPage() {
+  const answerLog = useAppStore((state) => state.answerLog);
+  const mistakes = useAppStore((state) => state.mistakes);
+  const favorites = useAppStore((state) => state.favorites);
+
+  const statByChapter = useMemo(() => {
+    const map = new Map<number, ChapterStat>();
+    for (const stat of chapterStats({ answerLog, mistakes, favorites }, QUESTIONS)) {
+      map.set(stat.chapterId, stat);
+    }
+    return map;
+  }, [answerLog, mistakes, favorites]);
+
   return (
     <div>
       <div className="mb-6">
@@ -13,18 +29,57 @@ export function ChapterListPage() {
       </div>
       <div className="grid grid-cols-4 gap-4">
         {CHAPTERS.map((chapter) => {
-          const questions = getQuestionsByChapter(chapter.id);
-          const types = [...new Set(questions.map((q) => TYPE_LABELS[q.type]))];
+          const stat: ChapterStat = statByChapter.get(chapter.id) ?? {
+            chapterId: chapter.id,
+            total: 0,
+            uniqueDone: 0,
+            attempts: 0,
+            correctAttempts: 0,
+            accuracy: null,
+            mistakeCount: 0,
+          };
+          const progress = stat.total > 0 ? stat.uniqueDone / stat.total : 0;
+          const weak =
+            stat.attempts >= WEAK_MIN_ATTEMPTS && stat.accuracy !== null && stat.accuracy < WEAK_ACCURACY_THRESHOLD;
           return (
             <div
               key={chapter.id}
               className="flex flex-col rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
             >
-              <span className="text-xs font-medium text-primary">{chapter.label}</span>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-primary">{chapter.label}</span>
+                <span className="text-xs text-ink-secondary">共 {stat.total} 题</span>
+              </div>
               <h2 className="mt-1.5 text-base font-semibold">{chapter.title}</h2>
               <p className="mt-2 flex-1 text-xs leading-5 text-ink-secondary">{chapter.description}</p>
-              <div className="mt-4 text-xs text-ink-secondary">
-                {questions.length} 题{types.length > 0 && ` · ${types.join(' / ')}`}
+              <div className="mt-4 space-y-2">
+                <div className="flex items-center justify-between text-xs text-ink-secondary">
+                  <span>
+                    已做 {stat.uniqueDone} / {stat.total} 题
+                  </span>
+                  <span>作答 {stat.attempts} 次</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${Math.round(progress * 100)}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-xs text-ink-secondary">
+                  <span>
+                    正确率{' '}
+                    <span className={cn('font-medium', weak ? 'text-warning' : 'text-ink')}>
+                      {formatPercent(stat.accuracy)}
+                    </span>
+                  </span>
+                  <span>
+                    错题{' '}
+                    <span className={cn('font-medium', stat.mistakeCount > 0 ? 'text-warning' : 'text-ink')}>
+                      {stat.mistakeCount}
+                    </span>{' '}
+                    题
+                  </span>
+                </div>
               </div>
               <Link
                 to={`/practice/${chapter.id}`}

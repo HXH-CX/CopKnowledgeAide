@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { AlarmClock, ArrowLeft, ChevronLeft, ChevronRight, Send } from 'lucide-react';
+import { AlarmClock, ArrowLeft, ChevronLeft, ChevronRight, Flag, Send } from 'lucide-react';
 import { getChapterById } from '../content/chapters';
 import { getQuestionById } from '../content';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
@@ -17,6 +17,7 @@ export function ExamPage() {
   const navigate = useNavigate();
   const exam = useAppStore((state) => state.activeExam);
   const setExamAnswer = useAppStore((state) => state.setExamAnswer);
+  const toggleExamMark = useAppStore((state) => state.toggleExamMark);
   const submitExam = useAppStore((state) => state.submitExam);
 
   const [index, setIndex] = useState(0);
@@ -59,6 +60,7 @@ export function ExamPage() {
   const answeredCount = exam.questionIds.filter((id) => exam.answers[id] !== undefined).length;
   const unanswered = total - answeredCount;
   const urgent = remaining <= 300;
+  const marked = exam.marked.includes(currentQuestion.id);
 
   return (
     <div className="mx-auto max-w-[1100px]">
@@ -99,6 +101,20 @@ export function ExamPage() {
                 </Badge>
               )}
               <span className="ml-auto text-xs text-ink-secondary">{currentQuestion.id}</span>
+              <button
+                type="button"
+                aria-pressed={marked}
+                onClick={() => toggleExamMark(currentQuestion.id)}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1 rounded-btn border px-2.5 text-xs font-medium transition-colors',
+                  marked
+                    ? 'border-warning bg-warning-soft text-warning'
+                    : 'border-line bg-surface text-ink-secondary hover:border-warning hover:text-warning',
+                )}
+              >
+                <Flag size={13} />
+                {marked ? '已标记' : '标记不确定'}
+              </button>
             </div>
             <QuestionCard
               key={currentQuestion.id}
@@ -144,15 +160,16 @@ export function ExamPage() {
             {exam.questionIds.map((questionId, i) => {
               const answered = exam.answers[questionId] !== undefined;
               const isCurrent = i === index;
+              const isMarked = exam.marked.includes(questionId);
               return (
                 <button
                   key={questionId}
                   type="button"
-                  aria-label={`第 ${i + 1} 题${answered ? '，已答' : '，未答'}`}
+                  aria-label={`第 ${i + 1} 题${answered ? '，已答' : '，未答'}${isMarked ? '，已标记' : ''}`}
                   aria-current={isCurrent ? 'step' : undefined}
                   onClick={() => setIndex(i)}
                   className={cn(
-                    'flex h-9 items-center justify-center rounded-btn border text-sm font-medium transition-colors',
+                    'relative flex h-9 items-center justify-center rounded-btn border text-sm font-medium transition-colors',
                     answered
                       ? 'border-primary bg-primary-soft text-primary'
                       : 'border-line bg-surface text-ink-secondary hover:border-primary hover:text-primary',
@@ -160,6 +177,7 @@ export function ExamPage() {
                   )}
                 >
                   {i + 1}
+                  {isMarked && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-warning" />}
                 </button>
               );
             })}
@@ -172,6 +190,12 @@ export function ExamPage() {
             <span className="flex items-center gap-1.5">
               <span className="h-3 w-3 rounded-sm border border-line bg-surface" />
               未答
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="relative h-3 w-3 rounded-sm border border-line bg-surface">
+                <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-warning" />
+              </span>
+              标记
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-3 w-3 rounded-sm border border-primary ring-2 ring-primary" />

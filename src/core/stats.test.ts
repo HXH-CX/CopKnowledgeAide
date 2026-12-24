@@ -1,17 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import type { Question } from '../content/schema';
-import { overview, type StatsSource } from './stats';
+import {
+  chapterStats,
+  overview,
+  topicStats,
+  weakChapters,
+  type StatsSource,
+  WEAK_ACCURACY_THRESHOLD,
+  WEAK_MIN_ATTEMPTS,
+} from './stats';
 
 const bank = [
-  { id: 'ch1-001', chapterId: 1 },
-  { id: 'ch1-002', chapterId: 1 },
-  { id: 'ch2-001', chapterId: 2 },
+  { id: 'ch1-001', chapterId: 1, topics: ['补码', '溢出'] },
+  { id: 'ch1-002', chapterId: 1, topics: ['补码'] },
+  { id: 'ch2-001', chapterId: 2, topics: ['Cache'] },
 ] as Question[];
+
+type LogEntry = StatsSource['answerLog'][number];
+
+function log(questionId: string, chapterId: number, correct: boolean): LogEntry {
+  return { questionId, chapterId, correct };
+}
+
+function source(entries: LogEntry[], mistakes: Record<string, unknown> = {}): StatsSource {
+  return { answerLog: entries, mistakes, favorites: [] };
+}
 
 describe('stats.overview', () => {
   it('无数据时返回空概览且正确率为 null', () => {
-    const state: StatsSource = { answerLog: [], mistakes: {}, favorites: [] };
-    expect(overview(state, bank)).toEqual({
+    expect(overview(source([]), bank)).toEqual({
       uniqueDoneTotal: 0,
       attempts: 0,
       correctAttempts: 0,
@@ -23,13 +40,15 @@ describe('stats.overview', () => {
 
   it('已做题数按不同题目去重，正确率按作答次数计算', () => {
     const state: StatsSource = {
-      answerLog: [
-        { questionId: 'ch1-001', chapterId: 1, correct: true },
-        { questionId: 'ch1-001', chapterId: 1, correct: false },
-        { questionId: 'ch1-002', chapterId: 1, correct: true },
-        { questionId: 'ch2-001', chapterId: 2, correct: false },
-      ],
-      mistakes: { 'ch1-001': {}, 'ch2-001': {} },
+      ...source(
+        [
+          log('ch1-001', 1, true),
+          log('ch1-001', 1, false),
+          log('ch1-002', 1, true),
+          log('ch2-001', 2, false),
+        ],
+        { 'ch1-001': {}, 'ch2-001': {} },
+      ),
       favorites: ['ch1-002', 'ch2-001'],
     };
     const result = overview(state, bank);
@@ -43,13 +62,156 @@ describe('stats.overview', () => {
 
   it('忽略题库中不存在的脏数据', () => {
     const state: StatsSource = {
-      answerLog: [{ questionId: 'ch9-999', chapterId: 9, correct: true }],
+      answerLog: [log('ch9-999', 9, true)],
       mistakes: { 'ch9-999': {} },
       favorites: ['ch9-999'],
     };
     const result = overview(state, bank);
     expect(result.uniqueDoneTotal).toBe(0);
+    expect(result.attempts).toBe(0);
     expect(result.mistakeCount).toBe(0);
     expect(result.favoriteCount).toBe(0);
+  });
+});
+
+describe('stats.chapterStats', () => {
+  it('无作答时按题库返回各章题量，正确率为 null', () => {
+    expect(chapterStats(source([]), bank)).toEqual([
+      { chapterId: 1, total: 2, uniqueDone: 0, attempts: 0, correctAttempts: 0, accuracy: null, mistakeCount: 0 },
+      { chapterId: 2, total: 1, uniqueDone: 0, attempts: 0, correctAttempts: 0, accuracy: null, mistakeCount: 0 },
+    ]);
+  });
+
+  it('按章节聚合作答次数、去重已做题数、正确率与错题数', () => {
+    const state = source(
+      [
+        log('ch1-001', 1, true),
+        log('ch1-001', 1, false),
+        log('ch1-002', 1, true),
+        log('ch2-001', 2, false),
+      ],
+      { 'ch1-001': {}, 'ch2-001': {}, 'ch9-999': {} },
+    );
+    const rows = chapterStats(state, bank);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      chapterId: 1,
+      total: 2,
+      uniqueDone: 2,
+      attempts: 3,
+      correctAttempts: 2,
+      mistakeCount: 1,
+    });
+    expect(rows[0].accuracy).toBeCloseTo(2 / 3);
+    expect(rows[1]).toMatchObject({
+      chapterId: 2,
+      total: 1,
+      uniqueDone: 1,
+      attempts: 1,
+      correctAttempts: 0,
+      accuracy: 0,
+      mistakeCount: 1,
+    });
+  });
+
+  it('忽略题库中不存在的作答与错题', () => {
+    const state = source([log('ch9-999', 9, true)], { 'ch9-999': {} });
+    const rows = chapterStats(state, bank);
+    expect(rows.every((row) => row.attempts === 0 && row.mistakeCount === 0)).toBe(true);
+  });
+});
+
+describe('stats.weakChapters', () => {
+  const weakBank = [
+    { id: 'ch1-001', chapterId: 1, topics: ['A'] },
+    { id: 'ch2-001', chapterId: 2, topics: ['B'] },
+    { id: 'ch3-001', chapterId: 3, topics: ['C'] },
+    { id: 'ch4-001', chapterId: 4, topics: ['D'] },
+  ] as Question[];
+
+  function repeated(questionId: string, chapterId: number, correctCount: number, wrongCount: number): LogEntry[] {
+    return [
+      ...Array.from({ length: correctCount }, () => log(questionId, chapterId, true)),
+      ...Array.from({ length: wrongCount }, () => log(questionId, chapterId, false)),
+    ];
+  }
+
+  it('仅作答次数 ≥ 5 且正确率 < 60% 的章节入选，并按正确率升序排列', () => {
+    const state = source([
+      ...repeated('ch1-001', 1, 2, 3),
+      ...repeated('ch2-001', 2, 3, 2),
+      ...repeated('ch3-001', 3, 0, 4),
+      ...repeated('ch4-001', 4, 1, 4),
+    ]);
+    const weak = weakChapters(state, weakBank);
+    expect(weak.map((row) => row.chapterId)).toEqual([4, 1]);
+    expect(weak[0].accuracy).toBeCloseTo(0.2);
+    expect(weak[1].accuracy).toBeCloseTo(0.4);
+  });
+
+  it('边界值：作答 5 次且正确率恰好 60% 不算薄弱，作答 4 次正确率 0% 也不算薄弱', () => {
+    const state = source([...repeated('ch2-001', 2, 3, 2), ...repeated('ch3-001', 3, 0, 4)]);
+    expect(weakChapters(state, weakBank)).toEqual([]);
+    expect(WEAK_MIN_ATTEMPTS).toBe(5);
+    expect(WEAK_ACCURACY_THRESHOLD).toBe(0.6);
+  });
+});
+
+describe('stats.topicStats', () => {
+  it('一题多知识点分别计入，过滤作答不足 3 次的知识点', () => {
+    const state = source([
+      log('ch1-001', 1, false),
+      log('ch1-001', 1, false),
+      log('ch1-001', 1, true),
+      log('ch1-002', 1, false),
+      log('ch1-002', 1, true),
+      log('ch1-002', 1, true),
+      log('ch2-001', 2, false),
+      log('ch2-001', 2, false),
+    ]);
+    expect(topicStats(state, bank)).toEqual([
+      { topic: '补码', chapterId: 1, attempts: 6, correctAttempts: 3, wrongCount: 3, accuracy: 0.5 },
+      { topic: '溢出', chapterId: 1, attempts: 3, correctAttempts: 1, wrongCount: 2, accuracy: 1 / 3 },
+    ]);
+  });
+
+  it('按错误次数降序取前 10 个，错误次数相同则正确率低者靠前', () => {
+    const syntheticBank = Array.from({ length: 12 }, (_, index) => ({
+      id: `q${index}`,
+      chapterId: 1,
+      topics: [`T${index}`],
+    })) as Question[];
+    const entries: LogEntry[] = [];
+    syntheticBank.forEach((question, index) => {
+      const attempts = 12;
+      for (let i = 0; i < attempts; i += 1) {
+        entries.push(log(question.id, 1, i >= index));
+      }
+    });
+    const result = topicStats(source(entries), syntheticBank);
+    expect(result).toHaveLength(10);
+    expect(result[0].topic).toBe('T11');
+    expect(result[0].wrongCount).toBe(11);
+    expect(result[9].topic).toBe('T2');
+    expect(result.map((row) => row.topic)).not.toContain('T1');
+    expect(result.map((row) => row.topic)).not.toContain('T0');
+
+    const tieBank = [
+      { id: 'tie-a', chapterId: 1, topics: ['错误多但正确率稍高'] },
+      { id: 'tie-b', chapterId: 1, topics: ['错误相同但正确率更低'] },
+    ] as Question[];
+    const tieState = source([
+      log('tie-a', 1, true),
+      log('tie-a', 1, true),
+      log('tie-a', 1, true),
+      log('tie-a', 1, true),
+      log('tie-a', 1, false),
+      log('tie-a', 1, false),
+      log('tie-b', 1, true),
+      log('tie-b', 1, false),
+      log('tie-b', 1, false),
+    ]);
+    const tieResult = topicStats(tieState, tieBank);
+    expect(tieResult.map((row) => row.topic)).toEqual(['错误相同但正确率更低', '错误多但正确率稍高']);
   });
 });
