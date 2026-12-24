@@ -6,6 +6,7 @@ import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
 import type { UserAnswer } from '../core/grading';
 import { useAppStore, type AnswerSource } from '../store/useAppStore';
 import { cn } from '../lib/cn';
+import { PRIMARY_BTN, SECONDARY_BTN } from '../lib/ui';
 import { Badge } from './Badge';
 import { ExplanationPanel } from './ExplanationPanel';
 import { MarkdownView } from './MarkdownView';
@@ -14,6 +15,7 @@ import { QuestionCard } from './QuestionCard';
 interface Attempt {
   userAnswer: UserAnswer;
   correct: boolean;
+  mastered?: boolean;
 }
 
 interface QuestionRunnerProps {
@@ -23,11 +25,6 @@ interface QuestionRunnerProps {
   backHref: string;
   backLabel: string;
 }
-
-const PRIMARY_BTN =
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary/90';
-const SECONDARY_BTN =
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-btn border border-line bg-surface px-4 text-sm text-ink transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40';
 
 export function QuestionRunner({ questions, source, title, backHref, backLabel }: QuestionRunnerProps) {
   const submitAnswer = useAppStore((state) => state.submitAnswer);
@@ -49,13 +46,22 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
     () => questions.filter((q) => attempts[q.id] && !attempts[q.id].correct),
     [questions, attempts],
   );
+  const masteredCount = useMemo(
+    () => questions.filter((q) => attempts[q.id]?.mastered).length,
+    [questions, attempts],
+  );
 
   if (total === 0) return null;
 
   const handleSubmit = (userAnswer: UserAnswer) => {
     if (attempt) return;
-    const { correct } = submitAnswer({ questionId: current.id, chapterId: current.chapterId, userAnswer, source });
-    setAttempts((prev) => ({ ...prev, [current.id]: { userAnswer, correct } }));
+    const { correct, mastered } = submitAnswer({
+      questionId: current.id,
+      chapterId: current.chapterId,
+      userAnswer,
+      source,
+    });
+    setAttempts((prev) => ({ ...prev, [current.id]: { userAnswer, correct, mastered } }));
   };
 
   const goPrev = () => setIndex((i) => Math.max(0, i - 1));
@@ -91,6 +97,9 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
           <p className="mt-1 text-sm text-ink-secondary">
             本次共 {total} 题，已作答 {stats.answered} 题
           </p>
+          {masteredCount > 0 && (
+            <p className="mt-2 text-sm font-medium text-success">已掌握并移出错题本 {masteredCount} 题</p>
+          )}
           <div className="mt-6 grid grid-cols-3 gap-4">
             <Stat label="答对" value={`${stats.correct} 题`} tone="success" />
             <Stat label="答错" value={`${stats.wrong} 题`} tone="danger" />
@@ -184,7 +193,14 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
         />
       </article>
 
-      {attempt && <ExplanationPanel question={current} userAnswer={attempt.userAnswer} correct={attempt.correct} />}
+      {attempt && (
+        <ExplanationPanel
+          question={current}
+          userAnswer={attempt.userAnswer}
+          correct={attempt.correct}
+          mastered={attempt.mastered}
+        />
+      )}
 
       <div className="mt-5 flex items-center justify-between">
         <button type="button" onClick={goPrev} disabled={index === 0} className={SECONDARY_BTN}>

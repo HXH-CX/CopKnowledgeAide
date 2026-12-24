@@ -7,46 +7,63 @@ import { MarkdownView } from './MarkdownView';
 
 interface QuestionCardProps {
   question: Question;
-  submitted: boolean;
+  submitted?: boolean;
   userAnswer: UserAnswer | null;
-  onSubmit: (answer: UserAnswer) => void;
+  onSubmit?: (answer: UserAnswer) => void;
+  onChange?: (answer: UserAnswer) => void;
 }
 
-const PICKABLE = 'border-line bg-surface hover:border-primary hover:bg-primary-soft/40';
+const PICKABLE = 'border-line bg-surface hover:border-primary hover:bg-primary-soft';
+const PICKED = 'border-primary bg-primary-soft';
 const CORRECT = 'border-success bg-success-soft';
 const WRONG = 'border-danger bg-danger-soft';
 
-export function QuestionCard({ question, submitted, userAnswer, onSubmit }: QuestionCardProps) {
+export function QuestionCard({ question, submitted = false, userAnswer, onSubmit, onChange }: QuestionCardProps) {
   const [selected, setSelected] = useState<string[]>(() => (Array.isArray(userAnswer) ? userAnswer : []));
   const [text, setText] = useState(() => (typeof userAnswer === 'string' ? userAnswer : ''));
   const correctKeys = correctOptionKeys(question);
+  const live = !submitted && Boolean(onChange);
+
+  const isPicked = (key: string) => {
+    if (question.type === 'single') return userAnswer === key;
+    const list = submitted ? (Array.isArray(userAnswer) ? userAnswer : []) : selected;
+    return list.includes(key);
+  };
 
   const handleOptionClick = (key: string) => {
     if (submitted) return;
     if (question.type === 'single') {
-      onSubmit(key);
+      if (onChange) onChange(key);
+      else onSubmit?.(key);
       return;
     }
-    setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+    const next = selected.includes(key) ? selected.filter((item) => item !== key) : [...selected, key];
+    setSelected(next);
+    if (onChange) onChange(next);
   };
 
   const optionClass = (key: string) => {
-    if (!submitted) return PICKABLE;
+    if (!submitted) return isPicked(key) ? PICKED : PICKABLE;
     if (correctKeys.includes(key)) return CORRECT;
-    const picked = question.type === 'single' ? userAnswer === key : selected.includes(key);
-    return picked ? WRONG : 'border-line bg-surface opacity-70';
+    return isPicked(key) ? WRONG : 'border-line bg-surface opacity-70';
+  };
+
+  const handleJudge = (value: boolean) => {
+    if (submitted) return;
+    if (onChange) onChange(value);
+    else onSubmit?.(value);
   };
 
   const judgeClass = (value: boolean) => {
-    if (!submitted) return PICKABLE;
+    if (!submitted) return userAnswer === value ? PICKED : PICKABLE;
     if (question.answer === value) return CORRECT;
     return userAnswer === value ? WRONG : 'border-line bg-surface opacity-70';
   };
 
   const handleFillSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (submitted || !text.trim()) return;
-    onSubmit(text);
+    if (submitted || live || !text.trim()) return;
+    onSubmit?.(text);
   };
 
   return (
@@ -56,7 +73,7 @@ export function QuestionCard({ question, submitted, userAnswer, onSubmit }: Ques
       {question.options && (
         <div className="mt-5 flex flex-col gap-2.5">
           {question.options.map((option) => {
-            const picked = question.type === 'single' ? userAnswer === option.key : selected.includes(option.key);
+            const picked = isPicked(option.key);
             return (
               <button
                 key={option.key}
@@ -85,18 +102,22 @@ export function QuestionCard({ question, submitted, userAnswer, onSubmit }: Ques
         </div>
       )}
 
-      {question.type === 'multiple' && !submitted && (
+      {question.type === 'multiple' && !submitted && !live && (
         <div className="mt-5 flex items-center gap-3">
           <button
             type="button"
             disabled={selected.length === 0}
-            onClick={() => onSubmit(selected)}
+            onClick={() => onSubmit?.(selected)}
             className="h-10 rounded-btn bg-primary px-5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             确认答案
           </button>
           <span className="text-xs text-ink-secondary">多选题：少选、多选、错选均不得分</span>
         </div>
+      )}
+
+      {question.type === 'multiple' && live && (
+        <p className="mt-3 text-xs text-ink-secondary">多选题：少选、多选、错选均不得分。</p>
       )}
 
       {question.type === 'judge' && (
@@ -109,7 +130,7 @@ export function QuestionCard({ question, submitted, userAnswer, onSubmit }: Ques
               key={item.label}
               type="button"
               disabled={submitted}
-              onClick={() => onSubmit(item.value)}
+              onClick={() => handleJudge(item.value)}
               className={cn(
                 'h-12 rounded-btn border text-base font-semibold transition-colors',
                 judgeClass(item.value),
@@ -126,20 +147,30 @@ export function QuestionCard({ question, submitted, userAnswer, onSubmit }: Ques
           <div className="flex items-center gap-3">
             <input
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                setText(next);
+                if (live) onChange?.(next);
+              }}
               disabled={submitted}
-              placeholder="请输入答案，按回车或点击提交"
+              placeholder={live ? '请输入答案，填写后自动保存' : '请输入答案，按回车或点击提交'}
               className="h-11 flex-1 rounded-btn border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-secondary/60 focus:border-primary disabled:bg-bg"
             />
-            <button
-              type="submit"
-              disabled={submitted || !text.trim()}
-              className="h-11 rounded-btn bg-primary px-5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              提交答案
-            </button>
+            {!live && (
+              <button
+                type="submit"
+                disabled={submitted || !text.trim()}
+                className="h-11 rounded-btn bg-primary px-5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                提交答案
+              </button>
+            )}
           </div>
-          {!submitted && <p className="mt-2 text-xs text-ink-secondary">填空题忽略大小写、空格与全半角差异。</p>}
+          {!submitted && (
+            <p className="mt-2 text-xs text-ink-secondary">
+              {live ? '填写后自动保存，交卷前可随时修改。' : '填空题忽略大小写、空格与全半角差异。'}
+            </p>
+          )}
         </form>
       )}
     </div>

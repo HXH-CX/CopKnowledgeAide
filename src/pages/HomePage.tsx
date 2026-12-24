@@ -1,9 +1,18 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpenCheck, ListChecks } from 'lucide-react';
+import { ArrowRight, BookOpenCheck, Heart, ListChecks, Target, XCircle } from 'lucide-react';
 import { CHAPTERS } from '../content/chapters';
 import { getQuestionsByChapter, QUESTIONS } from '../content';
+import { overview } from '../core/stats';
+import { formatPercent } from '../lib/format';
+import { useAppStore } from '../store/useAppStore';
 
 export function HomePage() {
+  const answerLog = useAppStore((state) => state.answerLog);
+  const mistakes = useAppStore((state) => state.mistakes);
+  const favorites = useAppStore((state) => state.favorites);
+  const stats = useMemo(() => overview({ answerLog, mistakes, favorites }, QUESTIONS), [answerLog, mistakes, favorites]);
+
   return (
     <div>
       <section className="rounded-card border border-line bg-surface p-8 shadow-card">
@@ -14,12 +23,12 @@ export function HomePage() {
             </span>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight">期末刷题，一章一章过</h1>
             <p className="mt-2 max-w-[560px] text-[15px] leading-relaxed text-ink-secondary">
-              按章节练习高频考点，作答后即时判分并展示关键步骤与易错点。答题记录自动保存在本机浏览器中，无需登录。
+              按章节练习高频考点或组卷模拟考试，作答后即时判分并展示关键步骤与易错点。错题、收藏与答题记录自动保存在本机浏览器中，无需登录。
             </p>
             <div className="mt-6 flex items-center gap-4">
               <Link
                 to="/practice"
-                className="inline-flex h-11 items-center gap-2 rounded-btn bg-primary px-6 text-sm font-medium text-white transition-colors hover:bg-primary/90"
+                className="inline-flex h-11 items-center gap-2 rounded-btn bg-primary px-6 text-sm font-medium text-white transition-opacity hover:opacity-90"
               >
                 <ListChecks size={17} />
                 开始章节练习
@@ -30,6 +39,61 @@ export function HomePage() {
           <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
             <BookOpenCheck size={56} />
           </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-3 mt-8 flex items-end justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">学习概览</h2>
+            <p className="mt-1 text-sm text-ink-secondary">数据来自本机全部作答记录，实时更新。</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-4 gap-4">
+          <Link
+            to="/practice"
+            className="rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-ink-secondary">已做题数</span>
+              <ListChecks size={18} className="text-primary" />
+            </div>
+            <div className="mt-2 text-2xl font-semibold">
+              {stats.uniqueDoneTotal}
+              <span className="text-sm font-normal text-ink-secondary"> / {QUESTIONS.length}</span>
+            </div>
+            <div className="mt-1 text-xs text-ink-secondary">累计作答 {stats.attempts} 次</div>
+          </Link>
+          <div className="rounded-card border border-line bg-surface p-5 shadow-card">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-ink-secondary">总正确率</span>
+              <Target size={18} className="text-primary" />
+            </div>
+            <div className="mt-2 text-2xl font-semibold">{formatPercent(stats.accuracy)}</div>
+            <div className="mt-1 text-xs text-ink-secondary">答对 {stats.correctAttempts} 次</div>
+          </div>
+          <Link
+            to="/mistakes"
+            className="rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-ink-secondary">错题数</span>
+              <XCircle size={18} className="text-warning" />
+            </div>
+            <div className="mt-2 text-2xl font-semibold">{stats.mistakeCount}</div>
+            <div className="mt-1 text-xs text-ink-secondary">待巩固错题</div>
+          </Link>
+          <Link
+            to="/favorites"
+            className="rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-ink-secondary">收藏数</span>
+              <Heart size={18} className="text-primary" />
+            </div>
+            <div className="mt-2 text-2xl font-semibold">{stats.favoriteCount}</div>
+            <div className="mt-1 text-xs text-ink-secondary">收藏的题目</div>
+          </Link>
         </div>
       </section>
 

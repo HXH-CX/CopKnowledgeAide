@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { getQuestionById } from '../content';
+import { getQuestionById, QUESTIONS } from '../content';
+import { assembleExam } from '../core/assembleExam';
 import { judge, type UserAnswer } from '../core/grading';
+import { recordRetryCorrect, recordWrong, removeMistake as removeMistakeFromMap } from '../core/mistakeBook';
+import { createId } from '../lib/id';
 
 export type AnswerSource = 'practice' | 'exam' | 'mistake-retry' | 'favorite-retry';
 
@@ -56,13 +59,33 @@ export interface PersistedState {
 
 export const ANSWER_LOG_LIMIT = 5000;
 
+interface StartExamInput {
+  chapterIds: number[];
+  count: number;
+  durationSec: number;
+}
+
+interface SubmitAnswerInput {
+  questionId: string;
+  chapterId: number;
+  userAnswer: UserAnswer;
+  source: AnswerSource;
+}
+
+interface SubmitAnswerResult {
+  correct: boolean;
+  mastered: boolean;
+}
+
 interface AppStore extends PersistedState {
-  submitAnswer: (input: {
-    questionId: string;
-    chapterId: number;
-    userAnswer: UserAnswer;
-    source: AnswerSource;
-  }) => { correct: boolean };
+  submitAnswer: (input: SubmitAnswerInput) => SubmitAnswerResult;
+  toggleFavorite: (questionId: string) => void;
+  removeFavorite: (questionId: string) => void;
+  removeMistake: (questionId: string) => void;
+  startExam: (input: StartExamInput) => string;
+  setExamAnswer: (questionId: string, answer: UserAnswer) => void;
+  submitExam: (examId: string) => void;
+  abandonExam: () => void;
 }
 
 function initialState(): PersistedState {
@@ -77,29 +100,151 @@ function initialState(): PersistedState {
   };
 }
 
+function isEmptyAnswer(answer: UserAnswer): boolean {
+  if (typeof answer === 'string') return answer.trim() === '';
+  if (Array.isArray(answer)) return answer.length === 0;
+  return false;
+}
+
 export const useAppStore = create<AppStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...initialState(),
       submitAnswer: ({ questionId, userAnswer, source }) => {
         const question = getQuestionById(questionId);
         if (!question) throw new Error(`未知题目：${questionId}`);
         const correct = judge(question, userAnswer);
-        const entry: AnswerLogEntry = {
-          questionId,
-          chapterId: question.chapterId,
-          correct,
-          source,
-          ts: Date.now(),
-        };
+        const now = Date.now();
+        let mastered = false;
         set((state) => {
+          const entry: AnswerLogEntry = {
+            questionId,
+            chapterId: question.chapterId,
+            correct,
+            source,
+            ts: now,
+          };
           const answerLog = [...state.answerLog, entry];
           if (answerLog.length > ANSWER_LOG_LIMIT) {
             answerLog.splice(0, answerLog.length - ANSWER_LOG_LIMIT);
           }
-          return { answerLog };
+          let mistakes = state.mistakes;
+          if (!correct) {
+            mistakes = recordWrong(mistakes, questionId, now);
+          } else if (source === 'mistake-retry') {
+            const outcome = recordRetryCorrect(mistakes, questionId);
+            mistakes = outcome.mistakes;
+            mastered = outcome.removed;
+          }
+          return { answerLog, mistakes };
         });
-        return { correct };
+        return { correct, mastered };
+      },
+      toggleFavorite: (questionId) => {
+        set((state) => ({
+          favorites: state.favorites.includes(questionId)
+            ? state.favorites.filter((id) => id !== questionId)
+            : [...state.favorites, questionId],
+        }));
+      },
+      removeFavorite: (questionId) => {
+        set((state) => ({ favorites: state.favorites.filter((id) => id !== questionId) }));
+      },
+      removeMistake: (questionId) => {
+        set((state) => ({ mistakes: removeMistakeFromMap(state.mistakes, questionId) }));
+      },
+      startExam: ({ chapterIds, count, durationSec }) => {
+        const { questionIds, actualCount } = assembleExam({ chapterIds, count, pool: QUESTIONS });
+        if (actualCount === 0) throw new Error('所选章节没有可用题目');
+        const session: ExamSession = {
+          id: createId(),
+          chapterIds,
+          questionIds,
+          durationSec,
+          startedAt: Date.now(),
+          answers: {},
+          marked: [],
+          status: 'active',
+        };
+        set({ activeExam: session });
+        return session.id;
+      },
+      setExamAnswer: (questionId, answer) => {
+        set((state) => {
+          const exam = state.activeExam;
+          if (!exam) return {};
+          const answers = { ...exam.answers };
+          if (isEmptyAnswer(answer)) {
+            delete answers[questionId];
+          } else {
+            answers[questionId] = answer;
+          }
+          return { activeExam: { ...exam, answers } };
+        });
+      },
+      submitExam: (examId) => {
+        const current = get().activeExam;
+        if (!current || current.id !== examId) return;
+        const submittedAt = Date.now();
+        set((state) => {
+          const exam = state.activeExam;
+          if (!exam || exam.id !== examId) return {};
+          const usedSec = Math.min(exam.durationSec, Math.max(0, Math.floor((submittedAt - exam.startedAt) / 1000)));
+          const results: ExamRecord['results'] = [];
+          const logEntries: AnswerLogEntry[] = [];
+          const answers: Record<string, UserAnswer> = {};
+          let mistakes = state.mistakes;
+          let correctCount = 0;
+
+          for (const questionId of exam.questionIds) {
+            const question = getQuestionById(questionId);
+            if (!question) continue;
+            const rawAnswer = exam.answers[questionId];
+            const userAnswer = rawAnswer ?? null;
+            const correct = rawAnswer !== undefined && judge(question, rawAnswer);
+            if (rawAnswer !== undefined) answers[questionId] = rawAnswer;
+            results.push({ questionId, correct, userAnswer });
+            if (correct) {
+              correctCount += 1;
+            } else {
+              mistakes = recordWrong(mistakes, questionId, submittedAt);
+            }
+            logEntries.push({
+              questionId,
+              chapterId: question.chapterId,
+              correct,
+              source: 'exam',
+              ts: submittedAt,
+            });
+          }
+
+          const record: ExamRecord = {
+            id: exam.id,
+            submittedAt,
+            durationSec: exam.durationSec,
+            usedSec,
+            chapterIds: exam.chapterIds,
+            questionIds: exam.questionIds,
+            answers,
+            results,
+            correctCount,
+            totalCount: results.length,
+          };
+
+          const answerLog = [...state.answerLog, ...logEntries];
+          if (answerLog.length > ANSWER_LOG_LIMIT) {
+            answerLog.splice(0, answerLog.length - ANSWER_LOG_LIMIT);
+          }
+          return {
+            answerLog,
+            mistakes,
+            examRecords: [...state.examRecords, record],
+            activeExam: null,
+          };
+        });
+      },
+      abandonExam: () => {
+        set({ activeExam: null });
       },
     }),
     {
