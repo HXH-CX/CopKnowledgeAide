@@ -20,8 +20,30 @@
 
 @layer base {
   body {
-    @apply min-w-[1280px] bg-bg font-sans text-ink antialiased;
+    @apply bg-bg font-sans text-ink antialiased;
   }
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  background-clip: content-box;
+  border: 2px solid transparent;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: content-box;
+  border: 2px solid transparent;
 }
 
 @layer components {
