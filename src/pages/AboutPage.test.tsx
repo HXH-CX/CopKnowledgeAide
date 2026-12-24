@@ -24,8 +24,9 @@ describe('AboutPage', () => {
     expect(screen.getByRole('heading', { name: '关于计组刷题助手' })).toBeTruthy();
     expect(screen.getByText('328 题')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '创作者' })).toBeTruthy();
-    expect(screen.getByText('HXH-CX')).toBeTruthy();
+    expect(screen.getByText('吸吸脆筒')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '致敬测试人员名单' })).toBeTruthy();
+    expect(screen.getByText('贺小光')).toBeTruthy();
     expect(screen.getByText(/Cache 会缺失/)).toBeTruthy();
     expect(screen.getByText('一次总线仲裁')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '技术小档案' })).toBeTruthy();

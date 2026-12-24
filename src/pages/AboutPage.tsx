@@ -90,7 +90,7 @@ export function AboutPage() {
         <CreditSection
           icon={<HeartHandshake size={18} className="text-primary" />}
           title="致敬测试人员名单"
-          subtitle="感谢以下参与试做与反馈的伙伴（集体署名，名单持续补充中）。"
+          subtitle="感谢以下参与试做与反馈的伙伴（个人与集体署名，名单持续补充中）。"
           items={TESTER_TRIBUTES}
         />
       </div>

@@ -28,7 +28,7 @@ export const ABOUT_INTRO = [
 
 export const CREATORS: AboutCredit[] = [
   {
-    name: 'HXH-CX',
+    name: '吸吸脆筒',
     role: '创作者 / 产品与内容统筹',
     note: '提出需求、整理原始资料、把关题库答案与最终验收体验。',
   },
@@ -40,6 +40,11 @@ export const CREATORS: AboutCredit[] = [
 ];
 
 export const TESTER_TRIBUTES: AboutCredit[] = [
+  {
+    name: '贺小光',
+    role: '测试人员 / 特别致谢',
+    note: '参与试做与体验反馈，帮我们发现了不少细节问题。',
+  },
   {
     name: '逐题试做组',
     role: '全体参与试做的同学',
