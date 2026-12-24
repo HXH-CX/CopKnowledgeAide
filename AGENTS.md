@@ -141,4 +141,5 @@ src/test/    单测（或与 core 同目录 *.test.ts）
   - 提交号：`fe38168`。
   - 遗留问题：题库内容抽查与 ch4-037 核对仍待用户完成。
 - 已完成 **线上重新发布**：通过 Qoder Sites 更新现有站点（projectId `01a2a7db-f5c7-7496-9527-2e98f5ab3c7d`，actionId `832a4635-17da-421c-afe9-771d2b1ced32`，access_mode public），发布内容含首页「继续练习」、题库按章拆包与考试时长显示修复；线上 `https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-DYPk_tzS.js` + 章节 chunk）、`#/practice/2` 仅加载 ch2、首页加载全部 8 章并显示继续练习卡片，控制台无报错。
+- 已完成 **GitHub 托管**：仓库 `https://github.com/HXH-CX/CopKnowledgeAide`（main 分支），合并远端初始 README 提交（`8755f28`）且保留完整 README，推送 `df1a687`；仓库 68 个受管文件，未包含 `raw/`、`dist/`、`node_modules/`、`.qoder.site` 等本地内容；README 补充在线体验地址、测试校验、目录结构、部署与范围说明；仓库本地配置 schannel 以通过代理 TLS 推送。
 - 里程碑 M1–M3 已全部完成，题库现为 328 题（客观 282 + 主观 46，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
