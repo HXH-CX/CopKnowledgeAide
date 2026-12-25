@@ -226,3 +226,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
   - 验证：`npm run test` 114/114 通过（22 个测试文件，commentsApi 新增缓存跨日/清理用例、CommentsPage 新增缓存直显与配置失败不阻塞用例）；`npm run build` 通过（主 JS gzip 250.68 kB，CommentsPage chunk 17.57 kB）；本地 dev（5173 合法 Origin）实测切回评论区无加载态、直接显示内容并后台刷新（`/config` 与 `/maintenance` 同刻发起）；线上 `https://cop-quiz-f75gxhr5rba.qoder.zone` 验证新构建已生效（`index-VF3fpoNh.js`）、切回评论区即时展示缓存且后台静默刷新、控制台 0 报错；前端重新发布（actionId `5bec1a19-d6a1-46fd-9f43-14763c5630fc`，published=true）。
   - 提交号：`a03b329`。
   - 说明：线上首次进入仍需等待云端维护与 feed 请求（跨境网络约数秒）；切回评论区为瞬时展示 + 后台刷新。预览端口 4173 不在线上 Origin 白名单内，本地联调线上后端需用 5173。
+- 已完成 **评论区互动优化（点赞/回复即时反馈）**：`loadFeed('silent')` 不再调用 `/maintenance`（写操作后端已先执行维护），仅拉取 `/feed`；点赞改为乐观更新（`patchPostInFeed` 同时更新 React 状态与当日内存缓存，失败回滚原状态并在卡片内提示），按钮不再显示转圈图标；回复使用服务端返回的 `replyId` 即时追加到帖子并关闭输入框，不再等待 feed 刷新；`createCommentReply` 返回 `{ ok, replyId }`；手动「刷新」仍执行维护 + feed。
+  - 验证：`npm run verify` 全通过（validate 562 题 + audit + test 116/116（22 个测试文件，新增点赞乐观更新/失败回滚与回复即时追加用例）+ build，主 JS gzip 250.68 kB）；本地 dev 连接真实 Supabase 实测点赞后网络仅出现 `POST /posts/:id/like`（无额外 `/maintenance` 与 `/feed`），再点取消点赞恢复原计数，控制台 0 报错；线上重新发布（actionId `3dddf200-7ef9-47bc-8f1e-37256487d051`，published=true），线上入口已切换到新构建 `index-DwSA9eJH.js`。
+  - 提交号：`a648be0`。
+  - 说明：点赞 / 回复为乐观更新，服务端真值在下次手动刷新或重新进入评论区时校准；点赞请求仍受 IP 限频（429 时回滚并提示「操作过于频繁」）。
