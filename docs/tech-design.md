@@ -150,11 +150,11 @@ src/content/
 - `npm run validate:bank`（`scripts/validate-bank.mjs`，用 `tsx` 运行）对 `bank/*.json` 全量校验并输出每章题量、题型/难度分布统计，录题后必跑。
 - `npm run audit:bank`（`scripts/audit-bank.mjs`，用 `tsx` 运行）额外审计 KaTeX 公式解析、未配对 `$`、占位/样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
 
-### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`，数据结构 version 6）
+### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`，数据结构 version 7）
 
 ```ts
 interface PersistedState {
-  version: 6;
+  version: 7;
 
   // 自动判分题答题流水：每次提交一条，统计唯一数据源（上限 5000 条，超出丢弃最旧）
   answerLog: {
@@ -172,6 +172,8 @@ interface PersistedState {
     firstWrongAt: number;
     lastWrongAt: number;
     manual?: boolean;      // true 表示手动加入
+    reason?: 'concept' | 'calculate' | 'read' | 'memory' | 'other';  // v7：可选错误原因
+    note?: string;         // v7：可选个人笔记（纯文本 ≤200 字，去除首尾空白后非空才写入）
   }>;
 
   favorites: string[];     // questionId 列表（保持收藏时间顺序，含主观题）
@@ -185,7 +187,7 @@ interface PersistedState {
   // 进行中的章节练习（最多 1 个，离开页面/刷新后可恢复）
   activePractice: ActivePracticeSession | null;
 
-  // 进行中的错题重练 / 收藏重练（最多 1 个，完成返回或范围变化时重置）
+  // 进行中的错题重练 / 收藏重练 / 今日复习 / 薄弱章专项（最多 1 个，完成返回或范围变化时重置）
   activeRetry: ActiveRetrySession | null;
 
   // 模拟考试（抽自动判分题与填空题，填空交卷后不计分）
@@ -218,8 +220,9 @@ interface ActivePracticeSession extends SessionProgress {
 }
 
 interface ActiveRetrySession extends SessionProgress {
-  kind: 'mistake-retry' | 'favorite-retry';
+  kind: 'mistake-retry' | 'favorite-retry' | 'daily-review' | 'weak-review';
   chapterId: number | null;  // 重练时的章节筛选（null 表示全部章节）
+  filterKey?: string;        // v7：筛选 / 日期标识；错题重练筛选为 c{chapter}|r:{reason}|t:{topic}，今日复习为北京日期，薄弱章专项为 weak:{北京日期}
   questionIds: string[];
   startedAt: number;
   updatedAt: number;
@@ -250,9 +253,9 @@ interface ExamRecord {
 }
 ```
 
-- 持久化使用 `zustand/middleware` 的 `persist`，key 仍为 `copknow:v1`，内部 `version: 6`；`migrate` 将 v1–v5 数据补 `subjectiveViewed`（仅 v1 需补）、`fillSubmitted: {}`（仅 v1/v2 需补）、`activePractice: null`（仅 v1–v3 需补）、`activeRetry: null`（v1–v4 需补），并统一通过 `normalizeSettings` 补齐/校验 `settings`（非法目标回退 20，昵称截断到 12 字符，`leaderboardOptIn` 仅 `true` 生效）。
-- 备份文件 `BACKUP_VERSION = 6`，包含 `settings`（每日目标与排行榜参与设置）；`parseBackup` 兼容导入 v1/v2/v3/v4/v5 旧备份并升级为 v6（v5 及更早补默认 `settings`）。
-- 不持久化派生态（正确率、进度等一律由 `answerLog`/`mistakes`/`subjectiveViewed`/`fillSubmitted` 实时计算）。
+- 持久化使用 `zustand/middleware` 的 `persist`，key 仍为 `copknow:v1`，内部 `version: 7`；`migrate` 将 v1–v6 数据补 `subjectiveViewed`（仅 v1 需补）、`fillSubmitted: {}`（仅 v1/v2 需补）、`activePractice: null`（仅 v1–v3 需补）、`activeRetry: null`（v1–v4 需补），并统一通过 `normalizeSettings` 补齐/校验 `settings`（非法目标回退 20，昵称截断到 12 字符，`leaderboardOptIn` 仅 `true` 生效）；v6 错题记录没有 `reason`/`note` 仍合法，v7 新字段均为可选。
+- 备份文件 `BACKUP_VERSION = 7`，包含 `settings`、错题 `reason`/`note` 与 `activeRetry.filterKey` / 4 种 `kind`；`parseBackup` 按 v7 → v6 → v5 → v4 → v3 → v2 → v1 依次兼容并升级为 v7（v6 保留 `settings`，v5 及更早补默认 `settings`）。
+- 不持久化派生态（正确率、进度、每日复习队列、薄弱章专项顺序等一律由 `answerLog`/`mistakes`/`favorites`/`subjectiveViewed`/`fillSubmitted` 实时计算）。
 
 ### 4.5 评论区数据模型（Supabase Postgres + Storage）
 
@@ -447,11 +450,25 @@ interface TutorProvider {
 - **昵称预检**：`checkLeaderboardNickname(raw)` 复用共享 `validateText`（2–12 字符、单行）与 `moderateContent`，并要求至少含文字/字母/数字；返回 `{ ok: true, text }` 或 `{ ok: false, message }`，与后端同规则。
 - 单测覆盖北京时间跨日去重、目标回退、连续打卡断档/延续、单日 100 与周 700 封顶、上报载荷、17 成就解锁与门槛、昵称预检。
 
+### 5.9 `core/reviewQueue.ts`（每日复习队列与薄弱章专项）
+
+- **输入**：`StatsSource`（`answerLog / mistakes / favorites / subjectiveViewed / fillSubmitted`）与全库题目；复用 `stats.weakChapters`（自动判分作答 ≥5 且正确率 <60%）与 `commentsRules.beijingDayKey`。
+- **每日复习（`mode: 'daily'`）**：`buildReviewQueue(source, bank, { now })` 默认 `DAILY_REVIEW_SIZE = 15`，按以下顺序去重选取：
+  1. 错题巩固：`mistakes` 中能映射到题库的题，按 `streak` 升序、`wrongCount` 降序、`lastWrongAt` 升序、题号升序；
+  2. 薄弱章节：按 `weakChapters` 排序，最多补 6 题，章内按 `seededKey(北京日期, 题号)` 稳定排序；
+  3. 收藏回看：最多补 3 题，按 `fav:{北京日期}` 稳定排序；
+  4. 待练新题：未在 `answerLog`（自动判分题）、`fillSubmitted`（填空）、`subjectiveViewed`（主观题）中出现的题，按章节 + `seededKey` 排序；
+  5. 仍不足 15 题时按 `rest:{北京日期}` 稳定排序补齐。
+- **薄弱章专项（`mode: 'weak'`）**：无薄弱章返回空队列；有薄弱章时先选薄弱章内错题，其余薄弱章题目按薄弱排名 + 日期种子排序，最多 `WEAK_REVIEW_SIZE = 15` 题；`counts` 为 `mistake / weak / favorite / new` 四类计数。
+- **稳定性**：`seededKey` 使用 FNV-1a 对 `seed + id` 取 32 位哈希并拼题号比较，`day = beijingDayKey(now)`，同一天内列表顺序不变、跨天重新生成。
+- 单测覆盖空数据生成 15 道新题与同日稳定、错题优先排序、薄弱章与收藏补足、薄弱专项空队列与仅薄弱章出题且错题优先。
+
 ## 6. 路由与页面/组件设计
 
 | 路由（HashRouter） | 页面组件 | 说明 |
 |---|---|---|
-| `/` | `HomePage` | 概览卡片 + 继续练习 + 薄弱章节摘要 |
+| `/` | `HomePage` | 概览卡片 + 继续练习 + 今日复习摘要卡 + 一键专项（只练错题 / 只练收藏 / 只练薄弱章，无数据时置灰）+ 薄弱章节摘要 |
+| `/review` | `ReviewPage` | 今日复习（`?mode=weak` 为薄弱章专项）：调用 `buildReviewQueue` 预览构成与清单，开始后复用 `QuestionRunner`（来源 `mistake-retry`、`sessionKind="retry"`），会话写入 `activeRetry`（`daily-review` / `weak-review` + `filterKey`），当天刷新自动恢复；不占导航入口 |
 | `/practice` | `ChapterListPage` | 8 张章节卡片（题目统计来自 `chapterStats`） |
 | `/practice/:chapterId` | `PracticePage` | 设置态（顺序/随机、题型筛选）→ 答题态（逐题即时反馈）；会话持久化在 `activePractice`，进入章节/首页「继续练习」自动恢复上次题号与作答，答题页可「重新设置」返回设置态 |
 | `/practice/search` | `QuestionSearchPage` | 关键词 + 按章节分组的「章节::知识点」下拉筛选，匹配逻辑在 `core/searchQuestions.ts`（`searchQuestions` 多词 AND、主字段命中优先于仅选项命中；`collectTopics` 按章节聚合题数）；筛选条件同步 URL 的 `q` / `topic` / `chapter`；空输入引导、无结果空状态与清空筛选；结果最多展示 50 条并跳转单题练习 |
@@ -459,13 +476,13 @@ interface TutorProvider {
 | `/exam` | `ExamSetupPage` | 章节多选、题量、时长（默认全选/20 题/30 分钟）；若有 `activeExam` 提示"有未交卷考试：继续/放弃重开"；下方「历史考试」按交卷时间倒序列出 `examRecords`（`core/examHistory.ts` 摘要），点击回到 `/exam/:id/result` |
 | `/exam/:examId` | `ExamPage` | 倒计时 + 答题卡 + 交卷；未交卷刷新自动恢复（从 `activeExam` 读，剩余时间 = `durationSec - (now - startedAt)/1000`，≤0 自动交卷） |
 | `/exam/:examId/result` | `ExamResultPage` | 从 `examRecords` 读取该 id；含各章正确率与逐题回顾 |
-| `/mistakes` | `MistakeBookPage` | 章节筛选、列表、开始重练、手动移出 |
-| `/mistakes/retry` | `MistakeRetryPage` | 重练答题页（复用 `QuestionRunner`，来源 `mistake-retry`）；`lib/retrySession.ts` 的 `resolveRetrySession` 校验 `activeRetry`（题型、章节筛选、题序仍在当前错题池、题号合法）决定恢复或新建会话，完成后返回清空 |
+| `/mistakes` | `MistakeBookPage` | 章节 chips + 错误原因 / 知识点下拉组合筛选、列表展示原因标签与笔记、行内编辑（原因 chips + ≤200 字 textarea + 字数统计，调用 `setMistakeMeta`）、按筛选结果开始重练（携带 `chapter` / `reason` / `topic` 参数）、手动移出与撤销 |
+| `/mistakes/retry` | `MistakeRetryPage` | 重练答题页（复用 `QuestionRunner`，来源 `mistake-retry`）；解析 `chapter` / `reason` / `topic` 过滤错题并生成 `filterKey`；`lib/retrySession.ts` 的 `resolveRetrySession` 校验 `activeRetry`（题型、章节筛选、`filterKey`、题序仍在当前池、题号合法）决定恢复或新建会话，完成后返回清空 |
 | `/favorites` | `FavoritesPage` | 收藏列表、筛选、取消收藏、开始重练 |
 | `/favorites/retry` | `FavoriteRetryPage` | 复用 `QuestionRunner`，来源 `favorite-retry`；同样通过 `activeRetry` 恢复上次重练进度 |
-| `/report` | `ReportPage` | 近 7 天答题趋势（柱状图）+ 按题型正确率 + 章节统计表 + 知识点错误 Top + 薄弱章节卡片 + 清空数据入口 |
+| `/report` | `ReportPage` | 近 7 天答题趋势（柱状图）+ 按题型正确率 + 章节统计表 + 知识点错误 Top + 薄弱章节卡片（含「只练薄弱章」链接）+ 清空数据入口 |
 | `/about` | `AboutPage` | 关于页：站点信息、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明；文案配置在 `src/content/about.ts` |
-| `/motivation` | `MotivationPage` | 刷题激励（位于 `BankGate` 内）：标签页「打卡与成就」（今日目标与进度、目标切换、连续/最长打卡、近 7 天打卡、17 徽章）与「每周排行榜」（`LeaderboardPanel`：可选匿名上榜、昵称预检、本周积分摘要、Top 50、同步昵称、退出并删除、刷新与缓存）；无 Supabase 环境变量时排行榜显示未开放提示，本地打卡仍可用 |
+| `/motivation` | `MotivationPage` | 刷题激励（位于 `BankGate` 内，独立懒加载 chunk + Suspense 加载态）：标签页「打卡与成就」（今日目标与进度、目标切换、连续/最长打卡、近 7 天打卡、17 徽章）与「每周排行榜」（`LeaderboardPanel`：可选匿名上榜、昵称预检、本周积分摘要、Top 50、同步昵称、退出并删除、刷新与缓存）；无 Supabase 环境变量时排行榜显示未开放提示，本地打卡仍可用 |
 | `/comments` | `CommentsPage` | 匿名评论区（独立懒加载 chunk，不经过 `BankGate`）：今日发帖表单（标签/标题/正文/图片 + 规则预检）、今日讨论/往期精选、点赞、一级回复、举报、图片预览、管理模式；无 Supabase 环境变量时显示未配置提示 |
 
 **共享组件（`src/components/`）**
@@ -487,14 +504,14 @@ interface TutorProvider {
 - 一个 store，按领域暴露 actions：
   - 答题：`submitAnswer({ questionId, chapterId, userAnswer, source })` → 内部调 `judge`，写 `answerLog`；若错则 `recordWrong`；若 `source==='mistake-retry'` 且对则 `recordRetryCorrect`。返回 `{ correct }`。仅用于自动判分题。
   - 收藏：`toggleFavorite(qid)`、`removeFavorite(qid)`。
-  - 错题：`removeMistake(qid)`、`restoreMistake(qid, record)`、`addManualMistake(qid)`（填空/主观题手动加入，已存在则不重复添加）。
+  - 错题：`removeMistake(qid)`、`restoreMistake(qid, record)`、`addManualMistake(qid)`（填空/主观题手动加入，已存在则不重复添加）、`setMistakeMeta(qid, { reason?, note? })`（仅更新存在的错题；`reason: null` / 空笔记删除字段，笔记 trim 后截断到 200 字符，不改动其他字段）。
   - 填空：`markFillSubmitted(qid)`（记录填空题提交进度，仅 `fill` 有效）。
   - 主观题与填空：`markSubjectiveViewed(qid)`（主观题看答案进度，仅主观题有效）。
   - 章节练习会话：`startPractice(input)` 新建；`setPracticePosition(index, phase?)`、`recordPracticeAttempt(qid, attempt)`、`markPracticeViewed(qid)`、`markPracticeMastered(qid)` 同步进度；`restartPractice()` 重练、`clearPractice()` 清空；`activePractice` 随 persist 持久化并纳入备份。
-  - 错题 / 收藏重练会话：`startRetry(session)` 新建或恢复；`setRetryPosition(index, phase?)`、`recordRetryAttempt(qid, attempt)`、`markRetryViewed(qid)`、`markRetryMastered(qid)` 同步进度；`restartRetry()` 重练、`clearRetry()` 清空；`activeRetry` 随 persist 持久化并纳入备份。
+  - 错题 / 收藏重练与今日复习 / 薄弱章专项会话：`startRetry(session)` 新建或恢复；`setRetryPosition(index, phase?)`、`recordRetryAttempt(qid, attempt)`、`markRetryViewed(qid)`、`markRetryMastered(qid)` 同步进度；`restartRetry()` 重练、`clearRetry()` 清空；`activeRetry` 支持 4 种 `kind` 与可选 `filterKey`，随 persist 持久化并纳入备份。
   - 考试：`startExam(config)` → 调 `assembleExam` 建 `activeExam`；`setExamAnswer(qid, ans)`；`toggleMark(qid)`；`submitExam(examId)` → 自动判分题判分并写 `answerLog`/错题，填空题写 `fillSubmitted` 对照答案且不计分，生成 `ExamRecord`、清空 `activeExam`；`abandonExam()`。
   - 设置：`updateSettings(patch)`（合并并 `normalizeSettings`：每日目标 10/20/30/50、排行榜参与开关、昵称最多 12 字符）；`settings` 随 persist 与备份保存。
-  - 其他：`clearAllData()`（重置为初始态，含清空 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry` 与恢复默认 `settings`）、`importBackup(data)`（兼容 v1–v5 升级）；`subjectiveViewed`/`fillSubmitted`/`activePractice`/`activeRetry`/`settings` 随 persist 持久化。
+  - 其他：`clearAllData()`（重置为初始态，含清空 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry` 与恢复默认 `settings`）、`importBackup(data)`（兼容 v1–v6 升级为 v7）；`subjectiveViewed`/`fillSubmitted`/`activePractice`/`activeRetry`/`settings` 随 persist 持久化。
 - 考试提交的持久化顺序：先生成 record 并写入 `examRecords`，再清 `activeExam`，避免中途失败丢结果。
 - 选择器 hooks：`useChapterStats`、`useOverview`、`useWeakChapters`、`useTopicTop` 封装 `stats` 计算（用 `useMemo` 按 `answerLog`/`mistakes` 引用缓存）。
 
@@ -596,6 +613,14 @@ CopKnowledgeAide/
 - 前端：`/motivation` 路由与导航入口（9 项，移动端 3 列菜单）、`MotivationPage`、`LeaderboardPanel`、`commentsApi` 排行榜客户端与按周缓存；组件/页面测试与 API 客户端测试。
 - 验收：`npm run verify` 全绿；桌面与 360/375/390 宽度无横向溢出；本地 fake 后端与真实 Supabase 部署验证上报/榜单/退出/规则拦截/RLS；重新发布 Qoder Sites；提交 `M6: ...`。
 
+### M7 每日复习 + 错题笔记与原因筛选 + 性能优化（追加，A17 / A18）
+
+- 文档先行：PRD F14/F15、A17/A18 与 A10/A11 口径更新，tech-design 4.4/5.9/6/7/10，AGENTS 持久化 version 7 与复习队列约定。
+- 本地持久化升级 v7：错题记录新增可选 `reason` / `note`，`activeRetry` 支持 `daily-review` / `weak-review` 与 `filterKey`；`migrate` 与备份 v7 兼容 v1–v6。
+- `core/reviewQueue.ts` + 单测：每日 15 题稳定队列（错题 → 薄弱章 → 收藏 → 新题 → 补齐）与薄弱章专项；`mistakeBook` 增加原因枚举与标签常量，`lib/retrySession.ts` 支持 `filterKey`。
+- 前端：新增 `ReviewPage`（`/review`、`/review?mode=weak`，不占导航）；首页今日复习摘要与「只练错题 / 只练收藏 / 只练薄弱章」一键入口；学习报告「只练薄弱章」；`MistakeBookPage` 原因标签 / 笔记展示与行内编辑、章节 + 原因 + 知识点组合筛选；`MistakeRetryPage` 解析筛选参数并记录 `filterKey`；`MotivationPage` 改为独立懒加载 chunk。
+- 验收：`npm run verify` 全绿；页面/存储单测补齐；无头 Chrome 在 1280 / 768 / 390 / 360 视口实点今日复习、薄弱章专项、错题笔记与筛选、一键入口与懒加载；重新发布 Qoder Sites；提交 `M7: ...`。
+
 ## 11. 测试与验收策略
 
 - **单测（Vitest）**：
@@ -603,10 +628,11 @@ CopKnowledgeAide/
   - `assembleExam`：题量不足、单章、全章、名额余数分配、不重复抽题、确定性随机种子、跳过主观题。
   - `examHistory`：仅统计自动判分题、填空单列、忽略主观/未知题、无自动判分题时正确率为 null。
   - `mistakeBook`：入本、累加、streak 1→2 移出、答错归零、非重练答对不改状态、手动移出、填空/主观题手动加入。
+  - `reviewQueue`：空数据生成 15 道新题且同日稳定、错题优先排序、薄弱章与收藏补足、薄弱专项空队列与仅薄弱章出题且错题优先。
   - `stats`：正确率/进度/薄弱判定/知识点 Top 的阈值与口径，填空题提交与主观题看答案进度口径，`dailyActivity` 本地日期聚合与 `typeStats` 题型口径。
-  - `backup`：v6 导出导入（含 settings）、v5 及 v1–v4 兼容升级、settings 结构校验与非法结构拒绝。
+  - `backup`：v7 导出导入（含错题原因与笔记、settings、daily-review / weak-review 与 filterKey）、v6 及 v1–v5 兼容升级、settings 结构校验与非法结构（含非法原因、超长笔记）拒绝。
   - `motivation`：有效刷题北京时间去重、每日目标回退、连续打卡延续/断档、单日 100 与周 700 封顶、上报载荷、17 成就解锁与门槛、昵称预检。
-  - `retrySession`：重练会话恢复条件（题型/章节筛选/题序仍在池中/题号合法）与新建、空池返回 null。
+  - `retrySession`：重练会话恢复条件（题型/章节筛选/filterKey/题序仍在池中/题号合法）与新建、空池返回 null。
   - `searchQuestions`：空查询返回空、大小写不敏感匹配题号/题干/知识点/选项、多词 AND 与知识点/章节叠加、仅选项命中排在主字段命中之后、`collectTopics` 按章节聚合与排序。
   - `tutor`：规则版四级提示读取与字段缺失兜底。
   - `content`：题库全量通过 Zod（`validate:bank` 同源）。
@@ -620,11 +646,15 @@ CopKnowledgeAide/
   - `App`：题库按需加载后渲染首页空状态与继续练习入口。
   - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口。
   - `CommentsPage`：加载/空状态/错误重试、今日与精选 tab、发帖预检与提交、回复与点赞调用、图片预览与移除、举报确认、管理员密钥进入/退出；1280px 与 375px 无横向溢出（窄屏双栏转单列）。
-  - `MotivationPage`：打卡/成就/目标切换、未配置排行榜降级、开启上榜与昵称校验/规则拦截、已开启自动同步、退出删除确认与设置持久化（当前共 138 条测试 / 25 个测试文件）。
+  - `MotivationPage`：打卡/成就/目标切换、未配置排行榜降级、开启上榜与昵称校验/规则拦截、已开启自动同步、退出删除确认与设置持久化。
+  - `HomePage`：今日复习摘要与一键专项入口（无数据置灰、有数据正确跳转）。
+  - `ReviewPage`：今日复习生成/开始/当天恢复、薄弱章专项空状态与仅薄弱章出题。
+  - `MistakeBookPage`：原因标签与笔记展示、章节 / 原因 / 知识点组合筛选、空筛选重置、行内编辑原因与笔记、按筛选开始重练传递 URL 参数。
+  - `useAppStore`：`setMistakeMeta` 设置 / 清空 / 超长截断 / 不存在错题不生效。
   - `PracticePage`：章节练习离开后恢复题号与作答、重新设置清空会话。
-  - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话。
+  - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话、按错误原因筛选并记录 `filterKey`。
   - `QuestionSearchPage`：输入关键词搜索并展示结果、点击进入单题练习、返回后保留搜索条件；无匹配展示空状态并可清空筛选。
-  - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现。
+  - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现（当前共 157 条测试 / 30 个测试文件）。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
 - **构建**：`npm run build` 成功，检查 `dist/` 体积合理（目标首包 JS gzip < 300KB，评论页与 KaTeX 按需加载），本地 `npm run preview` 可运行。
@@ -687,3 +717,4 @@ CopKnowledgeAide/
 15. 评论区加载与交互优化：首屏 `GET /config` 与 `POST /maintenance` 改为并行（配置失败不阻塞 feed）；`commentsApi` 增加内存态当日 feed 与管理开关缓存（按北京时间日期校验，跨日即失效，不落盘），切回评论区先直接展示当日缓存并在后台静默刷新，刷新失败保留缓存并提示；点赞改为乐观更新并同步缓存（失败回滚到原状态并提示），回复发布后使用服务端返回的 `replyId` 即时追加并关闭输入框；`silent` 刷新不再调用维护接口（写操作后端已先执行维护），避免点赞 / 回复 / 删除后额外等待。
 16. 移动端响应式适配（M5）：`AppShell` 顶部导航在 `<lg` 折叠为汉堡菜单（3 列 9 入口、点击/切路由/Esc 收起），主容器与页头内边距随屏宽收缩；首页、章节列表 / 练习、题目搜索、模拟考试与结果、错题本、收藏、学习报告、关于页的网格改为手机单列 / 两列、平板两列 / 四列、桌面保持原布局；评论区与模拟考试双栏在 `<lg` 改为单列；宽表格（结果页章节表、报告章节表与知识点表）在卡片内横向滚动；键盘快捷键提示在 `<sm` 隐藏；确认弹窗小屏自适应高度；`<640px` 表单控件 16px 字号与 Markdown 表格滚动；桌面 ≥1280px 布局保持不变。已在无头 Chrome 以 390×844 / 375×800 / 360×800 / 768×1024 / 1280×900 视口实测主要页面无横向溢出与导航折叠菜单、练习作答、模拟考试与结果、报告表格滚动、评论区单列布局，并新增 `AppShell` 移动端菜单组件测试。
 17. 本地持久化 version 6（`settings` 增加每日目标、排行榜参与开关与昵称，兼容旧版迁移与 v1–v5 备份导入）；`core/motivation.ts` 纯派生每日有效刷题、每日目标、连续打卡、近 7 天、周积分与 17 个成就徽章；新增 `/motivation` 页面（`MotivationPage` + `LeaderboardPanel`）与顶部导航第 9 个入口「刷题激励」（移动端 3 列菜单）；可选匿名周榜接入 `comments-api`（`/leaderboard`、`/leaderboard/report`、`/leaderboard/me`）与 `leaderboard_entries` 迁移，复用 Origin 白名单、限频、设备哈希与共享昵称规则审核；`runMaintenance` 清理旧周数据；线上已验证排行榜接口、规则拦截、积分单调、退出删除与 RLS 拒绝匿名直连。
+18. 本地持久化 version 7（错题记录新增可选 `reason` / `note`，`activeRetry` 支持 `daily-review` / `weak-review` 与 `filterKey`，备份 v7 兼容 v1–v6）；`core/reviewQueue.ts` 实现每日 15 题稳定复习队列与薄弱章专项；新增 `/review`（今日复习 / `?mode=weak` 薄弱章专项，不占导航）、首页今日复习卡与一键专项、学习报告「只练薄弱章」；错题本支持原因标签、≤200 字笔记行内编辑与章节 / 原因 / 知识点组合筛选，筛选参数传入 `/mistakes/retry`；`MotivationPage` 改为独立懒加载 chunk（主包 JS gzip 265.22 kB，激励页 chunk gzip 7.63 kB），测试共 157 条 / 30 个文件全绿。

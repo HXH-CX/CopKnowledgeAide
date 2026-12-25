@@ -5,13 +5,20 @@ import { BACKUP_VERSION, buildBackup, parseBackup, serializeBackup } from './bac
 const DEFAULT_SETTINGS = { dailyGoal: 20, leaderboardOptIn: false, leaderboardNickname: '' } as const;
 
 const sample: PersistedState = {
-  version: 6,
+  version: 7,
   answerLog: [
     { questionId: 'ch1-001', chapterId: 1, correct: true, source: 'practice', ts: 1700000000000 },
     { questionId: 'ch2-001', chapterId: 2, correct: false, source: 'exam', ts: 1700000001000 },
   ],
   mistakes: {
-    'ch2-001': { wrongCount: 2, streak: 1, firstWrongAt: 1700000001000, lastWrongAt: 1700000002000 },
+    'ch2-001': {
+      wrongCount: 2,
+      streak: 1,
+      firstWrongAt: 1700000001000,
+      lastWrongAt: 1700000002000,
+      reason: 'calculate',
+      note: '补码加法忘记进位',
+    },
     'ch2-061': { wrongCount: 0, streak: 0, firstWrongAt: 1700000003000, lastWrongAt: 1700000003000, manual: true },
   },
   favorites: ['ch1-001', 'ch2-061'],
@@ -72,18 +79,31 @@ const sample: PersistedState = {
   settings: { dailyGoal: 30, leaderboardOptIn: true, leaderboardNickname: '小明' },
 };
 
+const mistakesWithoutMeta = {
+  'ch2-001': { wrongCount: 2, streak: 1, firstWrongAt: 1700000001000, lastWrongAt: 1700000002000 },
+  'ch2-061': { wrongCount: 0, streak: 0, firstWrongAt: 1700000003000, lastWrongAt: 1700000003000, manual: true },
+} as const;
+
+function legacyBackup(version: number): Record<string, unknown> {
+  const copy = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
+  copy.version = version;
+  copy.mistakes = mistakesWithoutMeta;
+  if (version <= 5) copy.settings = {};
+  return copy;
+}
+
 describe('backup', () => {
-  it('导出再导入可完整还原学习数据', () => {
+  it('导出再导入可完整还原学习数据（含错题原因与笔记）', () => {
     const text = serializeBackup(sample);
     expect(parseBackup(text)).toEqual(sample);
     expect(buildBackup(sample)).toEqual(sample);
     expect(JSON.parse(text).version).toBe(BACKUP_VERSION);
-    expect(BACKUP_VERSION).toBe(6);
+    expect(BACKUP_VERSION).toBe(7);
   });
 
   it('接受空的学习数据', () => {
     const empty: PersistedState = {
-      version: 6,
+      version: 7,
       answerLog: [],
       mistakes: {},
       favorites: [],
@@ -98,55 +118,85 @@ describe('backup', () => {
     expect(parseBackup(serializeBackup(empty))).toEqual(empty);
   });
 
-  it('兼容导入 v5 备份：升级为 v6 并补默认激励设置', () => {
-    const v5 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
-    v5.version = 5;
-    v5.settings = {};
-    const parsed = parseBackup(JSON.stringify(v5));
+  it('支持 v7 的今日复习 / 薄弱章专项会话与 filterKey', () => {
+    const reviewState: PersistedState = {
+      ...sample,
+      activeRetry: {
+        kind: 'daily-review',
+        chapterId: null,
+        filterKey: '2026-12-25',
+        questionIds: ['ch1-001', 'ch2-001'],
+        index: 0,
+        phase: 'running',
+        attempts: {},
+        viewedIds: {},
+        selfMastered: {},
+        startedAt: 1700000004800,
+        updatedAt: 1700000004900,
+      },
+    };
+    expect(parseBackup(serializeBackup(reviewState))).toEqual(reviewState);
+    const weakState: PersistedState = {
+      ...reviewState,
+      activeRetry: { ...reviewState.activeRetry!, kind: 'weak-review', filterKey: 'weak' },
+    };
+    expect(parseBackup(serializeBackup(weakState))).toEqual(weakState);
+  });
+
+  it('兼容导入 v6 备份：升级为 v7 并保留设置与旧错题', () => {
+    const v6 = legacyBackup(6);
+    const parsed = parseBackup(JSON.stringify(v6));
     expect(parsed).toEqual({
       ...sample,
+      mistakes: mistakesWithoutMeta,
+      settings: sample.settings,
+    });
+  });
+
+  it('兼容导入 v5 备份：升级为 v7 并补默认激励设置', () => {
+    const parsed = parseBackup(JSON.stringify(legacyBackup(5)));
+    expect(parsed).toEqual({
+      ...sample,
+      mistakes: mistakesWithoutMeta,
       settings: DEFAULT_SETTINGS,
     });
   });
 
-  it('兼容导入 v4 备份：升级为 v6 并补空的进行中重练', () => {
-    const v4 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
+  it('兼容导入 v4 备份：升级为 v7 并补空的进行中重练', () => {
+    const v4 = legacyBackup(4);
     delete v4.activeRetry;
-    v4.version = 4;
-    v4.settings = {};
     const parsed = parseBackup(JSON.stringify(v4));
     expect(parsed).toEqual({
       ...sample,
+      mistakes: mistakesWithoutMeta,
       activeRetry: null,
       settings: DEFAULT_SETTINGS,
     });
   });
 
-  it('兼容导入 v3 备份：升级为 v6 并补空的进行中练习与重练', () => {
-    const v3 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
+  it('兼容导入 v3 备份：升级为 v7 并补空的进行中练习与重练', () => {
+    const v3 = legacyBackup(3);
     delete v3.activePractice;
     delete v3.activeRetry;
-    v3.version = 3;
-    v3.settings = {};
     const parsed = parseBackup(JSON.stringify(v3));
     expect(parsed).toEqual({
       ...sample,
+      mistakes: mistakesWithoutMeta,
       activePractice: null,
       activeRetry: null,
       settings: DEFAULT_SETTINGS,
     });
   });
 
-  it('兼容导入 v2 备份：升级为 v6 并补空的填空对照、进行中练习与重练', () => {
-    const v2 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
+  it('兼容导入 v2 备份：升级为 v7 并补空的填空对照、进行中练习与重练', () => {
+    const v2 = legacyBackup(2);
     delete v2.fillSubmitted;
     delete v2.activePractice;
     delete v2.activeRetry;
-    v2.version = 2;
-    v2.settings = {};
     const parsed = parseBackup(JSON.stringify(v2));
     expect(parsed).toEqual({
       ...sample,
+      mistakes: mistakesWithoutMeta,
       fillSubmitted: {},
       activePractice: null,
       activeRetry: null,
@@ -154,7 +204,7 @@ describe('backup', () => {
     });
   });
 
-  it('兼容导入 v1 备份：升级为 v6 并补空的主观题、填空、进行中练习与重练记录', () => {
+  it('兼容导入 v1 备份：升级为 v7 并补空的主观题、填空、进行中练习与重练记录', () => {
     const v1 = {
       version: 1,
       answerLog: [{ questionId: 'ch1-001', chapterId: 1, correct: true, source: 'practice', ts: 1 }],
@@ -166,7 +216,7 @@ describe('backup', () => {
     };
     const parsed = parseBackup(JSON.stringify(v1));
     expect(parsed).toEqual({
-      version: 6,
+      version: 7,
       answerLog: v1.answerLog,
       mistakes: v1.mistakes,
       favorites: v1.favorites,
@@ -227,6 +277,22 @@ describe('backup', () => {
         JSON.stringify({
           ...base,
           activeRetry: { ...(base.activeRetry as Record<string, unknown>), kind: 'practice' },
+        }),
+      ),
+    ).toThrow('数据结构不符合备份格式');
+    expect(() =>
+      parseBackup(
+        JSON.stringify({
+          ...base,
+          mistakes: { 'ch2-001': { ...sample.mistakes['ch2-001'], reason: 'lazy' } },
+        }),
+      ),
+    ).toThrow('数据结构不符合备份格式');
+    expect(() =>
+      parseBackup(
+        JSON.stringify({
+          ...base,
+          mistakes: { 'ch2-001': { ...sample.mistakes['ch2-001'], note: 'x'.repeat(201) } },
         }),
       ),
     ).toThrow('数据结构不符合备份格式');

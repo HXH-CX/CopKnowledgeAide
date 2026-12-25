@@ -4,6 +4,7 @@ interface ResolveRetryInput {
   existing: ActiveRetrySession | null;
   kind: RetryKind;
   chapterId: number | null;
+  filterKey?: string | null;
   questionIds: readonly string[];
   now?: number;
 }
@@ -12,6 +13,7 @@ export function resolveRetrySession({
   existing,
   kind,
   chapterId,
+  filterKey = null,
   questionIds,
   now = Date.now(),
 }: ResolveRetryInput): ActiveRetrySession | null {
@@ -21,6 +23,7 @@ export function resolveRetrySession({
     existing &&
     existing.kind === kind &&
     existing.chapterId === chapterId &&
+    (existing.filterKey ?? null) === filterKey &&
     existing.questionIds.length > 0 &&
     existing.questionIds.every((id) => pool.has(id)) &&
     existing.index >= 0 &&
@@ -31,6 +34,7 @@ export function resolveRetrySession({
   return {
     kind,
     chapterId,
+    ...(filterKey ? { filterKey } : {}),
     questionIds: [...questionIds],
     index: 0,
     phase: 'running',

@@ -1,6 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpenCheck, CheckCircle2, Clock, Heart, ListChecks, Target, XCircle } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpenCheck,
+  CalendarCheck,
+  CheckCircle2,
+  Clock,
+  Heart,
+  ListChecks,
+  Target,
+  XCircle,
+} from 'lucide-react';
 import { CHAPTERS, getChapterById } from '../content/chapters';
 import { getQuestionsByChapter, getQuestionById, QUESTIONS } from '../content';
 import { TYPE_LABELS } from '../content/labels';
@@ -12,6 +22,7 @@ import {
   WEAK_ACCURACY_THRESHOLD,
   WEAK_MIN_ATTEMPTS,
 } from '../core/stats';
+import { DAILY_REVIEW_SIZE, buildReviewQueue } from '../core/reviewQueue';
 import { formatPercent } from '../lib/format';
 import { useAppStore } from '../store/useAppStore';
 import { Badge } from '../components/Badge';
@@ -30,6 +41,7 @@ export function HomePage() {
   );
   const stats = useMemo(() => overview(source, QUESTIONS), [source]);
   const weak = useMemo(() => weakChapters(source, QUESTIONS), [source]);
+  const reviewQueue = useMemo(() => buildReviewQueue(source, QUESTIONS), [source]);
   const recent = useMemo(
     () => latestPractice({ answerLog, subjectiveViewed, fillSubmitted }, QUESTIONS),
     [answerLog, subjectiveViewed, fillSubmitted],
@@ -157,6 +169,61 @@ export function HomePage() {
             </Link>
           )}
         </div>
+      </section>
+
+      <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-btn bg-primary-soft text-primary">
+              <CalendarCheck size={22} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[17px] font-semibold">今日复习</h2>
+                <Badge>{reviewQueue.day}</Badge>
+              </div>
+              <p className="mt-1 text-sm text-ink-secondary">
+                按「错题巩固 → 薄弱章节 → 收藏回看 → 待练新题」生成 {reviewQueue.items.length} 题稳定清单（最多{' '}
+                {DAILY_REVIEW_SIZE} 题），同一天顺序不变，复习结果正常计入答题记录、错题本与今日打卡。
+              </p>
+              <p className="mt-1 text-xs text-ink-secondary">
+                错题巩固 {reviewQueue.counts.mistake} · 薄弱章节 {reviewQueue.counts.weak} · 收藏回看 {reviewQueue.counts.favorite} · 待练新题{' '}
+                {reviewQueue.counts.new}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/review"
+            className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 sm:w-auto"
+          >
+            查看今日复习
+            <ArrowRight size={15} />
+          </Link>
+        </div>
+      </section>
+
+      <section className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <QuickPracticeCard
+          to="/mistakes/retry"
+          available={stats.mistakeCount > 0}
+          icon={<XCircle size={18} className="text-warning" />}
+          title="只练错题"
+          description={stats.mistakeCount > 0 ? `错题本中的 ${stats.mistakeCount} 题，随机顺序集中重练` : '错题本暂无题目'}
+        />
+        <QuickPracticeCard
+          to="/favorites/retry"
+          available={stats.favoriteCount > 0}
+          icon={<Heart size={18} className="text-primary" />}
+          title="只练收藏"
+          description={stats.favoriteCount > 0 ? `收藏夹中的 ${stats.favoriteCount} 题，集中回刷` : '还没有收藏题目'}
+        />
+        <QuickPracticeCard
+          to="/review?mode=weak"
+          available={weak.length > 0}
+          icon={<Target size={18} className="text-primary" />}
+          title="只练薄弱章"
+          description={weak.length > 0 ? `当前 ${weak.length} 个薄弱章节，错题优先集中补短板` : '暂无薄弱章节'}
+        />
       </section>
 
       <section>
@@ -305,5 +372,51 @@ export function HomePage() {
         </div>
       </section>
     </div>
+  );
+}
+
+function QuickPracticeCard({
+  to,
+  available,
+  icon,
+  title,
+  description,
+}: {
+  to: string;
+  available: boolean;
+  icon: ReactNode;
+  title: string;
+  description: string;
+}) {
+  if (!available) {
+    return (
+      <div
+        aria-disabled="true"
+        className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 opacity-60 shadow-card"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-btn bg-bg">{icon}</span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold">{title}</h3>
+            <p className="mt-0.5 text-xs text-ink-secondary">{description}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Link
+      to={to}
+      className="group flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-primary"
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-btn bg-bg">{icon}</span>
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold group-hover:text-primary">{title}</h3>
+          <p className="mt-0.5 text-xs text-ink-secondary">{description}</p>
+        </div>
+      </div>
+      <ArrowRight size={15} className="shrink-0 text-ink-secondary group-hover:text-primary" />
+    </Link>
   );
 }

@@ -311,12 +311,20 @@ export function ReportPage() {
           </section>
 
           <section className="mt-6">
-            <div className="mb-4">
-              <h2 className="text-lg font-semibold">薄弱章节</h2>
-              <p className="mt-1 text-sm text-ink-secondary">
-                自动判分题章节作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%
-                时判定为薄弱章节，点击「去加练」直接进入该章练习。
-              </p>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+              <div>
+                <h2 className="text-lg font-semibold">薄弱章节</h2>
+                <p className="mt-1 text-sm text-ink-secondary">
+                  自动判分题章节作答次数 ≥ {WEAK_MIN_ATTEMPTS} 且正确率低于 {Math.round(WEAK_ACCURACY_THRESHOLD * 100)}%
+                  时判定为薄弱章节，点击「去加练」直接进入该章练习。
+                </p>
+              </div>
+              {report.weak.length > 0 && (
+                <Link to="/review?mode=weak" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+                  只练薄弱章
+                  <ArrowRight size={15} />
+                </Link>
+              )}
             </div>
             {report.weak.length > 0 ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">

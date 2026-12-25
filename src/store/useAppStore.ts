@@ -5,10 +5,12 @@ import { isFillType, isManualMistakeType, isSubjectiveType, type QuestionType } 
 import { assembleExam } from '../core/assembleExam';
 import { judge, type UserAnswer } from '../core/grading';
 import {
+  MISTAKE_NOTE_MAX,
   addManualMistake as addManualMistakeToMap,
   recordRetryCorrect,
   recordWrong,
   removeMistake as removeMistakeFromMap,
+  type MistakeReason,
 } from '../core/mistakeBook';
 import { DAILY_GOAL_OPTIONS, DEFAULT_DAILY_GOAL, type DailyGoal } from '../core/motivation';
 import { createId } from '../lib/id';
@@ -29,6 +31,8 @@ export interface MistakeEntry {
   firstWrongAt: number;
   lastWrongAt: number;
   manual?: boolean;
+  reason?: MistakeReason;
+  note?: string;
 }
 
 export interface ExamSession {
@@ -81,11 +85,12 @@ export interface ActivePracticeSession extends SessionProgress {
   updatedAt: number;
 }
 
-export type RetryKind = 'mistake-retry' | 'favorite-retry';
+export type RetryKind = 'mistake-retry' | 'favorite-retry' | 'daily-review' | 'weak-review';
 
 export interface ActiveRetrySession extends SessionProgress {
   kind: RetryKind;
   chapterId: number | null;
+  filterKey?: string;
   questionIds: string[];
   startedAt: number;
   updatedAt: number;
@@ -117,7 +122,7 @@ export function normalizeSettings(raw: unknown): AppSettings {
 }
 
 export interface PersistedState {
-  version: 6;
+  version: 7;
   answerLog: AnswerLogEntry[];
   mistakes: Record<string, MistakeEntry>;
   favorites: string[];
@@ -130,7 +135,7 @@ export interface PersistedState {
   settings: AppSettings;
 }
 
-export const PERSIST_VERSION = 6;
+export const PERSIST_VERSION = 7;
 export const ANSWER_LOG_LIMIT = 5000;
 
 interface StartExamInput {
@@ -165,6 +170,7 @@ interface AppStore extends PersistedState {
   removeMistake: (questionId: string) => void;
   restoreMistake: (questionId: string, record: MistakeEntry) => void;
   addManualMistake: (questionId: string) => void;
+  setMistakeMeta: (questionId: string, meta: { reason?: MistakeReason | null; note?: string | null }) => void;
   markSubjectiveViewed: (questionId: string) => void;
   markFillSubmitted: (questionId: string) => void;
   startPractice: (input: StartPracticeInput) => void;
@@ -193,7 +199,7 @@ interface AppStore extends PersistedState {
 
 function initialState(): PersistedState {
   return {
-    version: 6,
+    version: 7,
     answerLog: [],
     mistakes: {},
     favorites: [],
@@ -269,6 +275,25 @@ export const useAppStore = create<AppStore>()(
         set((state) => ({
           mistakes: addManualMistakeToMap(state.mistakes, questionId, Date.now()),
         }));
+      },
+      setMistakeMeta: (questionId, meta) => {
+        set((state) => {
+          const existing = state.mistakes[questionId];
+          if (!existing) return {};
+          const next = { ...existing };
+          if (meta.reason !== undefined) {
+            if (meta.reason === null) delete next.reason;
+            else next.reason = meta.reason;
+          }
+          if (meta.note !== undefined) {
+            const text = typeof meta.note === 'string'
+              ? Array.from(meta.note.trim()).slice(0, MISTAKE_NOTE_MAX).join('')
+              : '';
+            if (text) next.note = text;
+            else delete next.note;
+          }
+          return { mistakes: { ...state.mistakes, [questionId]: next } };
+        });
       },
       markSubjectiveViewed: (questionId) => {
         const question = getQuestionById(questionId);
@@ -573,7 +598,7 @@ export const useAppStore = create<AppStore>()(
         set((state) => ({ settings: normalizeSettings({ ...state.settings, ...patch }) }));
       },
       importBackup: (data) => {
-        set({ ...initialState(), ...data, version: 6, settings: normalizeSettings(data.settings) });
+        set({ ...initialState(), ...data, version: 7, settings: normalizeSettings(data.settings) });
       },
     }),
     {
@@ -584,7 +609,7 @@ export const useAppStore = create<AppStore>()(
         const state = (persistedState ?? {}) as Partial<Omit<AppStore, 'version'>>;
         return {
           ...state,
-          version: 6,
+          version: 7,
           subjectiveViewed: version < 2 ? {} : (state.subjectiveViewed ?? {}),
           fillSubmitted: state.fillSubmitted ?? {},
           activePractice: state.activePractice ?? null,

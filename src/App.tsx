@@ -16,10 +16,22 @@ import { MistakeRetryPage } from './pages/MistakeRetryPage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { FavoriteRetryPage } from './pages/FavoriteRetryPage';
 import { ReportPage } from './pages/ReportPage';
-import { MotivationPage } from './pages/MotivationPage';
+import { ReviewPage } from './pages/ReviewPage';
 import { AboutPage } from './pages/AboutPage';
 
 const CommentsPage = lazy(() => import('./pages/CommentsPage'));
+const MotivationPage = lazy(() =>
+  import('./pages/MotivationPage').then((module) => ({ default: module.MotivationPage })),
+);
+
+function LazyFallback({ label }: { label: string }) {
+  return (
+    <div className="flex min-h-[280px] items-center justify-center gap-2 rounded-card border border-line bg-surface text-sm text-ink-secondary shadow-card">
+      <Loader2 size={18} className="animate-spin text-primary" />
+      {label}
+    </div>
+  );
+}
 
 function resolvePracticeChapter(pathname: string): number | null {
   const match = matchPath('/practice/:chapterId', pathname);
@@ -93,21 +105,22 @@ export function App() {
             <Route path="/favorites" element={<FavoritesPage />} />
             <Route path="/favorites/retry" element={<FavoriteRetryPage />} />
             <Route path="/report" element={<ReportPage />} />
-            <Route path="/motivation" element={<MotivationPage />} />
+            <Route path="/review" element={<ReviewPage />} />
+            <Route
+              path="/motivation"
+              element={
+                <Suspense fallback={<LazyFallback label="正在加载刷题激励…" />}>
+                  <MotivationPage />
+                </Suspense>
+              }
+            />
             <Route path="/about" element={<AboutPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
           <Route
             path="/comments"
             element={
-              <Suspense
-                fallback={
-                  <div className="flex min-h-[280px] items-center justify-center gap-2 rounded-card border border-line bg-surface text-sm text-ink-secondary shadow-card">
-                    <Loader2 size={18} className="animate-spin text-primary" />
-                    正在加载评论区…
-                  </div>
-                }
-              >
+              <Suspense fallback={<LazyFallback label="正在加载评论区…" />}>
                 <CommentsPage />
               </Suspense>
             }

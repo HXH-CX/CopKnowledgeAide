@@ -55,7 +55,7 @@ const EMPTY_BOARD: LeaderboardData = {
 
 function resetStore(overrides: Partial<Parameters<typeof useAppStore.setState>[0]> = {}) {
   useAppStore.setState({
-    version: 6,
+    version: 7,
     answerLog: [],
     mistakes: {},
     favorites: [],

@@ -9,7 +9,7 @@ import { MistakeRetryPage } from './MistakeRetryPage';
 
 function resetStore() {
   useAppStore.setState({
-    version: 6,
+    version: 7,
     answerLog: [],
     mistakes: {},
     favorites: [],
@@ -23,9 +23,9 @@ function resetStore() {
   });
 }
 
-function renderRetry() {
+function renderRetry(path = '/mistakes/retry') {
   return render(
-    <MemoryRouter initialEntries={['/mistakes/retry']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/mistakes/retry" element={<MistakeRetryPage />} />
         <Route path="/mistakes" element={<div>错题本列表页</div>} />
@@ -114,6 +114,26 @@ describe('MistakeRetryPage', () => {
         kind: 'mistake-retry',
         questionIds: ['ch1-001'],
         index: 0,
+      });
+    });
+  });
+
+  it('按错误原因筛选错题重练范围并记录 filterKey', async () => {
+    useAppStore.setState({
+      mistakes: {
+        'ch1-001': { ...mistakeRecord, reason: 'calculate' },
+        'ch1-002': { ...mistakeRecord, reason: 'concept' },
+      },
+    });
+
+    const view = renderRetry('/mistakes/retry?reason=calculate');
+    expect(view.container.textContent).toContain('第 1 / 1 题');
+    await waitFor(() => {
+      expect(useAppStore.getState().activeRetry).toMatchObject({
+        kind: 'mistake-retry',
+        chapterId: null,
+        filterKey: 'r:calculate',
+        questionIds: ['ch1-001'],
       });
     });
   });

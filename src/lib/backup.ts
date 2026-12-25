@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { MISTAKE_NOTE_MAX, MISTAKE_REASON_VALUES } from '../core/mistakeBook';
 import { DEFAULT_SETTINGS, type PersistedState } from '../store/useAppStore';
 
-export const BACKUP_VERSION = 6;
+export const BACKUP_VERSION = 7;
 
 const settingsSchema = z
   .object({
@@ -30,6 +31,18 @@ const mistakeEntryV2Schema = z
     firstWrongAt: z.number().int().nonnegative(),
     lastWrongAt: z.number().int().nonnegative(),
     manual: z.boolean().optional(),
+  })
+  .strict();
+
+const mistakeEntryV3Schema = z
+  .object({
+    wrongCount: z.number().int().nonnegative(),
+    streak: z.union([z.literal(0), z.literal(1)]),
+    firstWrongAt: z.number().int().nonnegative(),
+    lastWrongAt: z.number().int().nonnegative(),
+    manual: z.boolean().optional(),
+    reason: z.enum(MISTAKE_REASON_VALUES).optional(),
+    note: z.string().min(1).max(MISTAKE_NOTE_MAX).optional(),
   })
   .strict();
 
@@ -119,9 +132,41 @@ const activeRetrySchema = z
   })
   .strict();
 
-const backupV6Schema = z
+const activeRetrySchemaV7 = z
+  .object({
+    kind: z.enum(['mistake-retry', 'favorite-retry', 'daily-review', 'weak-review']),
+    chapterId: z.number().int().min(1).max(8).nullable(),
+    filterKey: z.string().max(80).optional(),
+    questionIds: z.array(z.string().min(1)).min(1),
+    index: z.number().int().nonnegative(),
+    phase: z.enum(['running', 'summary']),
+    attempts: z.record(z.string(), practiceAttemptSchema),
+    viewedIds: z.record(z.string(), z.boolean()),
+    selfMastered: z.record(z.string(), z.boolean()),
+    startedAt: z.number().int().nonnegative(),
+    updatedAt: z.number().int().nonnegative(),
+  })
+  .strict();
+
+const backupV7Schema = z
   .object({
     version: z.literal(BACKUP_VERSION),
+    answerLog: z.array(answerLogEntrySchema),
+    mistakes: z.record(z.string(), mistakeEntryV3Schema),
+    favorites: z.array(z.string().min(1)),
+    subjectiveViewed: z.record(z.string(), z.number().int().nonnegative()),
+    fillSubmitted: z.record(z.string(), z.number().int().nonnegative()),
+    activePractice: activePracticeSchema.nullable(),
+    activeRetry: activeRetrySchemaV7.nullable(),
+    activeExam: examSessionSchema.nullable(),
+    examRecords: z.array(examRecordSchema),
+    settings: settingsSchema,
+  })
+  .strict();
+
+const backupV6Schema = z
+  .object({
+    version: z.literal(6),
     answerLog: z.array(answerLogEntrySchema),
     mistakes: z.record(z.string(), mistakeEntryV2Schema),
     favorites: z.array(z.string().min(1)),
@@ -232,9 +277,26 @@ export function parseBackup(text: string): PersistedState {
   } catch {
     throw new Error('文件不是有效的 JSON');
   }
-  const current = backupV6Schema.safeParse(raw);
+  const current = backupV7Schema.safeParse(raw);
   if (current.success) {
     const data = current.data;
+    return {
+      version: BACKUP_VERSION,
+      answerLog: data.answerLog,
+      mistakes: data.mistakes,
+      favorites: data.favorites,
+      subjectiveViewed: data.subjectiveViewed,
+      fillSubmitted: data.fillSubmitted,
+      activePractice: data.activePractice,
+      activeRetry: data.activeRetry,
+      activeExam: data.activeExam,
+      examRecords: data.examRecords,
+      settings: data.settings,
+    };
+  }
+  const v6 = backupV6Schema.safeParse(raw);
+  if (v6.success) {
+    const data = v6.data;
     return {
       version: BACKUP_VERSION,
       answerLog: data.answerLog,

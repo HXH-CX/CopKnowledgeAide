@@ -3,7 +3,7 @@
 本文件是 AI 编码代理在本仓库工作的行为准则。开始任何编码前，先读 `docs/` 下三份文档：
 
 - `docs/research.md` — 需求研究（定位、范围、竞品）
-- `docs/PRD.md` — 产品需求文档（功能、页面、验收标准 A1–A16）
+- `docs/PRD.md` — 产品需求文档（功能、页面、验收标准 A1–A18）
 - `docs/tech-design.md` — 技术设计（架构、数据模型、算法、里程碑）
 
 文档与代码冲突时以文档为准；需要变更设计时先改文档并告知用户，再改代码。
@@ -13,9 +13,10 @@
 - 定位：计算机组成原理（白中英/戴志涛·科学出版社 第六版，第 1–8 章）期末复习刷题 Web 应用。
 - 形态：静态前端 SPA（桌面端优先 ≥1280px，并响应式适配手机 / 平板 ≥360px；中文界面，无登录、无学习数据云同步）+ 匿名评论区与可选的每周匿名排行榜 Supabase 后端（Postgres + 私有 Storage + Edge Function，仅存评论区内容与排行榜匿名条目）。
 - 技术栈：React 18 + Vite + TypeScript + Tailwind CSS + React Router（HashRouter）+ Zustand（persist）+ react-markdown/KaTeX + Zod + Vitest；评论区后端使用 Supabase Free（`supabase/functions/comments-api` + `supabase/migrations`）。
-- 数据：学习数据与本地设置存浏览器 localStorage（key `copknow:v1`，v6 含 `settings`：每日目标、排行榜参与开关与昵称）；题库是打包进前端的 JSON（`src/content/bank/ch1..8.json`）；评论区数据与每周排行榜条目存 Supabase（RLS 开启，浏览器只经 Edge Function 访问）；匿名设备标识存 `localStorage` 键 `copknow:comments-device`。
+- 数据：学习数据与本地设置存浏览器 localStorage（key `copknow:v1`，v7 含错题 `reason`/`note`、`activeRetry.filterKey` 与 `settings`：每日目标、排行榜参与开关与昵称）；题库是打包进前端的 JSON（`src/content/bank/ch1..8.json`）；评论区数据与每周排行榜条目存 Supabase（RLS 开启，浏览器只经 Edge Function 访问）；匿名设备标识存 `localStorage` 键 `copknow:comments-device`。
 - 智能体助手：讲题为规则版（`core/tutor.ts` 的 `RuleTutorProvider`）；评论区内置规则审核智能体（`supabase/functions/comments-api/rules.mjs`，前端复用做预检、排行榜昵称也复用同一规则）；均不接真实大模型。
 - 刷题激励：本地打卡/连续天数/17 个成就徽章全部由 `core/motivation.ts` 从本机学习记录实时派生（不新增落盘字段，`settings` 除外）；每周匿名排行榜默认不参与，复用评论 Edge Function 与安全机制（详见 PRD F12/F13）。
+- 复习与错题整理：每日复习队列 / 薄弱章专项由 `core/reviewQueue.ts` 从本机记录实时生成（同日稳定、不落盘题序，仅会话存 `activeRetry`）；错题错误原因与笔记存 `mistakes[questionId].reason/note`（详见 PRD F14/F15）。
 
 ## 2. 常用命令
 
@@ -41,7 +42,7 @@ docs/        三阶段文档（只随设计变更更新）
 raw/         用户提供的原始资料（PPT/真题/作业），只读，禁止修改或删除
 scripts/     validate-bank.mjs 等工具脚本
 src/content/ chapters.ts / schema.ts / index.ts / bank/ch1..8.json
-src/core/    纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor / motivation），不 import React 与 store
+src/core/    纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor / motivation / reviewQueue），不 import React 与 store
 src/store/   Zustand store（useAppStore.ts）与派生选择器
 src/components/ 展示与交互组件（AppShell、QuestionCard、ExplanationPanel、LayeredHint、QuestionRunner 等）
 src/pages/   路由页面组件
@@ -65,13 +66,14 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 - 样式只用 Tailwind 工具类 + 设计令牌（清爽学院风，色值见 tech-design 第 8 节）；不引入第三方 UI 组件库；状态色（绿/红/黄）只用于判分与状态标签。
 - 响应式约定（M5）：移动端优先补 `sm:`/`md:`/`lg:` 类；桌面端 ≥1280px 布局保持不变，双栏（评论区、模拟考试答题卡）与横向导航在 `lg`（1024px）恢复，`<lg` 单列 + 汉堡菜单（3 列 9 个入口）；宽表格用卡片内横向滚动；`<sm` 隐藏键盘快捷键提示、表单控件保持 16px 防 iOS 缩放；触控按钮不低于约 40px 高。
 - 公式与上下标统一用 Markdown + `$...$` / `$$...$$`（KaTeX），题干/解析禁止内嵌原始 HTML；所有渲染走 `MarkdownView`。
-- 持久化：key `copknow:v1`（当前数据结构 `version: 6`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry` 与 `settings`：`dailyGoal`（10/20/30/50，默认 20）、`leaderboardOptIn`（默认 false）、`leaderboardNickname`（≤12 字符））；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1–v5）；`answerLog` 上限 5000 条滚动丢弃最旧。
+- 持久化：key `copknow:v1`（当前数据结构 `version: 7`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry`（4 种 `kind`：`mistake-retry` / `favorite-retry` / `daily-review` / `weak-review`，可选 `filterKey`）、错题可选 `reason`/`note`（纯文本 ≤200 字）与 `settings`：`dailyGoal`（10/20/30/50，默认 20）、`leaderboardOptIn`（默认 false）、`leaderboardNickname`（≤12 字符））；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1–v6）；`answerLog` 上限 5000 条滚动丢弃最旧。
 - 只在系统边界做校验（题库加载、导入数据）；内部调用不写多余防御和 try/catch。
 - 不写解释"代码在做什么"的注释；仅保留必要的一句式说明（如非显然约束、口径定义）。UI 文案用中文。
 - 不添加 PRD 范围外的功能（评论/排行榜以外的后端、账号、原生移动端 App/小程序、拍照搜题、主观题自动批改、真实 LLM、其他社交等）；P1 项只在 M3 工期允许时做。主观题仅保留「显示参考答案 + 手动错题/收藏」形态。
 - 匿名评论区（PRD F11）约定：免登录；每浏览器每天 1 条新帖（设备哈希 + 北京日期唯一约束，客户端 localStorage + 服务端 IP 限频，属软限制）；回复/点赞不占发帖额度但限频；北京时间 00:00 惰性清理，前一日按「赞 + 回复」Top3（同分先发）转精选保留 3 个自然日、最多同时 9 条，保留期可继续点赞/回复；标签限 bug/question/suggestion；一级回复；用户文本一律纯文本渲染，不解析 Markdown/HTML；图片限 PNG/JPEG/WebP、≤1MiB、≤2 张/帖，客户端压缩去 EXIF、服务端严格校验魔数/尺寸/结构/尾部数据，存私有 bucket 经 Function 代理输出；规则审核（服务端强制 + 前端预检）覆盖违法、色情、暴恐、赌博诈骗、毒品、广告隐私、辱骂、刷屏及零宽/分隔变体，拒绝时只返回类别与建议、不回显命中词；3 个不同设备举报自动隐藏；`ADMIN_KEY` 仅服务端 Secret，管理员可隐藏内容恢复/删除；所有非 OPTIONS 接口强制合法 `Origin` 白名单，按 IP 限流（通用 300 次/分与 3000 次/小时、写入 60 次/分与 600 次/小时，过期记录由维护任务清理），站点 `robots.txt` + `noindex` 与接口 `X-Robots-Tag` 禁止爬虫收录；不得放宽这些口径或绕过 RLS/CORS/限频。
 - 评论区服务端错误只返回安全错误码，不记录/回传数据库或 Storage 原始错误、设备标识、IP、管理密钥或签名 URL；GET 不写业务状态，清理通过 `POST /maintenance` 与写操作前执行。
 - 刷题激励与每周匿名排行榜（PRD F12/F13）约定：有效刷题按北京时间自然日去重（自动判分题作答、填空提交、主观题看答案各计 1 道）；每日目标 10/20/30/50 默认 20；成就纯派生不落盘；排行榜默认不参与（`settings.leaderboardOptIn=false`），仅开启后上报 `{ nickname, score, days, streakDays }`；周周期为北京时间周一 00:00 重置；积分每日封顶 100、周上限 700，`score ≤ days × 100` 且 `days ≤ score`；昵称 2–12 字符且复用 `rules.mjs` 的 `validateText`/`moderateContent`（服务端强制、前端预检）；同设备同周积分只升不降（可改昵称）、每设备每天上报 ≤20 次、`DELETE /leaderboard/me` 退出并删除；`leaderboard_entries` 开启 RLS 且仅 `service_role` 可访问，响应永不返回 `device_hash`/`ip_hash`；旧周由维护任务清理（保留当前周与上一周）；不得放宽这些口径或绕过 RLS/Origin 白名单/限频。
+- 每日复习与错题笔记（PRD F14/F15）约定：`/review` 每日 15 题按「错题巩固 → 薄弱章节（≤6）→ 收藏回看（≤3）→ 待练新题 → 稳定随机补齐」去重生成，`/review?mode=weak` 仅在存在薄弱章节时出题且错题优先；题序用北京日期作稳定种子，同一天不变，跨天重算；会话存 `activeRetry`（`kind` 为 `daily-review` / `weak-review`，`filterKey` 为北京日期 / `weak:{北京日期}`），当天刷新恢复；复习答题结果正常计入答题记录、错题本与打卡；`/review` 不新增导航入口，首页快捷入口无数据时置灰。错题原因限定 `concept` / `calculate` / `read` / `memory` / `other`（可选），笔记纯文本 ≤200 字，编辑只经 `setMistakeMeta` 且不改变连对/错误次数/手动标记；错题筛选为章节 + 原因 + 知识点组合，开始重练携带 `chapter` / `reason` / `topic` 参数并写入会话 `filterKey`；`MotivationPage` 保持独立懒加载 chunk，评论与排行榜后端口径不得放宽。
 
 ## 5. 题库与录题规范
 
@@ -94,6 +96,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 | M4 匿名评论区（追加） | Supabase 迁移 + Edge Function（规则审核/图片/限频/维护/管理员）+ `/comments` 页面、导航入口、发帖/回复/点赞/举报/精选/管理模式 | A14 |
 | M5 移动端响应式适配（追加） | 顶部导航折叠菜单；首页/练习/考试/错题本/收藏/报告/搜索/评论区/关于页响应式布局；双栏转单列、宽表格横向滚动、触屏隐藏快捷键提示、小屏表单 16px 字号 | A11（扩展）、A2/A5/A6/A9/A12/A13/A14 移动端宽度 |
 | M6 刷题激励 + 每周匿名排行榜（追加） | 本地持久化 v6 设置、`core/motivation.ts`（每日打卡/连续/成就/周积分）、`/motivation` 页面（打卡与成就 + 排行榜）、`leaderboard_entries` 迁移与 `comments-api` 排行榜接口、维护清理旧周、导航第 9 入口 | A15、A16、A10（v6 备份） |
+| M7 每日复习 + 错题笔记与原因筛选 + 性能优化（追加） | 本地持久化 v7（错题 `reason`/`note`、`activeRetry.filterKey` 与 4 种 kind）、`core/reviewQueue.ts`（每日 15 题稳定队列与薄弱章专项）、`/review` 页面（不占导航）、首页今日复习与一键专项、错题本原因/笔记/组合筛选与重练参数、`MotivationPage` 懒加载 | A17、A18、A10（v7 备份）、A11（扩展） |
 
 - 不跳里程碑、不提前把后续里程碑的代码塞进当前提交。
 - 每个里程碑结束前更新本文件的"当前进度"小节（完成项、提交号、遗留问题）。
