@@ -4,25 +4,23 @@ import { Loader2 } from 'lucide-react';
 import { isBankLoaded, isChapterLoaded, loadAllQuestions, loadChapter } from './content';
 import { AppShell } from './components/AppShell';
 import { HomePage } from './pages/HomePage';
-import { ChapterListPage } from './pages/ChapterListPage';
-import { PracticePage } from './pages/PracticePage';
-import { QuestionSearchPage } from './pages/QuestionSearchPage';
-import { QuestionItemPage } from './pages/QuestionItemPage';
-import { ExamSetupPage } from './pages/ExamSetupPage';
-import { ExamPage } from './pages/ExamPage';
-import { ExamResultPage } from './pages/ExamResultPage';
-import { MistakeBookPage } from './pages/MistakeBookPage';
-import { MistakeRetryPage } from './pages/MistakeRetryPage';
-import { FavoritesPage } from './pages/FavoritesPage';
-import { FavoriteRetryPage } from './pages/FavoriteRetryPage';
-import { ReportPage } from './pages/ReportPage';
-import { ReviewPage } from './pages/ReviewPage';
-import { AboutPage } from './pages/AboutPage';
 
+const ChapterListPage = lazy(() => import('./pages/ChapterListPage').then((module) => ({ default: module.ChapterListPage })));
+const PracticePage = lazy(() => import('./pages/PracticePage').then((module) => ({ default: module.PracticePage })));
+const QuestionSearchPage = lazy(() => import('./pages/QuestionSearchPage').then((module) => ({ default: module.QuestionSearchPage })));
+const QuestionItemPage = lazy(() => import('./pages/QuestionItemPage').then((module) => ({ default: module.QuestionItemPage })));
+const ExamSetupPage = lazy(() => import('./pages/ExamSetupPage').then((module) => ({ default: module.ExamSetupPage })));
+const ExamPage = lazy(() => import('./pages/ExamPage').then((module) => ({ default: module.ExamPage })));
+const ExamResultPage = lazy(() => import('./pages/ExamResultPage').then((module) => ({ default: module.ExamResultPage })));
+const MistakeBookPage = lazy(() => import('./pages/MistakeBookPage').then((module) => ({ default: module.MistakeBookPage })));
+const MistakeRetryPage = lazy(() => import('./pages/MistakeRetryPage').then((module) => ({ default: module.MistakeRetryPage })));
+const FavoritesPage = lazy(() => import('./pages/FavoritesPage').then((module) => ({ default: module.FavoritesPage })));
+const FavoriteRetryPage = lazy(() => import('./pages/FavoriteRetryPage').then((module) => ({ default: module.FavoriteRetryPage })));
+const ReportPage = lazy(() => import('./pages/ReportPage').then((module) => ({ default: module.ReportPage })));
+const ReviewPage = lazy(() => import('./pages/ReviewPage').then((module) => ({ default: module.ReviewPage })));
+const MotivationPage = lazy(() => import('./pages/MotivationPage').then((module) => ({ default: module.MotivationPage })));
+const AboutPage = lazy(() => import('./pages/AboutPage').then((module) => ({ default: module.AboutPage })));
 const CommentsPage = lazy(() => import('./pages/CommentsPage'));
-const MotivationPage = lazy(() =>
-  import('./pages/MotivationPage').then((module) => ({ default: module.MotivationPage })),
-);
 
 function LazyFallback({ label }: { label: string }) {
   return (
@@ -76,14 +74,13 @@ function BankGate() {
     );
   }
   if (!ready) {
-    return (
-      <div className="flex min-h-[280px] items-center justify-center gap-2 rounded-card border border-line bg-surface text-sm text-ink-secondary shadow-card">
-        <Loader2 size={18} className="animate-spin text-primary" />
-        正在加载题库…
-      </div>
-    );
+    return <LazyFallback label="正在加载题库…" />;
   }
-  return <Outlet key={tick} />;
+  return (
+    <Suspense fallback={<LazyFallback label="正在加载页面…" />}>
+      <Outlet key={tick} />
+    </Suspense>
+  );
 }
 
 export function App() {
@@ -106,14 +103,7 @@ export function App() {
             <Route path="/favorites/retry" element={<FavoriteRetryPage />} />
             <Route path="/report" element={<ReportPage />} />
             <Route path="/review" element={<ReviewPage />} />
-            <Route
-              path="/motivation"
-              element={
-                <Suspense fallback={<LazyFallback label="正在加载刷题激励…" />}>
-                  <MotivationPage />
-                </Suspense>
-              }
-            />
+            <Route path="/motivation" element={<MotivationPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
