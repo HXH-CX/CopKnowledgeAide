@@ -222,3 +222,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
   - 验证：`npm run verify` 全通过（validate 562 题 + audit + test 111/111（22 个测试文件）+ build，主 JS gzip 250.68 kB + CommentsPage chunk 17.39 kB）；本地 fake 后端 + 浏览器验证图片在强制 Origin 下加载正常；线上应用迁移并通过 `--use-api --no-verify-jwt` 部署函数，验证无 Origin/非法 Origin 403、合法 Origin 200 与 `x-robots-tag`、`robots.txt` 与线上 `meta robots`、限流表落入记录、带 `crossOrigin` 图片在新后端下正常加载；线上测试数据与 Storage 对象已清理；前端再次发布（actionId `8d6cff28-fd97-477e-b464-d089290d7a02`）。
   - 提交号：`95745b2`（文档/README 同步更新）。
   - 遗留问题：限流配置（300/分、3000/小时、写入 60/分、600/小时）为平衡校园共享 IP 场景的初始值，后续可按实际流量调整；真实密钥管理员流程仍待用户线上确认。
+- 已完成 **评论区加载优化**：首屏 `GET /config` 与 `POST /maintenance` 改为 `Promise.all` 并行（配置失败不阻塞 feed 展示）；`lib/commentsApi.ts` 增加内存态当日 feed 与管理开关缓存（按北京时间日期校验，跨日失效，不落盘），`CommentsPage` 切回时先展示当日缓存并在后台静默刷新（刷新失败保留缓存并提示）。
+  - 验证：`npm run test` 114/114 通过（22 个测试文件，commentsApi 新增缓存跨日/清理用例、CommentsPage 新增缓存直显与配置失败不阻塞用例）；`npm run build` 通过（主 JS gzip 250.68 kB，CommentsPage chunk 17.57 kB）；本地 dev（5173 合法 Origin）实测切回评论区无加载态、直接显示内容并后台刷新（`/config` 与 `/maintenance` 同刻发起）；线上 `https://cop-quiz-f75gxhr5rba.qoder.zone` 验证新构建已生效（`index-VF3fpoNh.js`）、切回评论区即时展示缓存且后台静默刷新、控制台 0 报错；前端重新发布（actionId `5bec1a19-d6a1-46fd-9f43-14763c5630fc`，published=true）。
+  - 提交号：`a03b329`。
+  - 说明：线上首次进入仍需等待云端维护与 feed 请求（跨境网络约数秒）；切回评论区为瞬时展示 + 后台刷新。预览端口 4173 不在线上 Origin 白名单内，本地联调线上后端需用 5173。
