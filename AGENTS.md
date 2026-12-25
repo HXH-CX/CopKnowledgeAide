@@ -42,7 +42,7 @@ docs/        三阶段文档（只随设计变更更新）
 raw/         用户提供的原始资料（PPT/真题/作业），只读，禁止修改或删除
 scripts/     validate-bank.mjs 等工具脚本
 src/content/ chapters.ts / schema.ts / index.ts / bank/ch1..8.json
-src/core/    纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor / motivation / reviewQueue），不 import React 与 store
+src/core/    纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor / motivation / reviewQueue / practiceFilter），不 import React 与 store
 src/store/   Zustand store（useAppStore.ts）与派生选择器
 src/components/ 展示与交互组件（AppShell、QuestionCard、ExplanationPanel、LayeredHint、QuestionRunner 等）
 src/pages/   路由页面组件
@@ -66,7 +66,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 - 样式只用 Tailwind 工具类 + 设计令牌（清爽学院风，色值见 tech-design 第 8 节）；不引入第三方 UI 组件库；状态色（绿/红/黄）只用于判分与状态标签。
 - 响应式约定（M5）：移动端优先补 `sm:`/`md:`/`lg:` 类；桌面端 ≥1280px 布局保持不变，双栏（评论区、模拟考试答题卡）与横向导航在 `lg`（1024px）恢复，`<lg` 单列 + 汉堡菜单（3 列 9 个入口）；宽表格用卡片内横向滚动；`<sm` 隐藏键盘快捷键提示、表单控件保持 16px 防 iOS 缩放；触控按钮不低于约 40px 高。
 - 公式与上下标统一用 Markdown + `$...$` / `$$...$$`（KaTeX），题干/解析禁止内嵌原始 HTML；所有渲染走 `MarkdownView`。
-- 持久化：key `copknow:v1`（当前数据结构 `version: 7`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry`（4 种 `kind`：`mistake-retry` / `favorite-retry` / `daily-review` / `weak-review`，可选 `filterKey`）、错题可选 `reason`/`note`（纯文本 ≤200 字）与 `settings`：`dailyGoal`（10/20/30/50，默认 20）、`leaderboardOptIn`（默认 false）、`leaderboardNickname`（≤12 字符））；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1–v6）；`answerLog` 上限 5000 条滚动丢弃最旧。
+- 持久化：key `copknow:v1`（当前数据结构 `version: 7`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry`（4 种 `kind`：`mistake-retry` / `favorite-retry` / `daily-review` / `weak-review`，可选 `filterKey`）、错题可选 `reason`/`note`（纯文本 ≤200 字）与 `settings`：`dailyGoal`（10/20/30/50，默认 20）、`leaderboardOptIn`（默认 false）、`leaderboardNickname`（≤12 字符））；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1–v6），且限制文件 ≤2 MB（按 UTF-8 字节）与集合上限（`answerLog` ≤5000、其余集合 ≤1000），超限在解析前拒绝；`answerLog` 上限 5000 条滚动丢弃最旧。
 - 只在系统边界做校验（题库加载、导入数据）；内部调用不写多余防御和 try/catch。
 - 不写解释"代码在做什么"的注释；仅保留必要的一句式说明（如非显然约束、口径定义）。UI 文案用中文。
 - 不添加 PRD 范围外的功能（评论/排行榜以外的后端、账号、原生移动端 App/小程序、拍照搜题、主观题自动批改、真实 LLM、其他社交等）；P1 项只在 M3 工期允许时做。主观题仅保留「显示参考答案 + 手动错题/收藏」形态。
@@ -74,6 +74,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 - 评论区服务端错误只返回安全错误码，不记录/回传数据库或 Storage 原始错误、设备标识、IP、管理密钥或签名 URL；GET 不写业务状态，清理通过 `POST /maintenance` 与写操作前执行。
 - 刷题激励与每周匿名排行榜（PRD F12/F13）约定：有效刷题按北京时间自然日去重（自动判分题作答、填空提交、主观题看答案各计 1 道）；每日目标 10/20/30/50 默认 20；成就纯派生不落盘；排行榜默认不参与（`settings.leaderboardOptIn=false`），仅开启后上报 `{ nickname, score, days, streakDays }`；周周期为北京时间周一 00:00 重置；积分每日封顶 100、周上限 700，`score ≤ days × 100` 且 `days ≤ score`；昵称 2–12 字符且复用 `rules.mjs` 的 `validateText`/`moderateContent`（服务端强制、前端预检）；同设备同周积分只升不降（可改昵称）、每设备每天上报 ≤20 次、`DELETE /leaderboard/me` 退出并删除；`leaderboard_entries` 开启 RLS 且仅 `service_role` 可访问，响应永不返回 `device_hash`/`ip_hash`；旧周由维护任务清理（保留当前周与上一周）；不得放宽这些口径或绕过 RLS/Origin 白名单/限频。
 - 每日复习与错题笔记（PRD F14/F15）约定：`/review` 每日 15 题按「错题巩固 → 薄弱章节（≤6）→ 收藏回看（≤3）→ 待练新题 → 稳定随机补齐」去重生成，`/review?mode=weak` 仅在存在薄弱章节时出题且错题优先；题序用北京日期作稳定种子，同一天不变，跨天重算；会话存 `activeRetry`（`kind` 为 `daily-review` / `weak-review`，`filterKey` 为北京日期 / `weak:{北京日期}`），当天刷新恢复；复习答题结果正常计入答题记录、错题本与打卡；`/review` 不新增导航入口，首页快捷入口无数据时置灰。错题原因限定 `concept` / `calculate` / `read` / `memory` / `other`（可选），笔记纯文本 ≤200 字，编辑只经 `setMistakeMeta` 且不改变连对/错误次数/手动标记；错题筛选为章节 + 原因 + 知识点组合，开始重练携带 `chapter` / `reason` / `topic` 参数并写入会话 `filterKey`；`MotivationPage` 保持独立懒加载 chunk，评论与排行榜后端口径不得放宽。
+- 练习范围、答题卡与路由懒加载（M7 后续增强）：章节练习设置提供「练习范围」全部题目 / 未做 / 错题 / 收藏，与题型筛选叠加；口径统一走 `core/practiceFilter.ts`（自动判分看 `answerLog`、填空看 `fillSubmitted`、主观题看 `subjectiveViewed`、错题看 `mistakes`、收藏看 `favorites`）。`QuestionRunner` 提供可展开答题卡（当前 / 答对 / 答错 / 已作答 / 已看答案 / 未答状态与跳题），供章节练习、重练与每日复习共用。首页 `HomePage` 同步加载，其余页面与评论区全部 `lazy`，`BankGate` 内用 `Suspense` 兜底；保持 Markdown/KaTeX 独立 chunk，不要重新打回主包。
 
 ## 5. 题库与录题规范
 
@@ -96,7 +97,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 | M4 匿名评论区（追加） | Supabase 迁移 + Edge Function（规则审核/图片/限频/维护/管理员）+ `/comments` 页面、导航入口、发帖/回复/点赞/举报/精选/管理模式 | A14 |
 | M5 移动端响应式适配（追加） | 顶部导航折叠菜单；首页/练习/考试/错题本/收藏/报告/搜索/评论区/关于页响应式布局；双栏转单列、宽表格横向滚动、触屏隐藏快捷键提示、小屏表单 16px 字号 | A11（扩展）、A2/A5/A6/A9/A12/A13/A14 移动端宽度 |
 | M6 刷题激励 + 每周匿名排行榜（追加） | 本地持久化 v6 设置、`core/motivation.ts`（每日打卡/连续/成就/周积分）、`/motivation` 页面（打卡与成就 + 排行榜）、`leaderboard_entries` 迁移与 `comments-api` 排行榜接口、维护清理旧周、导航第 9 入口 | A15、A16、A10（v6 备份） |
-| M7 每日复习 + 错题笔记与原因筛选 + 性能优化（追加） | 本地持久化 v7（错题 `reason`/`note`、`activeRetry.filterKey` 与 4 种 kind）、`core/reviewQueue.ts`（每日 15 题稳定队列与薄弱章专项）、`/review` 页面（不占导航）、首页今日复习与一键专项、错题本原因/笔记/组合筛选与重练参数、`MotivationPage` 懒加载 | A17、A18、A10（v7 备份）、A11（扩展） |
+| M7 每日复习 + 错题笔记与原因筛选 + 性能与体验优化（追加） | 本地持久化 v7（错题 `reason`/`note`、`activeRetry.filterKey` 与 4 种 kind）、`core/reviewQueue.ts`（每日 15 题稳定队列与薄弱章专项）、`/review` 页面（不占导航）、首页今日复习与一键专项、错题本原因/笔记/组合筛选与重练参数、`MotivationPage` 懒加载；后续增强：备份导入体积与集合上限、章节练习范围筛选与通用答题卡、全部非首页路由及 Markdown/KaTeX 懒加载 | A2、A10（v7 备份）、A11（扩展）、A17、A18 |
 
 - 不跳里程碑、不提前把后续里程碑的代码塞进当前提交。
 - 每个里程碑结束前更新本文件的"当前进度"小节（完成项、提交号、遗留问题）。
@@ -250,3 +251,9 @@ dev/                                本地调试脚本（fake Supabase/Storage�
   - 验证：`npm run verify` 全通过（validate 562 题 + audit + test 157/157（30 个测试文件）+ build，主 JS gzip 265.23 kB，`MotivationPage` 独立 chunk gzip 7.63 kB）；无头 Chrome 以 1280×900 / 768×1024 / 390×844 / 360×800 对开发服务器、`npm run preview` 与线上站点各跑 35/35 项检查通过：首页空状态/有数据与一键入口置灰、今日复习 15 题生成/同日稳定/答错入错题本/返回续答、薄弱章专项仅第一章出题与 `weak-review` 会话、学习报告入口、错题原因/笔记编辑保存刷新保留且不改计数、原因/知识点/空筛选重置、带 `reason` 参数重练与 `r:calculate` `filterKey`、`MotivationPage` 懒加载（访问前 0 请求、访问后加载）、1280/768/390/360 无横向溢出与 0 控制台报错；修复错题本页头「开始重练」按钮在桌面被长文案挤压换行的问题；线上重新发布（actionId `a92e0e9f-5c19-4804-90ab-ae8f140507b2`，published=true，线上入口 `index-C2M_PRyV.js`，`MotivationPage-Y5lwZ7_H.js` 200），线上 35/35 项检查通过；README 与 `docs/screenshots/home.png`、`mobile-home.png`、`review.png`、`mistakes-notes.png` 已更新。
   - 提交号：`058feac`。
   - 遗留问题：真实 iOS Safari / 微信内置浏览器人工走查与线上 `ADMIN_KEY` 管理员流程仍待用户本人验证；排行榜成绩为客户端本地上报属轻量激励（沿用 M6 风险说明）。
+- 已完成 **后续加固与体验/性能优化（M7 之后）**：
+  - **备份导入防护**（提交号 `69b689a`）：`lib/backup.ts` 增加 `BACKUP_MAX_BYTES = 2 MB`（按 UTF-8 字节）与 `BACKUP_COLLECTION_LIMITS`（`answerLog` ≤5000、`mistakes` / `favorites` / `subjectiveViewed` / `fillSubmitted` / `examRecords` ≤1000），JSON 解析前拒绝超限；`ReportPage` 选择文件时预检 `file.size`；`backup` 单测扩至 12 条（含字节上限与集合上限）。
+  - **章节练习范围筛选与答题卡**（提交号 `f8957b2`）：新增 `core/practiceFilter.ts`（`PracticeScope`：全部题目 / 未做 / 错题 / 收藏，与题型筛选叠加；口径：自动判分看 `answerLog`、填空看 `fillSubmitted`、主观题看 `subjectiveViewed`、错题看 `mistakes`、收藏看 `favorites`）及 3 条单测；`PracticePage` 新增「练习范围」筛选与各范围计数；`QuestionRunner` 新增可展开「答题卡」（当前 / 答对 / 答错 / 已作答 / 已看答案 / 未答状态，`aria-label="第 N 题"`，点击跳题并关闭），章节练习 / 错题重练 / 收藏重练 / 每日复习共用；`PracticePage` 测试扩至 3 条；无头 Chrome 7/7 项检查通过（含 1280 答题卡跳题与 390 无横向溢出）。
+  - **路由级懒加载与渲染拆分**（提交号 `fda8454`）：仅 `HomePage` 同步加载，其余页面（含 `ReviewPage` / `MotivationPage` / `CommentsPage`）全部 `lazy` + 命名导出包装，`BankGate` 内用 `Suspense` 兜底；Markdown/KaTeX 拆为独立 chunk；主 JS gzip 92.39 kB（原 265.23 kB），`MarkdownView` chunk gzip 135.72 kB；路由懒加载冒烟检查 7/7 通过。
+  - 验证与发布（文档提交 `4308839`）：`npm run verify` 全通过（validate 562 题 + audit 717 处公式 + test 163/163（31 个测试文件）+ build）；线上重新发布（actionId `3da9d0ac-04a5-472b-86c8-66f111816829`，published=true，线上入口 `index-D-Mvndjg.js`，`MarkdownView-6QeFp802.js` 与 `PracticePage-UqiiDbll.js` 均 200）；README / PRD / tech-design 已同步并推送 GitHub（`main` 至 `4308839`）。
+  - 遗留问题：真实 iOS Safari / 微信内置浏览器人工走查与线上 `ADMIN_KEY` 管理员流程仍待用户本人验证；排行榜成绩为客户端本地上报属轻量激励（沿用 M6 风险说明）；CSP、PWA、首页题库数据按需加载等属后续可选优化（未实施）。
