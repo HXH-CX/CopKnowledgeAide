@@ -322,6 +322,8 @@ interface TutorProvider {
 | `/` | `HomePage` | 概览卡片 + 继续练习 + 薄弱章节摘要 |
 | `/practice` | `ChapterListPage` | 8 张章节卡片（题目统计来自 `chapterStats`） |
 | `/practice/:chapterId` | `PracticePage` | 设置态（顺序/随机、题型筛选）→ 答题态（逐题即时反馈）；会话持久化在 `activePractice`，进入章节/首页「继续练习」自动恢复上次题号与作答，答题页可「重新设置」返回设置态 |
+| `/practice/search` | `QuestionSearchPage` | 关键词 + 按章节分组的「章节::知识点」下拉筛选，匹配逻辑在 `core/searchQuestions.ts`（`searchQuestions` 多词 AND、主字段命中优先于仅选项命中；`collectTopics` 按章节聚合题数）；筛选条件同步 URL 的 `q` / `topic` / `chapter`；空输入引导、无结果空状态与清空筛选；结果最多展示 50 条并跳转单题练习 |
+| `/practice/item/:questionId` | `QuestionItemPage` | 从全库按 id 取单题，复用 `QuestionRunner`（单题数组、来源 `practice`、不持久化章节会话）；「返回搜索」按 URL 参数还原搜索页条件；题目不存在时重定向 `/practice/search` |
 | `/exam` | `ExamSetupPage` | 章节多选、题量、时长（默认全选/20 题/30 分钟）；若有 `activeExam` 提示"有未交卷考试：继续/放弃重开"；下方「历史考试」按交卷时间倒序列出 `examRecords`（`core/examHistory.ts` 摘要），点击回到 `/exam/:id/result` |
 | `/exam/:examId` | `ExamPage` | 倒计时 + 答题卡 + 交卷；未交卷刷新自动恢复（从 `activeExam` 读，剩余时间 = `durationSec - (now - startedAt)/1000`，≤0 自动交卷） |
 | `/exam/:examId/result` | `ExamResultPage` | 从 `examRecords` 读取该 id；含各章正确率与逐题回顾 |
@@ -442,6 +444,7 @@ CopKnowledgeAide/
   - `stats`：正确率/进度/薄弱判定/知识点 Top 的阈值与口径，填空题提交与主观题看答案进度口径，`dailyActivity` 本地日期聚合与 `typeStats` 题型口径。
   - `backup`：v5 导出导入、v1–v4 兼容升级、非法结构拒绝。
   - `retrySession`：重练会话恢复条件（题型/章节筛选/题序仍在池中/题号合法）与新建、空池返回 null。
+  - `searchQuestions`：空查询返回空、大小写不敏感匹配题号/题干/知识点/选项、多词 AND 与知识点/章节叠加、仅选项命中排在主字段命中之后、`collectTopics` 按章节聚合与排序。
   - `tutor`：规则版四级提示读取与字段缺失兜底。
   - `content`：题库全量通过 Zod（`validate:bank` 同源）。
 - **组件与页面测试（Vitest + jsdom + Testing Library）**：
@@ -451,7 +454,8 @@ CopKnowledgeAide/
   - `App`：题库按需加载后渲染首页空状态与继续练习入口。
   - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口。
   - `PracticePage`：章节练习离开后恢复题号与作答、重新设置清空会话。
-  - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话（当前共 79 条测试 / 16 个测试文件）。
+  - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话。
+  - `QuestionSearchPage`：输入关键词搜索并展示结果、点击进入单题练习、返回后保留搜索条件；无匹配展示空状态并可清空筛选（当前共 86 条测试 / 18 个测试文件）。
   - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
@@ -487,12 +491,14 @@ CopKnowledgeAide/
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 519 题（客观 420 + 主观 99，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 79 条全绿，`validate:bank`、`audit:bank` 与生产构建通过。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 519 题（客观 420 + 主观 99，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 86 条全绿，`validate:bank`、`audit:bank` 与生产构建通过。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片：有未交卷模拟考试时优先恢复考试；否则恢复 `activePractice` 进行中的章节练习（显示题号进度，点击自动回到上次题目与作答）；无进行中会话时回退到 `core/stats.ts` 的 `latestPractice`（最近作答或看答案的章节），无记录时引导选择章节。
-5. 题库已改为按章异步加载（`src/content/index.ts` 的 `loadChapter` / `loadAllQuestions` + `App.tsx` 的 `BankGate`）：直接进入章节练习仅加载该章 chunk，其余页面加载全部 8 章；主 JS gzip 从 289.81 kB 降至 234.43 kB，8 个章节 chunk 合计约 61 kB gzip。
+5. 题库已改为按章异步加载（`src/content/index.ts` 的 `loadChapter` / `loadAllQuestions` + `App.tsx` 的 `BankGate`）：直接进入章节练习仅加载该章 chunk，其余页面加载全部 8 章；主 JS gzip 从 289.81 kB 降至约 250 kB，8 个章节 chunk 合计约 120 kB gzip（按需加载）。
 6. 已固化题库审计脚本（`npm run audit:bank`）、组件/页面测试（Testing Library + jsdom）与统一验收入口（`npm run verify`），并新增 GitHub Actions CI（`.github/workflows/ci.yml`）。
 7. 填空题改为对照答案模式：不做答案校验、不计正确率/知识点/薄弱判定，不自动进错题本；提交后展示「你的答案 / 内置答案」并写入 `fillSubmitted` 计入进度；填空题在模拟考试中单列对照、不计分；持久化升级为 version 4，备份兼容 v1/v2/v3。
 8. 新增「关于」页（`/about` + 顶部导航入口），展示站点初衷、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明与快捷入口；文案集中在 `src/content/about.ts`。
 9. 新增模拟考试历史（组卷页「历史考试」列表，`core/examHistory.ts` 摘要并跳回结果页）、学习报告「近 7 天答题趋势」与「按题型正确率」（`core/stats.ts` 的 `dailyActivity` / `typeStats`）、错题重练与收藏重练续答（`activeRetry` 持久化 + `lib/retrySession.ts` 恢复校验）；持久化与备份升级为 version 5，`migrate` 与 `parseBackup` 兼容 v1–v4。
+10. 新增题库搜索与按知识点筛选：`core/searchQuestions.ts`（`searchQuestions` / `collectTopics`）+ `/practice/search` 搜索页 + `/practice/item/:questionId` 单题练习页，章节列表页提供「搜索题目」入口；搜索条件同步 URL，返回时保留条件。
+11. 对 191 道 `aiDerived` 题目完成一轮答案与解析复核，修正 `ch2-080`（规格化负尾数最小值改为 `1.011…1`）、`ch3-106`（低电平有效使能端取反后经与非门实现译码器）、`ch5-076`（流水线阻塞 / 气泡）三处答案，并澄清 `ch4-037` 的 RISC 80/20 表述；`validate:bank` 与 `audit:bank`（519 题、690 处 KaTeX）通过。

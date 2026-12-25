@@ -36,7 +36,7 @@ docs/        三阶段文档（只随设计变更更新）
 raw/         用户提供的原始资料（PPT/真题/作业），只读，禁止修改或删除
 scripts/     validate-bank.mjs 等工具脚本
 src/content/ chapters.ts / schema.ts / index.ts / bank/ch1..8.json
-src/core/    纯函数业务逻辑（grading / assembleExam / mistakeBook / stats / tutor），不 import React 与 store
+src/core/    纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor），不 import React 与 store
 src/store/   Zustand store（useAppStore.ts）与派生选择器
 src/components/ 展示与交互组件（AppShell、QuestionCard、ExplanationPanel、LayeredHint、QuestionRunner 等）
 src/pages/   路由页面组件

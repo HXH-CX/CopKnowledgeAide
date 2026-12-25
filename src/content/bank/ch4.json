@@ -1033,7 +1033,7 @@
       "指令系统"
     ],
     "stem": "名词解释：RISC。",
-    "referenceAnswer": "RISC 是精简指令系统计算机（Reduced Instruction Set Computer）。其设计基于 80/20 规律：程序中约 20% 的简单指令使用频率约占 80%，RISC 选用这些高频简单指令组成指令系统，并用它们的组合实现其余不常用的 80% 指令功能。",
+    "referenceAnswer": "RISC 是精简指令系统计算机（Reduced Instruction Set Computer）。其设计基于 80/20 规律：程序中约 20% 的简单指令承担了约 80% 的执行频度，其余 80% 的指令使用频率较低。RISC 只选用这些高频使用的简单指令组成指令系统，并通过简单指令的组合实现其余不常用指令的功能。",
     "steps": []
   },
   {

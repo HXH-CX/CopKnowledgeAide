@@ -3054,10 +3054,10 @@
       "半导体存储器"
     ],
     "stem": "根据下表所示的功能表设计译码器电路（表中 $\\overline{E}$ 为低电平有效的使能端）。\n\n| $\\overline{E}$ | $A$ | $B$ | $Y_0$ | $Y_1$ | $Y_2$ | $Y_3$ |\n| --- | --- | --- | --- | --- | --- | --- |\n| 0 | 0 | 0 | 0 | 1 | 1 | 1 |\n| 0 | 0 | 1 | 1 | 1 | 0 | 1 |\n| 0 | 1 | 0 | 1 | 0 | 1 | 1 |\n| 0 | 1 | 1 | 1 | 1 | 1 | 0 |\n| 1 | × | × | 1 | 1 | 1 | 1 |",
-    "referenceAnswer": "由功能表可知，$\\overline{E}=0$ 时电路工作，输出为低电平有效；$\\overline{E}=1$ 时全部输出为高电平（禁止）。设输入为 $A、B$，写出各输出逻辑式：\n\n$$Y_0=\\overline{\\overline{E}\\cdot\\overline{A}\\cdot\\overline{B}}$$\n$$Y_1=\\overline{\\overline{E}\\cdot A\\cdot\\overline{B}}$$\n$$Y_2=\\overline{\\overline{E}\\cdot\\overline{A}\\cdot B}$$\n$$Y_3=\\overline{\\overline{E}\\cdot A\\cdot B}$$\n\n实现电路：用两个非门分别得到 $\\overline{A}$、$\\overline{B}$，用四个三输入与非门，其输入分别接 $(\\overline{E},\\overline{A},\\overline{B})$、$(\\overline{E},A,\\overline{B})$、$(\\overline{E},\\overline{A},B)$、$(\\overline{E},A,B)$，输出依次为 $Y_0\\sim Y_3$。当 $\\overline{E}=0$ 时对应与非门输出为 0，其余输出为 1；当 $E=1$ 时四个与非门输出均为 1，实现功能表要求。",
+    "referenceAnswer": "由功能表可知，$\\overline{E}=0$ 时电路工作，被选中的输出为低电平 0，其余输出为 1；$\\overline{E}=1$ 时全部输出为高电平 1（禁止）。\n\n设 $\\overline{E}$ 经非门取反得到高电平有效信号 $E=\\overline{\\overline{E}}$，输入为 $A$、$B$，则各输出的逻辑式为：\n\n$$Y_0=\\overline{E\\cdot\\overline{A}\\cdot\\overline{B}}$$\n$$Y_1=\\overline{E\\cdot A\\cdot\\overline{B}}$$\n$$Y_2=\\overline{E\\cdot\\overline{A}\\cdot B}$$\n$$Y_3=\\overline{E\\cdot A\\cdot B}$$\n\n实现电路：用两个非门分别得到 $\\overline{A}$、$\\overline{B}$，再用一个非门把 $\\overline{E}$ 取反得到 $E$；用四个三输入与非门，其输入分别接 $(E,\\overline{A},\\overline{B})$、$(E,A,\\overline{B})$、$(E,\\overline{A},B)$、$(E,A,B)$，输出依次为 $Y_0\\sim Y_3$。当 $\\overline{E}=0$ 时 $E=1$，由 $A$、$B$ 选中的那一路与非门三个输入全为 1、输出 0，其余输出 1；当 $\\overline{E}=1$ 时 $E=0$，四个与非门输出全为 1，实现功能表要求（也可由 $Y_i=\\overline{E}+\\overline{m_i}$ 用或门/与非门等价实现）。",
     "steps": [],
     "aiDerived": true,
-    "hint": "先由输出为 0 的行写出各输出的最小项反函数，再考虑使能端。"
+    "hint": "先由输出为 0 的行写出各输出对应的最小项，再注意使能端 $\\overline{E}$ 为低电平有效：需要先取反得到高电平有效的 E 后再送入与非门。"
   },
   {
     "id": "ch3-107",

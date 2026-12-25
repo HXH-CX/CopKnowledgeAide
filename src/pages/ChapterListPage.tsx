@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ListChecks } from 'lucide-react';
+import { ArrowRight, ListChecks, Search } from 'lucide-react';
 import { CHAPTERS } from '../content/chapters';
 import { QUESTIONS } from '../content';
 import { chapterStats, WEAK_ACCURACY_THRESHOLD, WEAK_MIN_ATTEMPTS, type ChapterStat } from '../core/stats';
@@ -25,11 +25,20 @@ export function ChapterListPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold">章节练习</h1>
-        <p className="mt-1 text-sm text-ink-secondary">
-          按教材第 1–8 章逐章练习，可选择顺序或随机出题，并按题型筛选。进度含自动判分题作答、填空题提交与主观题看答案。
-        </p>
+      <div className="mb-6 flex items-end justify-between gap-6">
+        <div>
+          <h1 className="text-2xl font-semibold">章节练习</h1>
+          <p className="mt-1 text-sm text-ink-secondary">
+            按教材第 1–8 章逐章练习，可选择顺序或随机出题，并按题型筛选。进度含自动判分题作答、填空题提交与主观题看答案。
+          </p>
+        </div>
+        <Link
+          to="/practice/search"
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:border-primary hover:text-primary"
+        >
+          <Search size={15} />
+          搜索题目
+        </Link>
       </div>
       <div className="grid grid-cols-4 gap-4">
         {CHAPTERS.map((chapter) => {

@@ -6,6 +6,8 @@ import { AppShell } from './components/AppShell';
 import { HomePage } from './pages/HomePage';
 import { ChapterListPage } from './pages/ChapterListPage';
 import { PracticePage } from './pages/PracticePage';
+import { QuestionSearchPage } from './pages/QuestionSearchPage';
+import { QuestionItemPage } from './pages/QuestionItemPage';
 import { ExamSetupPage } from './pages/ExamSetupPage';
 import { ExamPage } from './pages/ExamPage';
 import { ExamResultPage } from './pages/ExamResultPage';
@@ -77,6 +79,8 @@ export function App() {
           <Route element={<BankGate />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/practice" element={<ChapterListPage />} />
+            <Route path="/practice/search" element={<QuestionSearchPage />} />
+            <Route path="/practice/item/:questionId" element={<QuestionItemPage />} />
             <Route path="/practice/:chapterId" element={<PracticePage />} />
             <Route path="/exam" element={<ExamSetupPage />} />
             <Route path="/exam/:examId" element={<ExamPage />} />
