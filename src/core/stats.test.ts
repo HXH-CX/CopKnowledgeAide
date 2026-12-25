@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Question } from '../content/schema';
 import {
   chapterStats,
+  dailyActivity,
   latestPractice,
   overview,
   topicStats,
+  typeStats,
   weakChapters,
   type StatsSource,
   WEAK_ACCURACY_THRESHOLD,
@@ -413,5 +415,56 @@ describe('stats.topicStats', () => {
     ]);
     const tieResult = topicStats(tieState, tieBank);
     expect(tieResult.map((row) => row.topic)).toEqual(['错误相同但正确率更低', '错误多但正确率稍高']);
+  });
+});
+
+describe('stats.dailyActivity', () => {
+  it('按本地日期聚合最近 N 天自动判分题作答，忽略填空题与未知题', () => {
+    const now = new Date(2026, 2, 10, 12, 0, 0).getTime();
+    const day = (offset: number, hour = 10) => new Date(2026, 2, 10 - offset, hour, 0, 0).getTime();
+    const result = dailyActivity(
+      {
+        answerLog: [
+          { questionId: 'ch1-001', correct: true, ts: day(0) },
+          { questionId: 'ch1-002', correct: false, ts: day(0, 11) },
+          { questionId: 'ch1-001', correct: true, ts: day(2) },
+          { questionId: 'ch1-003', correct: false, ts: day(1) },
+          { questionId: 'ch9-999', correct: true, ts: day(1) },
+          { questionId: 'ch1-001', correct: true, ts: day(8) },
+        ],
+      },
+      bank,
+      3,
+      now,
+    );
+    expect(result).toEqual([
+      { date: '2026-03-08', label: '3/8', attempts: 1, correctAttempts: 1, accuracy: 1 },
+      { date: '2026-03-09', label: '3/9', attempts: 0, correctAttempts: 0, accuracy: null },
+      { date: '2026-03-10', label: '3/10', attempts: 2, correctAttempts: 1, accuracy: 0.5 },
+    ]);
+  });
+});
+
+describe('stats.typeStats', () => {
+  it('按题库中存在的自动判分题型统计作答次数与正确率', () => {
+    const state = source([
+      log('ch1-001', 1, true),
+      log('ch1-001', 1, false),
+      log('ch1-002', 1, true),
+      log('ch2-001', 2, false),
+    ]);
+    expect(typeStats(state, bank)).toEqual([
+      { type: 'single', attempts: 2, correctAttempts: 1, accuracy: 0.5 },
+      { type: 'multiple', attempts: 1, correctAttempts: 0, accuracy: 0 },
+      { type: 'judge', attempts: 1, correctAttempts: 1, accuracy: 1 },
+    ]);
+  });
+
+  it('题型暂无作答时正确率为 null', () => {
+    expect(typeStats(source([]), bank)).toEqual([
+      { type: 'single', attempts: 0, correctAttempts: 0, accuracy: null },
+      { type: 'multiple', attempts: 0, correctAttempts: 0, accuracy: null },
+      { type: 'judge', attempts: 0, correctAttempts: 0, accuracy: null },
+    ]);
   });
 });

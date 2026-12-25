@@ -8,13 +8,14 @@ import { SubjectiveCard } from './SubjectiveCard';
 
 function resetStore() {
   useAppStore.setState({
-    version: 4,
+    version: 5,
     answerLog: [],
     mistakes: {},
     favorites: [],
     subjectiveViewed: {},
     fillSubmitted: {},
     activePractice: null,
+    activeRetry: null,
     activeExam: null,
     examRecords: [],
     settings: {},

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ListChecks, RotateCcw, XCircle } from 'lucide-re
 import { isAutoGradedType, isFillType, isSubjectiveType, type Question } from '../content/schema';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
 import type { UserAnswer } from '../core/grading';
-import { useAppStore, type ActivePracticeSession, type AnswerSource } from '../store/useAppStore';
+import { useAppStore, type AnswerSource, type SessionProgress } from '../store/useAppStore';
 import { cn } from '../lib/cn';
 import { PRIMARY_BTN, SECONDARY_BTN } from '../lib/ui';
 import { Badge } from './Badge';
@@ -25,7 +25,8 @@ interface QuestionRunnerProps {
   title: string;
   backHref: string;
   backLabel: string;
-  session?: ActivePracticeSession;
+  session?: SessionProgress;
+  sessionKind?: 'practice' | 'retry';
   onResetSession?: () => void;
 }
 
@@ -36,6 +37,7 @@ export function QuestionRunner({
   backHref,
   backLabel,
   session,
+  sessionKind = 'practice',
   onResetSession,
 }: QuestionRunnerProps) {
   const submitAnswer = useAppStore((state) => state.submitAnswer);
@@ -46,6 +48,18 @@ export function QuestionRunner({
   const markPracticeMastered = useAppStore((state) => state.markPracticeMastered);
   const restartPractice = useAppStore((state) => state.restartPractice);
   const clearPractice = useAppStore((state) => state.clearPractice);
+  const setRetryPosition = useAppStore((state) => state.setRetryPosition);
+  const recordRetryAttempt = useAppStore((state) => state.recordRetryAttempt);
+  const markRetryViewed = useAppStore((state) => state.markRetryViewed);
+  const markRetryMastered = useAppStore((state) => state.markRetryMastered);
+  const restartRetry = useAppStore((state) => state.restartRetry);
+  const clearRetry = useAppStore((state) => state.clearRetry);
+  const setSessionPosition = sessionKind === 'retry' ? setRetryPosition : setPracticePosition;
+  const recordSessionAttempt = sessionKind === 'retry' ? recordRetryAttempt : recordPracticeAttempt;
+  const markSessionViewed = sessionKind === 'retry' ? markRetryViewed : markPracticeViewed;
+  const markSessionMastered = sessionKind === 'retry' ? markRetryMastered : markPracticeMastered;
+  const restartSession = sessionKind === 'retry' ? restartRetry : restartPractice;
+  const clearSession = sessionKind === 'retry' ? clearRetry : clearPractice;
   const [index, setIndex] = useState(() => session?.index ?? 0);
   const [phase, setPhase] = useState<'running' | 'summary'>(() => session?.phase ?? 'running');
   const [attempts, setAttempts] = useState<Record<string, Attempt>>(() => session?.attempts ?? {});
@@ -99,17 +113,17 @@ export function QuestionRunner({
         event.preventDefault();
         const next = Math.max(0, index - 1);
         setIndex(next);
-        if (session) setPracticePosition(next, 'running');
+        if (session) setSessionPosition(next, 'running');
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
         const next = Math.min(total - 1, index + 1);
         setIndex(next);
-        if (session) setPracticePosition(next, 'running');
+        if (session) setSessionPosition(next, 'running');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, total, index, session, setPracticePosition]);
+  }, [phase, total, index, session, setSessionPosition]);
 
   if (total === 0) return null;
 
@@ -118,7 +132,7 @@ export function QuestionRunner({
     if (isFillType(current.type)) {
       markFillSubmitted(current.id);
       setAttempts((prev) => ({ ...prev, [current.id]: { userAnswer, correct: null } }));
-      if (session) recordPracticeAttempt(current.id, { userAnswer, correct: null });
+      if (session) recordSessionAttempt(current.id, { userAnswer, correct: null });
       return;
     }
     const { correct, mastered } = submitAnswer({
@@ -128,23 +142,23 @@ export function QuestionRunner({
       source,
     });
     setAttempts((prev) => ({ ...prev, [current.id]: { userAnswer, correct, mastered } }));
-    if (session) recordPracticeAttempt(current.id, { userAnswer, correct, mastered });
+    if (session) recordSessionAttempt(current.id, { userAnswer, correct, mastered });
   };
 
   const goPrev = () => {
     const next = Math.max(0, index - 1);
     setIndex(next);
-    if (session) setPracticePosition(next, 'running');
+    if (session) setSessionPosition(next, 'running');
   };
 
   const goNext = () => {
     if (index < total - 1) {
       const next = index + 1;
       setIndex(next);
-      if (session) setPracticePosition(next, 'running');
+      if (session) setSessionPosition(next, 'running');
     } else {
       setPhase('summary');
-      if (session) setPracticePosition(index, 'summary');
+      if (session) setSessionPosition(index, 'summary');
     }
   };
 
@@ -154,17 +168,17 @@ export function QuestionRunner({
     setSelfMastered({});
     setIndex(0);
     setPhase('running');
-    if (session) restartPractice();
+    if (session) restartSession();
   };
 
   const handleSubjectiveReveal = (questionId: string) => {
     setViewedIds((prev) => (prev[questionId] ? prev : { ...prev, [questionId]: true }));
-    if (session) markPracticeViewed(questionId);
+    if (session) markSessionViewed(questionId);
   };
 
   const handleSelfMaster = (questionId: string) => {
     setSelfMastered((prev) => ({ ...prev, [questionId]: true }));
-    if (session) markPracticeMastered(questionId);
+    if (session) markSessionMastered(questionId);
   };
 
   const jumpTo = (questionId: string) => {
@@ -172,7 +186,7 @@ export function QuestionRunner({
     if (target >= 0) {
       setIndex(target);
       setPhase('running');
-      if (session) setPracticePosition(target, 'running');
+      if (session) setSessionPosition(target, 'running');
     }
   };
 
@@ -236,7 +250,7 @@ export function QuestionRunner({
               to={backHref}
               className={PRIMARY_BTN}
               onClick={() => {
-                if (session) clearPractice();
+                if (session) clearSession();
               }}
             >
               {backLabel}

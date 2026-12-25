@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Check, Clock, FileText, PlayCircle, RotateCcw, Timer } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Clock, FileText, History, PlayCircle, RotateCcw, Timer } from 'lucide-react';
 import { CHAPTERS } from '../content/chapters';
-import { getQuestionsByChapter } from '../content';
+import { getQuestionsByChapter, QUESTIONS } from '../content';
 import { isSubjectiveType } from '../content/schema';
+import { summarizeExamRecord } from '../core/examHistory';
 import { useAppStore } from '../store/useAppStore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { cn } from '../lib/cn';
+import { formatClock, formatPercent } from '../lib/format';
 import { PRIMARY_BTN, SECONDARY_BTN } from '../lib/ui';
 
 const COUNT_OPTIONS = [10, 20, 30, 50];
@@ -15,6 +17,7 @@ const DURATION_OPTIONS = [15, 30, 60, 90];
 export function ExamSetupPage() {
   const navigate = useNavigate();
   const activeExam = useAppStore((state) => state.activeExam);
+  const examRecords = useAppStore((state) => state.examRecords);
   const startExam = useAppStore((state) => state.startExam);
   const abandonExam = useAppStore((state) => state.abandonExam);
 
@@ -30,6 +33,10 @@ export function ExamSetupPage() {
     }
     return map;
   }, []);
+  const examHistory = useMemo(
+    () => [...examRecords].sort((a, b) => b.submittedAt - a.submittedAt),
+    [examRecords],
+  );
 
   if (activeExam) {
     return (
@@ -209,6 +216,55 @@ export function ExamSetupPage() {
           </button>
         </div>
       </div>
+
+      <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <History size={18} className="text-primary" />
+            <h2 className="text-base font-semibold">历史考试</h2>
+          </div>
+          <span className="text-xs text-ink-secondary">共 {examHistory.length} 场</span>
+        </div>
+        {examHistory.length === 0 ? (
+          <p className="mt-4 rounded-btn bg-bg px-4 py-3 text-sm text-ink-secondary">
+            还没有已交卷的模拟考试。完成一场考试后，成绩和逐题回顾会保存在这里。
+          </p>
+        ) : (
+          <div className="mt-4 space-y-2">
+            {examHistory.map((record) => {
+              const summary = summarizeExamRecord(record, QUESTIONS);
+              const chapters = record.chapterIds
+                .map((id) => CHAPTERS.find((chapter) => chapter.id === id)?.label ?? `第${id}章`)
+                .join('、');
+              return (
+                <Link
+                  key={record.id}
+                  to={`/exam/${record.id}/result`}
+                  className="flex items-center justify-between gap-4 rounded-btn border border-line bg-bg px-4 py-3 transition-colors hover:border-primary"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-ink">
+                      {new Date(record.submittedAt).toLocaleString('zh-CN', { hour12: false })}
+                    </div>
+                    <p className="mt-0.5 text-xs leading-5 text-ink-secondary">
+                      {chapters} · 自动判分 {summary.autoCorrect} / {summary.autoTotal} 题
+                      {summary.fillCount > 0 ? ` · 填空 ${summary.fillCount} 道不计分` : ''} · 用时{' '}
+                      {formatClock(record.usedSec)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="text-lg font-semibold text-primary">{formatPercent(summary.accuracy)}</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                      查看结果
+                      <ChevronRight size={14} />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

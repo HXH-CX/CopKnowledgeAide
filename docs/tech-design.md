@@ -147,11 +147,11 @@ src/content/
 - `npm run validate:bank`（`scripts/validate-bank.mjs`，用 `tsx` 运行）对 `bank/*.json` 全量校验并输出每章题量、题型/难度分布统计，录题后必跑。
 - `npm run audit:bank`（`scripts/audit-bank.mjs`，用 `tsx` 运行）额外审计 KaTeX 公式解析、未配对 `$`、占位/样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
 
-### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`，数据结构 version 4）
+### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`，数据结构 version 5）
 
 ```ts
 interface PersistedState {
-  version: 4;
+  version: 5;
 
   // 自动判分题答题流水：每次提交一条，统计唯一数据源（上限 5000 条，超出丢弃最旧）
   answerLog: {
@@ -182,6 +182,9 @@ interface PersistedState {
   // 进行中的章节练习（最多 1 个，离开页面/刷新后可恢复）
   activePractice: ActivePracticeSession | null;
 
+  // 进行中的错题重练 / 收藏重练（最多 1 个，完成返回或范围变化时重置）
+  activeRetry: ActiveRetrySession | null;
+
   // 模拟考试（抽自动判分题与填空题，填空交卷后不计分）
   activeExam: ExamSession | null;    // 最多 1 场未交卷
   examRecords: ExamRecord[];         // 已交卷记录（用于结果页刷新回看）
@@ -189,16 +192,27 @@ interface PersistedState {
   settings: { /* 预留：如未来 LLM 配置 */ };
 }
 
-interface ActivePracticeSession {
-  chapterId: number;
-  order: 'sequential' | 'random';
-  typeFilter: 'all' | 'single' | 'multiple' | 'judge' | 'fill' | 'short' | 'calc';
-  questionIds: string[];   // 本次练习题序（随机练习顺序）
+interface SessionProgress {
   index: number;           // 当前题号
   phase: 'running' | 'summary';
   attempts: Record<string, { userAnswer: string | string[] | boolean; correct: boolean | null; mastered?: boolean }>;
   viewedIds: Record<string, boolean>;       // 本次会话中已看答案的主观题
   selfMastered: Record<string, boolean>;    // 本次会话中已掌握的主观/填空题
+}
+
+interface ActivePracticeSession extends SessionProgress {
+  chapterId: number;
+  order: 'sequential' | 'random';
+  typeFilter: 'all' | 'single' | 'multiple' | 'judge' | 'fill' | 'short' | 'calc';
+  questionIds: string[];   // 本次练习题序（随机练习顺序）
+  startedAt: number;
+  updatedAt: number;
+}
+
+interface ActiveRetrySession extends SessionProgress {
+  kind: 'mistake-retry' | 'favorite-retry';
+  chapterId: number | null;  // 重练时的章节筛选（null 表示全部章节）
+  questionIds: string[];
   startedAt: number;
   updatedAt: number;
 }
@@ -228,8 +242,8 @@ interface ExamRecord {
 }
 ```
 
-- 持久化使用 `zustand/middleware` 的 `persist`，key 仍为 `copknow:v1`，内部 `version: 4`；`migrate` 将 v1/v2/v3 数据补 `subjectiveViewed`（仅 v1 需补）、`fillSubmitted: {}`（仅 v1/v2 需补）与 `activePractice: null` 并保留既有记录。
-- 备份文件 `BACKUP_VERSION = 4`，包含 `subjectiveViewed`、`fillSubmitted` 与 `activePractice`；`parseBackup` 兼容导入 v1/v2/v3 旧备份并升级为 v4（补空字段）。
+- 持久化使用 `zustand/middleware` 的 `persist`，key 仍为 `copknow:v1`，内部 `version: 5`；`migrate` 将 v1–v4 数据补 `subjectiveViewed`（仅 v1 需补）、`fillSubmitted: {}`（仅 v1/v2 需补）、`activePractice: null`（仅 v1–v3 需补）与 `activeRetry: null`（v1–v4 需补）并保留既有记录。
+- 备份文件 `BACKUP_VERSION = 5`，包含 `subjectiveViewed`、`fillSubmitted`、`activePractice` 与 `activeRetry`；`parseBackup` 兼容导入 v1/v2/v3/v4 旧备份并升级为 v5（补空字段）。
 - 不持久化派生态（正确率、进度等一律由 `answerLog`/`mistakes`/`subjectiveViewed`/`fillSubmitted` 实时计算）。
 
 ## 5. 核心业务逻辑（纯函数模块，全部配 Vitest 单测）
@@ -252,7 +266,11 @@ interface ExamRecord {
   3. 每章内部 Fisher–Yates 洗牌后取前 `quota_i` 题；最后整体洗牌得到试卷题序。
 - 纯函数、注入随机源（默认 `Math.random`）便于单测。
 
-### 5.3 `core/mistakeBook.ts`（状态机）
+### 5.3 `core/examHistory.ts`
+
+- `summarizeExamRecord(record, bank)`：从 `examRecords` 的 results 计算考试摘要 `{ autoTotal, autoCorrect, accuracy, fillCount }`；仅统计题库中存在的自动判分题（单选 / 多选 / 判断），填空题单列 `fillCount` 不计分，忽略主观题与未知题目；无自动判分题时 `accuracy = null`。
+
+### 5.4 `core/mistakeBook.ts`（状态机）
 
 | 事件 | 当前状态 | 结果 |
 |---|---|---|
@@ -266,7 +284,7 @@ interface ExamRecord {
 | `addManual(qid)` | 已在错题本 | 不改变状态 |
 | 填空 / 主观题错题重练点「我已掌握」 | 在错题本 | 直接移出（不走连对计数） |
 
-### 5.4 `core/stats.ts`（口径与 PRD F7 一致）
+### 5.5 `core/stats.ts`（口径与 PRD F7 一致）
 
 - `chapterStats(state, bank)`：每章 `{ total, uniqueDone, attempts, correctAttempts, accuracy, mistakeCount, subjectiveTotal, subjectiveViewed, fillTotal, fillSubmitted }`；
   - `total` = 该章全部题目数（自动判分 + 填空 + 主观）；`subjectiveTotal`/`fillTotal` 分别对应该章主观题数/填空数；
@@ -278,8 +296,10 @@ interface ExamRecord {
 - `weakChapters(state, bank)`：`attempts ≥ 5 && accuracy < 0.6`，按 `accuracy` 升序（仅自动判分题口径）。
 - `overview(state, bank)`：`{ uniqueDoneTotal, attempts, correctAttempts, accuracy, mistakeCount, favoriteCount, objectiveTotal, subjectiveTotal, subjectiveViewedTotal, fillTotal, fillSubmittedTotal }` 供首页卡片；`uniqueDoneTotal` 口径同章节进度（自动判分已做 + 填空已提交 + 主观已看答案去重）。
 - `latestPractice(source, bank)`：合并自动判分作答、填空题提交与主观题看答案时间戳，取最新一条；填空按 `objective` 类型返回用于首页继续练习。
+- `dailyActivity(state, bank, days = 7, now)`：按本地日期把最近 N 天的 `answerLog` 自动判分题聚合为 `{ date, label, attempts, correctAttempts, accuracy }[]`（按日期升序，未作答日也在结果中且 `accuracy = null`）；用于学习报告近 7 天趋势。
+- `typeStats(state, bank)`：按题库中存在的自动判分题型（`single` / `multiple` / `judge` 顺序）统计 `{ type, attempts, correctAttempts, accuracy }`，无作答时 `accuracy = null`。
 
-### 5.5 `core/tutor.ts`（规则版助手 + 预留接口）
+### 5.6 `core/tutor.ts`（规则版助手 + 预留接口）
 
 ```ts
 interface TutorProvider {
@@ -302,14 +322,14 @@ interface TutorProvider {
 | `/` | `HomePage` | 概览卡片 + 继续练习 + 薄弱章节摘要 |
 | `/practice` | `ChapterListPage` | 8 张章节卡片（题目统计来自 `chapterStats`） |
 | `/practice/:chapterId` | `PracticePage` | 设置态（顺序/随机、题型筛选）→ 答题态（逐题即时反馈）；会话持久化在 `activePractice`，进入章节/首页「继续练习」自动恢复上次题号与作答，答题页可「重新设置」返回设置态 |
-| `/exam` | `ExamSetupPage` | 章节多选、题量、时长（默认全选/20 题/30 分钟）；若有 `activeExam` 提示"有未交卷考试：继续/放弃重开" |
+| `/exam` | `ExamSetupPage` | 章节多选、题量、时长（默认全选/20 题/30 分钟）；若有 `activeExam` 提示"有未交卷考试：继续/放弃重开"；下方「历史考试」按交卷时间倒序列出 `examRecords`（`core/examHistory.ts` 摘要），点击回到 `/exam/:id/result` |
 | `/exam/:examId` | `ExamPage` | 倒计时 + 答题卡 + 交卷；未交卷刷新自动恢复（从 `activeExam` 读，剩余时间 = `durationSec - (now - startedAt)/1000`，≤0 自动交卷） |
 | `/exam/:examId/result` | `ExamResultPage` | 从 `examRecords` 读取该 id；含各章正确率与逐题回顾 |
 | `/mistakes` | `MistakeBookPage` | 章节筛选、列表、开始重练、手动移出 |
-| `/mistakes/retry` | `MistakeRetryPage` | 重练答题页（复用 `QuestionRunner`，来源 `mistake-retry`） |
+| `/mistakes/retry` | `MistakeRetryPage` | 重练答题页（复用 `QuestionRunner`，来源 `mistake-retry`）；`lib/retrySession.ts` 的 `resolveRetrySession` 校验 `activeRetry`（题型、章节筛选、题序仍在当前错题池、题号合法）决定恢复或新建会话，完成后返回清空 |
 | `/favorites` | `FavoritesPage` | 收藏列表、筛选、取消收藏、开始重练 |
-| `/favorites/retry` | `FavoriteRetryPage` | 复用 `QuestionRunner`，来源 `favorite-retry` |
-| `/report` | `ReportPage` | 章节统计表 + 知识点错误 Top + 薄弱章节卡片 + 清空数据入口 |
+| `/favorites/retry` | `FavoriteRetryPage` | 复用 `QuestionRunner`，来源 `favorite-retry`；同样通过 `activeRetry` 恢复上次重练进度 |
+| `/report` | `ReportPage` | 近 7 天答题趋势（柱状图）+ 按题型正确率 + 章节统计表 + 知识点错误 Top + 薄弱章节卡片 + 清空数据入口 |
 | `/about` | `AboutPage` | 关于页：站点信息、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明；文案配置在 `src/content/about.ts` |
 
 **共享组件（`src/components/`）**
@@ -321,7 +341,7 @@ interface TutorProvider {
 - `MarkdownView`：`react-markdown` + remark-math + rehype-katex + rehype-sanitize 封装。
 - `ExplanationPanel`：判分/对照结果条（自动判分题显示对错，填空题显示「你的答案 / 内置答案」）+ `LayeredHint` + 收藏按钮；填空题额外提供手动错题与重练掌握移出。
 - `LayeredHint`：四级折叠条（思路提示 / 关键步骤[逐条揭示] / 完整答案 / 易错点），对接 `TutorProvider`。
-- `QuestionRunner`：通用答题流（题序、当前索引、作答记录、上一题/下一题、结束小结），被章节练习/错题重练/收藏重练复用，差异通过 props + 回调注入（如即时判分 vs 考试暂存）。
+- `QuestionRunner`：通用答题流（题序、当前索引、作答记录、上一题/下一题、结束小结），被章节练习/错题重练/收藏重练复用；`session`（`SessionProgress`）用于初始化与持久化同步，`sessionKind`（`practice` / `retry`）决定调用章节练习或重练的 store actions；`onResetSession` 供章节练习返回设置页。
 - `ExamAnswerCard`、`CountdownTimer`、`Sentence? no`、`StatBar`、`EmptyState`、`ConfirmDialog`、`Badge`（题型/难度/状态标签）。
 
 ## 7. 状态管理设计（`src/store/useAppStore.ts`）
@@ -333,8 +353,9 @@ interface TutorProvider {
   - 填空：`markFillSubmitted(qid)`（记录填空题提交进度，仅 `fill` 有效）。
   - 主观题与填空：`markSubjectiveViewed(qid)`（主观题看答案进度，仅主观题有效）。
   - 章节练习会话：`startPractice(input)` 新建；`setPracticePosition(index, phase?)`、`recordPracticeAttempt(qid, attempt)`、`markPracticeViewed(qid)`、`markPracticeMastered(qid)` 同步进度；`restartPractice()` 重练、`clearPractice()` 清空；`activePractice` 随 persist 持久化并纳入备份。
+  - 错题 / 收藏重练会话：`startRetry(session)` 新建或恢复；`setRetryPosition(index, phase?)`、`recordRetryAttempt(qid, attempt)`、`markRetryViewed(qid)`、`markRetryMastered(qid)` 同步进度；`restartRetry()` 重练、`clearRetry()` 清空；`activeRetry` 随 persist 持久化并纳入备份。
   - 考试：`startExam(config)` → 调 `assembleExam` 建 `activeExam`；`setExamAnswer(qid, ans)`；`toggleMark(qid)`；`submitExam(examId)` → 自动判分题判分并写 `answerLog`/错题，填空题写 `fillSubmitted` 对照答案且不计分，生成 `ExamRecord`、清空 `activeExam`；`abandonExam()`。
-  - 其他：`clearAllData()`（重置为初始态，含清空 `subjectiveViewed`、`fillSubmitted` 与 `activePractice`）、`importBackup(data)`（兼容 v1/v2/v3 升级）；`subjectiveViewed`/`fillSubmitted`/`activePractice` 随 persist 持久化。
+  - 其他：`clearAllData()`（重置为初始态，含清空 `subjectiveViewed`、`fillSubmitted`、`activePractice` 与 `activeRetry`）、`importBackup(data)`（兼容 v1–v4 升级）；`subjectiveViewed`/`fillSubmitted`/`activePractice`/`activeRetry` 随 persist 持久化。
 - 考试提交的持久化顺序：先生成 record 并写入 `examRecords`，再清 `activeExam`，避免中途失败丢结果。
 - 选择器 hooks：`useChapterStats`、`useOverview`、`useWeakChapters`、`useTopicTop` 封装 `stats` 计算（用 `useMemo` 按 `answerLog`/`mistakes` 引用缓存）。
 
@@ -416,9 +437,11 @@ CopKnowledgeAide/
 - **单测（Vitest）**：
   - `grading`：自动判分题（单选/多选/判断）判分边界，填空/主观题恒判错、格式化。
   - `assembleExam`：题量不足、单章、全章、名额余数分配、不重复抽题、确定性随机种子、跳过主观题。
+  - `examHistory`：仅统计自动判分题、填空单列、忽略主观/未知题、无自动判分题时正确率为 null。
   - `mistakeBook`：入本、累加、streak 1→2 移出、答错归零、非重练答对不改状态、手动移出、填空/主观题手动加入。
-  - `stats`：正确率/进度/薄弱判定/知识点 Top 的阈值与口径，填空题提交与主观题看答案进度口径。
-  - `backup`：v3 导出导入、v1/v2 兼容升级、非法结构拒绝。
+  - `stats`：正确率/进度/薄弱判定/知识点 Top 的阈值与口径，填空题提交与主观题看答案进度口径，`dailyActivity` 本地日期聚合与 `typeStats` 题型口径。
+  - `backup`：v5 导出导入、v1–v4 兼容升级、非法结构拒绝。
+  - `retrySession`：重练会话恢复条件（题型/章节筛选/题序仍在池中/题号合法）与新建、空池返回 null。
   - `tutor`：规则版四级提示读取与字段缺失兜底。
   - `content`：题库全量通过 Zod（`validate:bank` 同源）。
 - **组件与页面测试（Vitest + jsdom + Testing Library）**：
@@ -426,7 +449,9 @@ CopKnowledgeAide/
   - `QuestionRunner`：单选即时判分与小结、答错默认只展思路提示、填空题不判对错并列出用户答案与内置答案、数字快捷键作答与 ←/→ 切题。
   - `SubjectiveCard`：显示/收起参考答案与 `subjectiveViewed` 写入、手动加入/移出错题本与收藏、重练掌握移出。
   - `App`：题库按需加载后渲染首页空状态与继续练习入口。
-  - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口（66 条总测试）。
+  - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口。
+  - `PracticePage`：章节练习离开后恢复题号与作答、重新设置清空会话。
+  - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话（当前共 79 条测试 / 16 个测试文件）。
   - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
@@ -462,7 +487,7 @@ CopKnowledgeAide/
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 519 题（客观 420 + 主观 99，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 66 条全绿，`validate:bank`、`audit:bank` 与生产构建通过。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 519 题（客观 420 + 主观 99，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 79 条全绿，`validate:bank`、`audit:bank` 与生产构建通过。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片：有未交卷模拟考试时优先恢复考试；否则恢复 `activePractice` 进行中的章节练习（显示题号进度，点击自动回到上次题目与作答）；无进行中会话时回退到 `core/stats.ts` 的 `latestPractice`（最近作答或看答案的章节），无记录时引导选择章节。
@@ -470,3 +495,4 @@ CopKnowledgeAide/
 6. 已固化题库审计脚本（`npm run audit:bank`）、组件/页面测试（Testing Library + jsdom）与统一验收入口（`npm run verify`），并新增 GitHub Actions CI（`.github/workflows/ci.yml`）。
 7. 填空题改为对照答案模式：不做答案校验、不计正确率/知识点/薄弱判定，不自动进错题本；提交后展示「你的答案 / 内置答案」并写入 `fillSubmitted` 计入进度；填空题在模拟考试中单列对照、不计分；持久化升级为 version 4，备份兼容 v1/v2/v3。
 8. 新增「关于」页（`/about` + 顶部导航入口），展示站点初衷、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明与快捷入口；文案集中在 `src/content/about.ts`。
+9. 新增模拟考试历史（组卷页「历史考试」列表，`core/examHistory.ts` 摘要并跳回结果页）、学习报告「近 7 天答题趋势」与「按题型正确率」（`core/stats.ts` 的 `dailyActivity` / `typeStats`）、错题重练与收藏重练续答（`activeRetry` 持久化 + `lib/retrySession.ts` 恢复校验）；持久化与备份升级为 version 5，`migrate` 与 `parseBackup` 兼容 v1–v4。

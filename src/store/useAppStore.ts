@@ -63,34 +63,48 @@ export interface PracticeAttempt {
   mastered?: boolean;
 }
 
-export interface ActivePracticeSession {
-  chapterId: number;
-  order: PracticeOrder;
-  typeFilter: PracticeTypeFilter;
-  questionIds: string[];
+export interface SessionProgress {
   index: number;
   phase: 'running' | 'summary';
   attempts: Record<string, PracticeAttempt>;
   viewedIds: Record<string, boolean>;
   selfMastered: Record<string, boolean>;
+}
+
+export interface ActivePracticeSession extends SessionProgress {
+  chapterId: number;
+  order: PracticeOrder;
+  typeFilter: PracticeTypeFilter;
+  questionIds: string[];
+  startedAt: number;
+  updatedAt: number;
+}
+
+export type RetryKind = 'mistake-retry' | 'favorite-retry';
+
+export interface ActiveRetrySession extends SessionProgress {
+  kind: RetryKind;
+  chapterId: number | null;
+  questionIds: string[];
   startedAt: number;
   updatedAt: number;
 }
 
 export interface PersistedState {
-  version: 4;
+  version: 5;
   answerLog: AnswerLogEntry[];
   mistakes: Record<string, MistakeEntry>;
   favorites: string[];
   subjectiveViewed: Record<string, number>;
   fillSubmitted: Record<string, number>;
   activePractice: ActivePracticeSession | null;
+  activeRetry: ActiveRetrySession | null;
   activeExam: ExamSession | null;
   examRecords: ExamRecord[];
   settings: Record<string, never>;
 }
 
-export const PERSIST_VERSION = 4;
+export const PERSIST_VERSION = 5;
 export const ANSWER_LOG_LIMIT = 5000;
 
 interface StartExamInput {
@@ -134,6 +148,13 @@ interface AppStore extends PersistedState {
   markPracticeMastered: (questionId: string) => void;
   restartPractice: () => void;
   clearPractice: () => void;
+  startRetry: (session: ActiveRetrySession) => void;
+  setRetryPosition: (index: number, phase?: 'running' | 'summary') => void;
+  recordRetryAttempt: (questionId: string, attempt: PracticeAttempt) => void;
+  markRetryViewed: (questionId: string) => void;
+  markRetryMastered: (questionId: string) => void;
+  restartRetry: () => void;
+  clearRetry: () => void;
   startExam: (input: StartExamInput) => string;
   setExamAnswer: (questionId: string, answer: UserAnswer) => void;
   toggleExamMark: (questionId: string) => void;
@@ -145,13 +166,14 @@ interface AppStore extends PersistedState {
 
 function initialState(): PersistedState {
   return {
-    version: 4,
+    version: 5,
     answerLog: [],
     mistakes: {},
     favorites: [],
     subjectiveViewed: {},
     fillSubmitted: {},
     activePractice: null,
+    activeRetry: null,
     activeExam: null,
     examRecords: [],
     settings: {},
@@ -328,6 +350,83 @@ export const useAppStore = create<AppStore>()(
       clearPractice: () => {
         set({ activePractice: null });
       },
+      startRetry: (session) => {
+        set({ activeRetry: session });
+      },
+      setRetryPosition: (index, phase) => {
+        set((state) => {
+          const retry = state.activeRetry;
+          if (!retry) return {};
+          const nextIndex = Math.min(Math.max(0, index), retry.questionIds.length - 1);
+          return {
+            activeRetry: {
+              ...retry,
+              index: nextIndex,
+              phase: phase ?? retry.phase,
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      recordRetryAttempt: (questionId, attempt) => {
+        set((state) => {
+          const retry = state.activeRetry;
+          if (!retry || !retry.questionIds.includes(questionId)) return {};
+          return {
+            activeRetry: {
+              ...retry,
+              attempts: { ...retry.attempts, [questionId]: attempt },
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      markRetryViewed: (questionId) => {
+        set((state) => {
+          const retry = state.activeRetry;
+          if (!retry || !retry.questionIds.includes(questionId)) return {};
+          return {
+            activeRetry: {
+              ...retry,
+              viewedIds: { ...retry.viewedIds, [questionId]: true },
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      markRetryMastered: (questionId) => {
+        set((state) => {
+          const retry = state.activeRetry;
+          if (!retry || !retry.questionIds.includes(questionId)) return {};
+          return {
+            activeRetry: {
+              ...retry,
+              selfMastered: { ...retry.selfMastered, [questionId]: true },
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      restartRetry: () => {
+        set((state) => {
+          const retry = state.activeRetry;
+          if (!retry) return {};
+          return {
+            activeRetry: {
+              ...retry,
+              index: 0,
+              phase: 'running',
+              attempts: {},
+              viewedIds: {},
+              selfMastered: {},
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      clearRetry: () => {
+        set({ activeRetry: null });
+      },
       startExam: ({ chapterIds, count, durationSec }) => {
         const { questionIds, actualCount } = assembleExam({ chapterIds, count, pool: QUESTIONS });
         if (actualCount === 0) throw new Error('所选章节没有可用题目');
@@ -444,7 +543,7 @@ export const useAppStore = create<AppStore>()(
         set(initialState());
       },
       importBackup: (data) => {
-        set({ ...initialState(), ...data, version: 4, settings: {} });
+        set({ ...initialState(), ...data, version: 5, settings: {} });
       },
     }),
     {
@@ -455,10 +554,11 @@ export const useAppStore = create<AppStore>()(
         const state = (persistedState ?? {}) as Partial<Omit<AppStore, 'version'>>;
         return {
           ...state,
-          version: 4,
+          version: 5,
           subjectiveViewed: version < 2 ? {} : (state.subjectiveViewed ?? {}),
           fillSubmitted: state.fillSubmitted ?? {},
           activePractice: state.activePractice ?? null,
+          activeRetry: state.activeRetry ?? null,
         } as AppStore;
       },
       partialize: (state): PersistedState => ({
@@ -469,6 +569,7 @@ export const useAppStore = create<AppStore>()(
         subjectiveViewed: state.subjectiveViewed,
         fillSubmitted: state.fillSubmitted,
         activePractice: state.activePractice,
+        activeRetry: state.activeRetry,
         activeExam: state.activeExam,
         examRecords: state.examRecords,
         settings: state.settings,

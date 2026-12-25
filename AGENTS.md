@@ -55,7 +55,7 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 路由固定为 HashRouter，路由表与 PRD 第 3 节一致；不得新增 PRD 外的导航入口。
 - 样式只用 Tailwind 工具类 + 设计令牌（清爽学院风，色值见 tech-design 第 8 节）；不引入第三方 UI 组件库；状态色（绿/红/黄）只用于判分与状态标签。
 - 公式与上下标统一用 Markdown + `$...$` / `$$...$$`（KaTeX），题干/解析禁止内嵌原始 HTML；所有渲染走 `MarkdownView`。
-- 持久化：key `copknow:v1`（当前数据结构 `version: 4`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`）；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1/v2/v3）；`answerLog` 上限 5000 条滚动丢弃最旧。
+- 持久化：key `copknow:v1`（当前数据结构 `version: 5`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry`）；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1/v2/v3/v4）；`answerLog` 上限 5000 条滚动丢弃最旧。
 - 只在系统边界做校验（题库加载、导入数据）；内部调用不写多余防御和 try/catch。
 - 不写解释"代码在做什么"的注释；仅保留必要的一句式说明（如非显然约束、口径定义）。UI 文案用中文。
 - 不添加 PRD 范围外的功能（不做后端、登录、移动端适配、拍照搜题、主观题自动批改、真实 LLM、社交等）；P1 项只在 M3 工期允许时做。主观题仅保留「显示参考答案 + 手动错题/收藏」形态。
@@ -182,4 +182,6 @@ src/test/    单测（或与 core 同目录 *.test.ts）
   - 验证：`npm run verify` 全通过（validate 519 题 + audit + test 68/68 + build，主 JS gzip 246.17 kB）；内置浏览器清空数据后走通第一章开始练习→答对→下一题→返回首页显示「继续第一章 · 第 2 / 61 题」→点击继续回到第 2 题→上一题恢复「回答正确」→刷新仍恢复→点「重新设置」回到设置页；注入 v3 本地数据刷新后正常迁移到 v4 并保留统计，控制台无报错。
   - 提交号：`b9805bd`。
   - 线上发布：Qoder Sites 更新现有站点（actionId `c813272f-091c-4b58-88c0-fd87599f384a`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-Cs13RBjG.js`）、第一章开始练习→答对→下一题→首页显示继续卡片→点击恢复第 2 题，控制台无报错。
+- 已完成 **考试历史 + 报告趋势/题型 + 重练续答**：新增 `core/examHistory.ts`（`summarizeExamRecord`：自动判分得分、填空单列、正确率）与组卷页「历史考试」列表（交卷时间、章节、自动判分得分、填空数、用时、正确率，点击回到结果页，含空状态）；`core/stats.ts` 新增 `dailyActivity`（近 7 天按本地日期聚合自动判分作答）与 `typeStats`（按题型正确率），学习报告新增「近 7 天答题趋势」柱状图与「按题型正确率」卡片；错题重练 / 收藏重练新增 `activeRetry` 持久化会话（`src/lib/retrySession.ts` 的 `resolveRetrySession` 校验题型、章节筛选、题序仍在当前池与题号合法后恢复，否则新建），store 新增 `startRetry` / `setRetryPosition` / `recordRetryAttempt` / `markRetryViewed` / `markRetryMastered` / `restartRetry` / `clearRetry`，`QuestionRunner` 通过 `sessionKind` 复用重练 actions 并在小结返回时清空会话；持久化与备份升级为 version 5（`BACKUP_VERSION = 5`），`migrate` 与 `parseBackup` 兼容 v1–v4 并补 `activeRetry: null`；同步 PRD（F3/F4/F5/F7/F8/A5/A7/A8/A9/A10）、tech-design、README；新增 `examHistory` / `retrySession` / `MistakeRetryPage` 测试与 stats 趋势/题型测试。
+  - 验证：`npm run verify` 全通过（validate 519 题 + audit + test 79/79（16 个测试文件）+ build，主 JS gzip 248.20 kB）；内置浏览器清空数据后走通第一章作答 2 题→报告「7 日合计 2 次 / 正确率 50%」、单选 2 次 50%、判断 0 次「—」→错题重练答对第 1 题切到第 2 题→返回首页再进错题重练恢复「第 2 / 2 题」且上一题仍「回答正确」→完成小结返回后 `activeRetry` 清空且章节练习会话保留→收藏重练创建 `favorite-retry` 会话→10 题模拟考试交卷后组卷页「历史考试」显示自动判分 0 / 8、填空 2 不计分、用时与正确率并点回结果页→报告合计 13 次 23%、单选 11 次 27%、判断 2 次 0%；注入 v4 本地数据刷新后迁移到 v5 并保留原有记录；控制台无报错。
 - 里程碑 M1–M3 已全部完成，题库现为 519 题（客观 420 + 主观 99，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。

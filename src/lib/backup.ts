@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { PersistedState } from '../store/useAppStore';
 
-export const BACKUP_VERSION = 4;
+export const BACKUP_VERSION = 5;
 
 const userAnswerSchema = z.union([z.string(), z.array(z.string()), z.boolean()]);
 
@@ -96,9 +96,40 @@ const activePracticeSchema = z
   })
   .strict();
 
-const backupV4Schema = z
+const activeRetrySchema = z
+  .object({
+    kind: z.enum(['mistake-retry', 'favorite-retry']),
+    chapterId: z.number().int().min(1).max(8).nullable(),
+    questionIds: z.array(z.string().min(1)).min(1),
+    index: z.number().int().nonnegative(),
+    phase: z.enum(['running', 'summary']),
+    attempts: z.record(z.string(), practiceAttemptSchema),
+    viewedIds: z.record(z.string(), z.boolean()),
+    selfMastered: z.record(z.string(), z.boolean()),
+    startedAt: z.number().int().nonnegative(),
+    updatedAt: z.number().int().nonnegative(),
+  })
+  .strict();
+
+const backupV5Schema = z
   .object({
     version: z.literal(BACKUP_VERSION),
+    answerLog: z.array(answerLogEntrySchema),
+    mistakes: z.record(z.string(), mistakeEntryV2Schema),
+    favorites: z.array(z.string().min(1)),
+    subjectiveViewed: z.record(z.string(), z.number().int().nonnegative()),
+    fillSubmitted: z.record(z.string(), z.number().int().nonnegative()),
+    activePractice: activePracticeSchema.nullable(),
+    activeRetry: activeRetrySchema.nullable(),
+    activeExam: examSessionSchema.nullable(),
+    examRecords: z.array(examRecordSchema),
+    settings: z.record(z.string(), z.never()),
+  })
+  .strict();
+
+const backupV4Schema = z
+  .object({
+    version: z.literal(4),
     answerLog: z.array(answerLogEntrySchema),
     mistakes: z.record(z.string(), mistakeEntryV2Schema),
     favorites: z.array(z.string().min(1)),
@@ -159,6 +190,7 @@ export function buildBackup(state: PersistedState): PersistedState {
     subjectiveViewed: state.subjectiveViewed,
     fillSubmitted: state.fillSubmitted,
     activePractice: state.activePractice,
+    activeRetry: state.activeRetry,
     activeExam: state.activeExam,
     examRecords: state.examRecords,
     settings: {},
@@ -176,7 +208,7 @@ export function parseBackup(text: string): PersistedState {
   } catch {
     throw new Error('文件不是有效的 JSON');
   }
-  const current = backupV4Schema.safeParse(raw);
+  const current = backupV5Schema.safeParse(raw);
   if (current.success) {
     const data = current.data;
     return {
@@ -187,6 +219,24 @@ export function parseBackup(text: string): PersistedState {
       subjectiveViewed: data.subjectiveViewed,
       fillSubmitted: data.fillSubmitted,
       activePractice: data.activePractice,
+      activeRetry: data.activeRetry,
+      activeExam: data.activeExam,
+      examRecords: data.examRecords,
+      settings: {},
+    };
+  }
+  const v4 = backupV4Schema.safeParse(raw);
+  if (v4.success) {
+    const data = v4.data;
+    return {
+      version: BACKUP_VERSION,
+      answerLog: data.answerLog,
+      mistakes: data.mistakes,
+      favorites: data.favorites,
+      subjectiveViewed: data.subjectiveViewed,
+      fillSubmitted: data.fillSubmitted,
+      activePractice: data.activePractice,
+      activeRetry: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},
@@ -203,6 +253,7 @@ export function parseBackup(text: string): PersistedState {
       subjectiveViewed: data.subjectiveViewed,
       fillSubmitted: data.fillSubmitted,
       activePractice: null,
+      activeRetry: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},
@@ -219,6 +270,7 @@ export function parseBackup(text: string): PersistedState {
       subjectiveViewed: data.subjectiveViewed,
       fillSubmitted: {},
       activePractice: null,
+      activeRetry: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},
@@ -235,6 +287,7 @@ export function parseBackup(text: string): PersistedState {
       subjectiveViewed: {},
       fillSubmitted: {},
       activePractice: null,
+      activeRetry: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},

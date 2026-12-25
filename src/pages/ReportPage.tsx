@@ -5,12 +5,15 @@ import { CHAPTERS, getChapterById } from '../content/chapters';
 import { QUESTIONS } from '../content';
 import {
   chapterStats,
+  dailyActivity,
   overview,
   topicStats,
+  typeStats,
   weakChapters,
   WEAK_ACCURACY_THRESHOLD,
   WEAK_MIN_ATTEMPTS,
 } from '../core/stats';
+import { TYPE_LABELS } from '../content/labels';
 import { useAppStore } from '../store/useAppStore';
 import { Badge } from '../components/Badge';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -46,8 +49,15 @@ export function ReportPage() {
       chapters: chapterStats(source, QUESTIONS),
       weak: weakChapters(source, QUESTIONS),
       topics: topicStats(source, QUESTIONS),
+      daily: dailyActivity(source, QUESTIONS),
+      types: typeStats(source, QUESTIONS),
     };
   }, [answerLog, mistakes, favorites, subjectiveViewed, fillSubmitted]);
+
+  const weekAttempts = report.daily.reduce((sum, day) => sum + day.attempts, 0);
+  const weekCorrect = report.daily.reduce((sum, day) => sum + day.correctAttempts, 0);
+  const weekAccuracy = weekAttempts > 0 ? weekCorrect / weekAttempts : null;
+  const maxDailyAttempts = Math.max(1, ...report.daily.map((day) => day.attempts));
 
   const weakIds = new Set(report.weak.map((row) => row.chapterId));
   const chapterRows = CHAPTERS.map((chapter) => {
@@ -119,7 +129,7 @@ export function ReportPage() {
       <div>
         <h1 className="text-2xl font-semibold">学习报告</h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          基于本机全部作答记录（章节练习、模拟考试、错题重练、收藏重练）实时统计；正确率、知识点 Top 与薄弱章节仅统计自动判分题（单选 / 多选 / 判断），填空题与简答 / 计算题单列核对进度。
+          基于本机全部作答记录（章节练习、模拟考试、错题重练、收藏重练）实时统计；正确率、近 7 天趋势、题型正确率、知识点 Top 与薄弱章节仅统计自动判分题（单选 / 多选 / 判断），填空题与简答 / 计算题单列核对进度。
         </p>
       </div>
 
@@ -222,6 +232,81 @@ export function ReportPage() {
                   }%`,
                 }}
               />
+            </div>
+          </section>
+
+          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold">近 7 天答题趋势</h2>
+                <p className="mt-1 text-sm text-ink-secondary">
+                  按本机日期统计最近 7 天自动判分题的作答次数与正确率（含章节练习、模拟考试与错题重练，仅单选 / 多选 / 判断）。
+                </p>
+              </div>
+              <div className="text-right text-xs text-ink-secondary">
+                7 日合计作答 <span className="font-medium text-ink">{weekAttempts}</span> 次 · 答对{' '}
+                <span className="font-medium text-ink">{weekCorrect}</span> 次 · 正确率{' '}
+                <span className="font-medium text-primary">{formatPercent(weekAccuracy)}</span>
+              </div>
+            </div>
+            <div className="mt-5 flex items-end gap-3">
+              {report.daily.map((day) => (
+                <div key={day.date} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                  <span className="h-4 text-xs font-medium tabular-nums text-ink-secondary">
+                    {day.attempts > 0 ? day.attempts : ''}
+                  </span>
+                  <div className="flex h-28 w-full items-end justify-center">
+                    <div
+                      className={cn('w-9 rounded-t-btn transition-all', day.attempts > 0 ? 'bg-primary' : 'bg-line')}
+                      style={{
+                        height: day.attempts > 0 ? `${Math.max(Math.round((day.attempts / maxDailyAttempts) * 100), 8)}%` : '2px',
+                      }}
+                      title={`${day.date}：作答 ${day.attempts} 次，答对 ${day.correctAttempts} 次${
+                        day.accuracy !== null ? `，正确率 ${formatPercent(day.accuracy)}` : ''
+                      }`}
+                    />
+                  </div>
+                  <span className="text-xs text-ink-secondary">{day.label}</span>
+                  <span className="text-[11px] tabular-nums text-ink-secondary">
+                    {day.attempts > 0 ? formatPercent(day.accuracy) : '—'}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {weekAttempts === 0 && (
+              <p className="mt-3 rounded-btn bg-bg px-4 py-3 text-sm text-ink-secondary">
+                最近 7 天还没有自动判分题作答记录，完成几次练习后这里会显示每日趋势。
+              </p>
+            )}
+          </section>
+
+          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+            <h2 className="text-base font-semibold">按题型正确率</h2>
+            <p className="mt-1 text-sm text-ink-secondary">
+              按题型汇总全部作答记录中的自动判分题；正确率 = 答对次数 ÷ 总作答次数，填空题与简答 / 计算题不计入。
+            </p>
+            <div className="mt-4 grid grid-cols-3 gap-4">
+              {report.types.map((row) => (
+                <div key={row.type} className="rounded-card border border-line bg-bg p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium">{TYPE_LABELS[row.type]}</span>
+                    <span className="text-xs text-ink-secondary">作答 {row.attempts} 次</span>
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="text-2xl font-semibold">{formatPercent(row.accuracy)}</span>
+                    <span className="text-xs text-ink-secondary">正确率</span>
+                  </div>
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-line">
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${Math.round((row.accuracy ?? 0) * 100)}%` }}
+                    />
+                  </div>
+                  <div className="mt-1.5 text-xs tabular-nums text-ink-secondary">
+                    答对 {row.correctAttempts} / {row.attempts} 次
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
 

@@ -1,4 +1,4 @@
-import { isAutoGradedType, isFillType, isSubjectiveType, type Question } from '../content/schema';
+import { isAutoGradedType, isFillType, isSubjectiveType, type Question, type QuestionType } from '../content/schema';
 
 export interface StatsSource {
   answerLog: readonly { questionId: string; chapterId: number; correct: boolean }[];
@@ -43,6 +43,31 @@ export interface TopicStat {
   correctAttempts: number;
   wrongCount: number;
   accuracy: number;
+}
+
+export interface DailyActivity {
+  date: string;
+  label: string;
+  attempts: number;
+  correctAttempts: number;
+  accuracy: number | null;
+}
+
+export interface ActivityLogEntry {
+  questionId: string;
+  correct: boolean;
+  ts: number;
+}
+
+export interface DailyActivitySource {
+  answerLog: readonly ActivityLogEntry[];
+}
+
+export interface TypeStat {
+  type: QuestionType;
+  attempts: number;
+  correctAttempts: number;
+  accuracy: number | null;
 }
 
 export const WEAK_MIN_ATTEMPTS = 5;
@@ -94,7 +119,7 @@ interface LoggedQuestion {
   correct: boolean;
 }
 
-function collectLoggedQuestions(state: StatsSource, bank: readonly Question[]): LoggedQuestion[] {
+function collectLoggedQuestions(state: Pick<StatsSource, 'answerLog'>, bank: readonly Question[]): LoggedQuestion[] {
   const byId = new Map(bank.map((question) => [question.id, question]));
   return state.answerLog.flatMap((entry) => {
     const question = byId.get(entry.questionId);
@@ -229,6 +254,63 @@ export function weakChapters(state: StatsSource, bank: readonly Question[]): Cha
         row.attempts >= WEAK_MIN_ATTEMPTS && row.accuracy !== null && row.accuracy < WEAK_ACCURACY_THRESHOLD,
     )
     .sort((a, b) => (a.accuracy ?? 1) - (b.accuracy ?? 1));
+}
+
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function dailyActivity(
+  state: DailyActivitySource,
+  bank: readonly Question[],
+  days = 7,
+  now = Date.now(),
+): DailyActivity[] {
+  const byId = new Map(bank.map((question) => [question.id, question]));
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const buckets = new Map<string, { date: string; label: string; attempts: number; correctAttempts: number }>();
+  const ordered: { date: string; label: string; attempts: number; correctAttempts: number }[] = [];
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const day = new Date(today);
+    day.setDate(today.getDate() - offset);
+    const item = {
+      date: localDateKey(day),
+      label: `${day.getMonth() + 1}/${day.getDate()}`,
+      attempts: 0,
+      correctAttempts: 0,
+    };
+    buckets.set(item.date, item);
+    ordered.push(item);
+  }
+  for (const entry of state.answerLog) {
+    const question = byId.get(entry.questionId);
+    if (!question || !isAutoGradedType(question.type)) continue;
+    const bucket = buckets.get(localDateKey(new Date(entry.ts)));
+    if (!bucket) continue;
+    bucket.attempts += 1;
+    if (entry.correct) bucket.correctAttempts += 1;
+  }
+  return ordered.map((item) => ({
+    ...item,
+    accuracy: item.attempts > 0 ? item.correctAttempts / item.attempts : null,
+  }));
+}
+
+const AUTO_TYPE_ORDER: QuestionType[] = ['single', 'multiple', 'judge'];
+
+export function typeStats(state: Pick<StatsSource, 'answerLog'>, bank: readonly Question[]): TypeStat[] {
+  const logged = collectLoggedQuestions(state, bank);
+  return AUTO_TYPE_ORDER.filter((type) => bank.some((question) => question.type === type)).map((type) => {
+    const entries = logged.filter((item) => item.question.type === type);
+    const correctAttempts = entries.filter((item) => item.correct).length;
+    return {
+      type,
+      attempts: entries.length,
+      correctAttempts,
+      accuracy: entries.length > 0 ? correctAttempts / entries.length : null,
+    };
+  });
 }
 
 export function topicStats(state: StatsSource, bank: readonly Question[]): TopicStat[] {
