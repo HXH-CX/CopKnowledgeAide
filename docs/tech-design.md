@@ -501,4 +501,4 @@ CopKnowledgeAide/
 8. 新增「关于」页（`/about` + 顶部导航入口），展示站点初衷、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明与快捷入口；文案集中在 `src/content/about.ts`。
 9. 新增模拟考试历史（组卷页「历史考试」列表，`core/examHistory.ts` 摘要并跳回结果页）、学习报告「近 7 天答题趋势」与「按题型正确率」（`core/stats.ts` 的 `dailyActivity` / `typeStats`）、错题重练与收藏重练续答（`activeRetry` 持久化 + `lib/retrySession.ts` 恢复校验）；持久化与备份升级为 version 5，`migrate` 与 `parseBackup` 兼容 v1–v4。
 10. 新增题库搜索与按知识点筛选：`core/searchQuestions.ts`（`searchQuestions` / `collectTopics`）+ `/practice/search` 搜索页 + `/practice/item/:questionId` 单题练习页，章节列表页提供「搜索题目」入口；搜索条件同步 URL，返回时保留条件。
-11. 对 191 道 `aiDerived` 题目完成一轮答案与解析复核，修正 `ch2-080`（规格化负尾数最小值改为 `1.011…1`）、`ch3-106`（低电平有效使能端取反后经与非门实现译码器）、`ch5-076`（流水线阻塞 / 气泡）三处答案，并澄清 `ch4-037` 的 RISC 80/20 表述；`validate:bank` 与 `audit:bank`（519 题、690 处 KaTeX）通过。
+11. 对 191 道 `aiDerived` 题目完成两轮答案与解析复核：第一轮修正 `ch2-080`（规格化负尾数最小值改为 `1.011…1`）、`ch3-106`（低电平有效使能端取反后经与非门实现译码器）、`ch5-076`（流水线阻塞 / 气泡）并澄清 `ch4-037`；第二轮修正 `ch6-022`（物理特性）、`ch7-021`（30 帧/S）、`ch7-027`（自然语言）、`ch7-026`（清除残像）、`ch3-107`（按课程口径平均存取时间 15ns）、`ch2-104`（Booth 5 次比较与逐步表）、`ch2-095`（舍入验算）及若干表述与填空变体；同时将全库 98 处数学模式中文下标（`_补/_原/_反/_移`）改为 `_{\text{…}}`，消除 KaTeX 严格模式警告。`validate:bank` 与 `audit:bank`（519 题、703 处 KaTeX）通过。
