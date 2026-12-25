@@ -205,7 +205,7 @@ npm run preview             # 预览构建产物（默认 http://localhost:4173�
 | `npm run dev` | Vite 开发服务器，浏览器实点验证 |
 | `npm run build` | `tsc --noEmit` + 生产构建，输出 `dist/`（`base: './'`） |
 | `npm run preview` | 本地预览构建产物 |
-| `npm run test` | Vitest 单测 + 组件测试（118 条） |
+| `npm run test` | Vitest 单测 + 组件测试（138 条） |
 | `npm run validate:bank` | 校验 562 题字段联动、id 唯一性并输出分布 |
 | `npm run audit:bank` | 题库内容审计（公式 / 提示 / 答案引用 / 重复题干） |
 | `npm run verify` | 本地与 CI 的统一验收入口 |
