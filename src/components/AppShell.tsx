@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { to: '/mistakes', label: '错题本', end: false },
   { to: '/favorites', label: '收藏', end: false },
   { to: '/report', label: '学习报告', end: false },
+  { to: '/comments', label: '评论区', end: false },
   { to: '/about', label: '关于', end: false },
 ];
 

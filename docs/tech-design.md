@@ -1,16 +1,16 @@
 # 技术设计文档（Tech Design）：CopKnowledgeAide
 
-> 阶段 3 产出 · 日期：2026-12-24 · 状态：待用户确认
+> 阶段 3 产出 · 日期：2026-12-24 · 更新：2026-12-25（追加 Supabase 匿名评论区） · 状态：待用户确认
 > 上游文档：[需求研究](./research.md) · [PRD](./PRD.md)
 
 ## 1. 设计目标与约束
 
-- **形态**：纯前端静态单页应用（SPA），无后端、无数据库；构建产物为静态文件，可本地运行或部署到任意静态托管（含 Qoder Sites）。
+- **形态**：前端为纯前端静态单页应用（SPA），构建产物为静态文件，可本地运行或部署到任意静态托管（含 Qoder Sites）；仅匿名评论区通过 Supabase Edge Function 访问 Supabase Postgres 与私有 Storage，学习数据仍只存浏览器本地。
 - **平台**：仅桌面端，设计基准宽度 ≥1280px。
-- **数据**：收藏、错题、答题记录、考试会话全部存浏览器本地（localStorage），刷新不丢。
+- **数据**：收藏、错题、答题记录、考试会话全部存浏览器本地（localStorage），刷新不丢；评论、回复、点赞、举报与图片元数据存 Supabase（仅保留规则内期限）。
 - **题库**：按教材第六版第 1–8 章组织的结构化 JSON，随构建打包；录入后由校验脚本 + 单测兜底数据质量。
-- **智能体**：MVP 为规则版（读取题目预置字段），通过 `TutorProvider` 接口隔离，预留 LLM 实现。
-- **非目标**：服务端、账号系统、实时同步、移动端适配、SSR。
+- **智能体**：讲题助手为规则版（读取题目预置字段），通过 `TutorProvider` 接口隔离，预留 LLM 实现；评论区内置独立规则审核智能体（服务端强制 + 前端预检，同一套规则模块）。
+- **非目标**：账号系统、实时同步、移动端适配、SSR；除评论区外不增加其他后端能力。
 
 ## 2. 技术选型
 
@@ -25,6 +25,7 @@
 | 数据校验 | Zod | 题目 JSON、持久化数据结构校验；同时用于 `validate:bank` 脚本 |
 | 测试 | Vitest（纯逻辑单测）+ 浏览器实点验收 | 判分、组卷、错题状态机、统计口径必须有单测 |
 | 图标 | `lucide-react` | 简洁线性图标，契合学院风 |
+| 评论区后端 | Supabase Free（Postgres + 私有 Storage + Edge Function/Deno + `supabase-js`） | 当前 Qoder Sites 套餐不支持后端；Supabase 免费额度足够、无需给访客登录；静态前端通过 CORS 仅允许本站的 HTTPS Function 调用 |
 
 > 版本以创建项目时 `npm create vite` 拉取的最新稳定版为准（React 18/19、Vite 5/6 均可，接口不变）。
 
@@ -52,6 +53,8 @@
 ```
 
 **数据流**：用户答题 → 自动判分题经 `grading` 判分写 `answerLog` + 错题状态（`mistakeBook`），填空题写 `fillSubmitted` 对照内置答案，主观题写 `subjectiveViewed` → UI 从 store 派生统计（`stats`）→ 学习报告/首页展示。模拟考试额外维护 `activeExam` 会话，提交时自动判分题统一判分、填空题记录对照进度并落盘 `examRecords`。
+
+**评论区数据流**：`CommentsPage`（懒加载 chunk）→ `lib/commentsApi.ts`（带 `apikey` + anon JWT + `X-Device-Id`，可选 `X-Admin-Key`）→ Supabase Edge Function `comments-api`（`verify_jwt = false`，CORS 白名单）→ 规则审核（`rules.mjs`）→ Postgres（service role，RLS 开启且无公开策略）与私有 Storage bucket `comment-images`。页面加载先 `POST /maintenance` 再 `GET /feed`；所有写接口前也执行维护。图片经 Function `/images/:id` 校验帖子可见性后流式返回，浏览器不直接访问 Storage。
 
 ## 4. 数据设计
 
@@ -246,6 +249,56 @@ interface ExamRecord {
 - 备份文件 `BACKUP_VERSION = 5`，包含 `subjectiveViewed`、`fillSubmitted`、`activePractice` 与 `activeRetry`；`parseBackup` 兼容导入 v1/v2/v3/v4 旧备份并升级为 v5（补空字段）。
 - 不持久化派生态（正确率、进度等一律由 `answerLog`/`mistakes`/`subjectiveViewed`/`fillSubmitted` 实时计算）。
 
+### 4.5 评论区数据模型（Supabase Postgres + Storage）
+
+迁移文件：`supabase/migrations/20261225000000_comments.sql`。评论数据不使用 Zustand/localStorage 保存（仅设备标识存 localStorage 键 `copknow:comments-device`）。
+
+```sql
+comment_posts (
+  id uuid PRIMARY KEY, device_hash text NOT NULL, ip_hash text NOT NULL,
+  created_day text NOT NULL,              -- 北京时间 YYYY-MM-DD
+  created_at timestamptz NOT NULL,
+  tag text NOT NULL,                      -- bug | question | suggestion
+  title text NOT NULL, body text NOT NULL,
+  status text NOT NULL DEFAULT 'active',  -- active | curated | hidden
+  curated_day text, curated_until_day text,
+  report_count integer NOT NULL DEFAULT 0,
+  moderation jsonb NOT NULL DEFAULT '{}',
+  UNIQUE (device_hash, created_day)       -- 每浏览器每天 1 条新帖
+);
+comment_replies (
+  id uuid PRIMARY KEY, post_id uuid NOT NULL REFERENCES comment_posts(id) ON DELETE CASCADE,
+  device_hash text NOT NULL, ip_hash text NOT NULL,
+  created_day text NOT NULL, created_at timestamptz NOT NULL,
+  body text NOT NULL, status text NOT NULL DEFAULT 'active', -- active | hidden
+  report_count integer NOT NULL DEFAULT 0, moderation jsonb NOT NULL DEFAULT '{}'
+);
+comment_likes (
+  post_id uuid NOT NULL REFERENCES comment_posts(id) ON DELETE CASCADE,
+  device_hash text NOT NULL, ip_hash text NOT NULL,
+  created_day text NOT NULL, created_at timestamptz NOT NULL,
+  PRIMARY KEY (post_id, device_hash)
+);
+comment_reports (
+  target_type text NOT NULL, target_id uuid NOT NULL, device_hash text NOT NULL,
+  created_day text NOT NULL, created_at timestamptz NOT NULL,
+  PRIMARY KEY (target_type, target_id, device_hash)
+);
+comment_images (
+  id uuid PRIMARY KEY, device_hash text NOT NULL,
+  post_id uuid REFERENCES comment_posts(id) ON DELETE CASCADE,
+  object_path text NOT NULL UNIQUE, mime text NOT NULL,
+  width integer NOT NULL, height integer NOT NULL, size_bytes integer NOT NULL,
+  status text NOT NULL DEFAULT 'pending', -- pending | attached
+  created_day text NOT NULL, created_at timestamptz NOT NULL
+);
+```
+
+- 所有表 `enable row level security` 且不创建公开策略，并 `revoke all ... from anon, authenticated`；只有 Edge Function 的 service role 能访问。
+- Storage：私有 bucket `comment-images`；对象路径由服务端生成 `comments/<uuid>.<ext>`，不接受客户端路径。前端不持有 service role key。
+- 索引：`comment_posts(created_day,status)`、`comment_posts(status,curated_until_day)`、`comment_replies(post_id,created_at)`、`comment_replies(device_hash,created_day)`、`comment_likes(post_id)`、`comment_likes(device_hash,created_day)`、`comment_reports(target_type,target_id)`、`comment_reports(device_hash,created_day)`、`comment_images(post_id)`、`comment_images(status,created_at)`、`comment_images(device_hash,created_day)`。
+- 清理与 Top3：见 `rules.mjs` 的 `planRetention` / `selectTopPosts` 与 Function 的 `runMaintenance`；保留口径与 PRD F11 一致（同分按 `created_at` 升序、再按 `id` 升序；`curated_until_day = addDays(created_day, 3)`，`< today` 即删除）。
+
 ## 5. 核心业务逻辑（纯函数模块，全部配 Vitest 单测）
 
 ### 5.1 `core/grading.ts`
@@ -315,6 +368,39 @@ interface TutorProvider {
 - 未来 `LlmTutorProvider` 只需实现同一接口（可另加异步追问方法），UI 组件 `LayeredHint` 不感知来源。
 - 「讲题追问」UI 逻辑：`LayeredHint` 组件接收 `question` 与 `mode: 'after-correct' | 'after-wrong' | 'review'`；答错时默认仅展开思路提示，关键步骤逐条点击揭示；答对/回顾时默认展开完整解析。
 
+### 5.7 评论区规则模块与 Edge Function 接口
+
+**共享规则模块** `supabase/functions/comments-api/rules.mjs`（纯 ESM，无 Deno/Node 依赖；前端经 `src/core/commentsRules.ts` 复用，单测直接覆盖）：
+
+- 常量：`LIMITS`（标题 2–50、正文 2–500、回复 1–300、图片 ≤1MiB/≤2 张/天 6 张、每设备每天 1 帖/8 回复/60 赞/20 举报、IP 上限等）、`POST_TAGS`。
+- 时间：`beijingDayKey(date)`（固定 UTC+8）、`addDays(dayKey, n)`、`beijingDayRange`。
+- 文本规范化与审核：`normalizeForModeration`（NFKC、转小写、去零宽/控制字符、去空白标点、常见符号/数字替换）→ `moderateContent({ title, body })` 返回 `{ allowed, score, categories:[{ id,label,severity }], suggestion, summary }`；词库 + 正则覆盖违法、色情低俗、暴恐自残、赌博诈骗、毒品违禁、广告引流、隐私联系方式（手机/身份证/邮箱/QQ/微信/URL）、辱骂骚扰、灌水刷屏；高风险或中风险累计达到阈值即拒绝，不回显命中词；保存 `summary`（仅类别与分值）。
+- 图片校验：`inspectImage(bytes)` 校验魔数与结构（PNG 逐 chunk + CRC、JPEG 段解析且拒绝 EXIF/XMP/注释、WebP RIFF/VP8 且拒绝 EXIF/XMP/动图）、尺寸 16–1600、大小 ≤1MiB、拒绝尾部附加数据；返回 `{ ok, mime, width, height, size, ext }` 或安全错误码。
+- 排序/保留：`selectTopPosts(posts, scoreById, limit=3)`（score=赞+有效回复，同分 `createdAt` 升序、`id` 升序）；`curatedUntilDay(dayKey)`；`isPubliclyVisible(post, today)`；`buildFeed` 等纯函数。
+
+**Edge Function** `supabase/functions/comments-api/`（`supabase/config.toml` 中 `verify_jwt = false`；源码含 `index.ts`、`app.mjs`、`rules.mjs`、`rules.d.mts`）：
+
+| 方法与路径 | 说明 |
+|---|---|
+| `GET /config` | 返回 `adminEnabled`、`limits`、`tags`；不读库 |
+| `POST /maintenance` | 执行惰性维护（Top3 转精选、过期/落选/隐藏清理、过期 pending 图片清理），返回 `today` 与删除数量 |
+| `GET /feed` | 返回 `today`、`todayPosts`（今日 active）、`curated`（`status=curated` 且未过期，按 `curated_day` 倒序）、`quota`、`limits`、`serverNow`；按设备返回 `likedByMe` / `reportedByMe` / `isMine` |
+| `POST /posts` | 校验 `tag/title/body/imageIds`、设备额度、规则审核；校验图片归属与 pending 状态；创建帖子并绑定图片（≤2 张） |
+| `POST /posts/:id/like` | body `{ action: 'like' \| 'unlike' }`；幂等；校验可见性与点赞日额度 |
+| `POST /posts/:id/replies` | 校验回复文本、每日额度与审核；创建一级回复 |
+| `POST /reports` | body `{ targetType: 'post' \| 'reply', targetId }`；每设备去重；同一目标第 3 个不同设备举报后置 `hidden` |
+| `POST /images` | 原始二进制上传（`Content-Type` 为 PNG/JPEG/WebP）；`inspectImage` 严格校验后存私有 bucket + pending 行；返回尺寸/类型 |
+| `DELETE /images/:id` | 仅设备本人可删除 pending 图片（提交失败时清理） |
+| `GET /images/:id` | 仅当图片已 attached 且所属帖子公开可见时返回字节；严格响应头 |
+| `GET /admin/hidden` | 需 `X-Admin-Key`；列出隐藏帖子/回复 |
+| `DELETE /admin/posts/:id`、`DELETE /admin/replies/:id` | 需 `X-Admin-Key`；物理删除并清理关联记录与 Storage 对象 |
+| `POST /admin/posts/:id/restore`、`POST /admin/replies/:id/restore` | 需 `X-Admin-Key`；隐藏内容恢复（过期的帖子拒绝恢复） |
+
+- **身份与限频**：`X-Device-Id`（16–64 位小写十六进制）→ SHA-256 加盐 `device_hash`；IP 取 `x-forwarded-for` / `x-real-ip` 首项并哈希为 `ip_hash`；不存原始值。日期均按 UTC+8。`comment_posts(device_hash, created_day)` 唯一约束兜底并发；点赞/举报主键兜底重复；回复/点赞/图片/举报按设备哈希 + 日期计数限频，帖子/回复/点赞/图片另有单 IP 宽松上限。
+- **错误约定**：JSON `{ error: code, message?, categories?, requestId? }`；不返回 SQL/Storage 原始错误。主要 code：`invalid_input`、`device_required`、`moderation_blocked`、`daily_post_limit`、`rate_limited`、`not_found`、`admin_required`、`admin_not_configured`、`invalid_upload`、`payload_too_large`、`service_unavailable`。
+- **CORS 与请求限制**：允许来源 = `https://cop-quiz-f75gxhr5rba.qoder.zone` + 本地开发来源（`http://localhost:5173`、`http://127.0.0.1:5173`），可由 `ALLOWED_ORIGINS` 追加；`OPTIONS` 返回允许的方法/头；不使用 Cookie；JSON 请求体 ≤ 8KB，图片 ≤ 1.1MB（流式计字节）；写接口检查 `Origin`（若存在）在白名单内。前端使用 `apikey` + anon key 调用，Function 内只使用服务端注入的 `SUPABASE_SERVICE_ROLE_KEY`；`ADMIN_KEY` 为 Supabase Secret，常量时间比较，未配置时管理接口返回 `admin_not_configured`。
+- **本地验证**：`dev/comments-local-server.mjs` 用内存 fake Supabase + fake Storage 运行 `app.mjs`（不进入部署包），`npm run dev:comments` 启动；生产函数入口 `index.ts` 通过 `npm:@supabase/supabase-js@2` 创建真实客户端与 Storage 适配器。
+
 ## 6. 路由与页面/组件设计
 
 | 路由（HashRouter） | 页面组件 | 说明 |
@@ -333,10 +419,12 @@ interface TutorProvider {
 | `/favorites/retry` | `FavoriteRetryPage` | 复用 `QuestionRunner`，来源 `favorite-retry`；同样通过 `activeRetry` 恢复上次重练进度 |
 | `/report` | `ReportPage` | 近 7 天答题趋势（柱状图）+ 按题型正确率 + 章节统计表 + 知识点错误 Top + 薄弱章节卡片 + 清空数据入口 |
 | `/about` | `AboutPage` | 关于页：站点信息、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明；文案配置在 `src/content/about.ts` |
+| `/comments` | `CommentsPage` | 匿名评论区（独立懒加载 chunk，不经过 `BankGate`）：今日发帖表单（标签/标题/正文/图片 + 规则预检）、今日讨论/往期精选、点赞、一级回复、举报、图片预览、管理模式；无 Supabase 环境变量时显示未配置提示 |
 
 **共享组件（`src/components/`）**
 
-- `AppShell`：顶部导航（7 个入口）+ 内容容器（max-width 1200px）。
+- `AppShell`：顶部导航（8 个入口）+ 内容容器（max-width 1200px）。
+- `CommentsPage` / `CommentComposer` / `CommentPostCard` / `CommentAdminPanel`：评论页编排、发帖表单与图片压缩、帖子/回复/点赞/举报展示、管理员密钥与隐藏内容治理；API 调用集中在 `lib/commentsApi.ts`，设备标识在 `lib/commentsDevice.ts`，图片预处理在 `lib/commentImage.ts`。
 - `AboutPage`：站点信息与数据速览、创作者/测试人员致敬卡、励志语句墙、搞笑小故事、技术小档案与快捷入口；内容读取 `src/content/about.ts`。
 - `QuestionCard`：题干（Markdown/KaTeX 渲染）+ `AnswerInput`（单选/多选/判断/填空）+ 提交按钮；用于非主观题。
 - `SubjectiveCard`：主观题（简答/计算）题干 + 「显示答案/收起答案」（MarkdownView 渲染 `referenceAnswer`）+ 「加入错题本/移出错题本」+ 收藏按钮；错题重练场景提供「我已掌握，移出错题本」。
@@ -388,6 +476,11 @@ CopKnowledgeAide/
 ├─ raw/                     # 用户提供的原始 PPT / 真题 / 作业（不打包）
 ├─ scripts/
 │  └─ validate-bank.mjs     # 题库校验 + 统计报告（npm run validate:bank）
+├─ supabase/
+│  ├─ config.toml            # functions.comments-api verify_jwt = false
+│  ├─ migrations/20261225000000_comments.sql
+│  └─ functions/comments-api/ # index.ts / app.mjs / rules.mjs / rules.d.mts
+├─ dev/comments-local-server.mjs # 本地 fake Supabase/Storage（不部署）
 ├─ src/
 │  ├─ main.tsx / App.tsx    # 入口 + 路由表
 │  ├─ index.css             # Tailwind 入口与设计令牌
@@ -434,6 +527,13 @@ CopKnowledgeAide/
 - 最终验收：逐条过 A1–A11，浏览器实点；`npm run build` 产物抽查；更新部署说明（可部署 Qoder Sites，`base:'./'` + HashRouter 免重写）。
 - **验收**：全部验收项通过；git 提交 `M3: ...`。
 
+### M4 匿名评论区（追加，A14）
+
+- Supabase 迁移与 RLS/私有 bucket；Edge Function `comments-api`（规则审核、发帖/回复/点赞/举报/图片/管理员/维护）。
+- 前端 `/comments` 路由与导航入口（懒加载）、发帖预检、图片客户端压缩、今日/精选/管理模式。
+- 单测覆盖规则审核、图片校验、清理/Top3、接口路由与限频、页面交互；本地 fake 后端实点与真实 Supabase 部署验证。
+- **验收**：过 A14；`npm run verify` 全绿；浏览器实点发帖/回复/点赞/举报/图片/审核/清理/管理员；提交信息 `M4: ...`。
+
 ## 11. 测试与验收策略
 
 - **单测（Vitest）**：
@@ -447,26 +547,35 @@ CopKnowledgeAide/
   - `searchQuestions`：空查询返回空、大小写不敏感匹配题号/题干/知识点/选项、多词 AND 与知识点/章节叠加、仅选项命中排在主字段命中之后、`collectTopics` 按章节聚合与排序。
   - `tutor`：规则版四级提示读取与字段缺失兜底。
   - `content`：题库全量通过 Zod（`validate:bank` 同源）。
+  - `commentsRules`：文本规范化/敏感词与变体拦截、隐私与广告、正常题目讨论放行；图片魔数/尺寸/EXIF/尾部数据校验；北京时间日期边界；Top3 同分与保留期计算；评论可见性过滤。
+  - `commentsApi`：Edge Function 路由（fake Supabase + fake Storage）：发帖额度与唯一约束、规则拦截、回复/点赞/举报限频、3 人举报自动隐藏、管理员密钥、图片上传/归属/可见性输出、维护清理与 Storage 对象删除、CORS/路径规范化/请求体大小。
+  - `commentsApiClient`：环境变量缺失、请求头、错误映射、设备标识生成与持久化、图片 URL。
 - **组件与页面测试（Vitest + jsdom + Testing Library）**：
   - `MarkdownView`：KaTeX 行内公式与 Markdown 列表渲染、原始 HTML 脚本清理。
   - `QuestionRunner`：单选即时判分与小结、答错默认只展思路提示、填空题不判对错并列出用户答案与内置答案、数字快捷键作答与 ←/→ 切题。
   - `SubjectiveCard`：显示/收起参考答案与 `subjectiveViewed` 写入、手动加入/移出错题本与收藏、重练掌握移出。
   - `App`：题库按需加载后渲染首页空状态与继续练习入口。
   - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口。
+  - `CommentsPage`：加载/空状态/错误重试、今日与精选 tab、发帖预检与提交、回复与点赞调用、图片预览与移除、举报确认、管理员密钥进入/退出；1280px 无横向溢出。
   - `PracticePage`：章节练习离开后恢复题号与作答、重新设置清空会话。
   - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话。
   - `QuestionSearchPage`：输入关键词搜索并展示结果、点击进入单题练习、返回后保留搜索条件；无匹配展示空状态并可清空筛选（当前共 86 条测试 / 18 个测试文件）。
   - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
-- **构建**：`npm run build` 成功，检查 `dist/` 体积合理（目标首包 JS gzip < 300KB，KaTeX 字体按需），本地 `npm run preview` 可运行。
-- **Git**：每里程碑一次提交，提交信息 `M1: ...` / `M2: ...` / `M3: ...`。
+- **构建**：`npm run build` 成功，检查 `dist/` 体积合理（目标首包 JS gzip < 300KB，评论页与 KaTeX 按需加载），本地 `npm run preview` 可运行。
+- **Git**：每里程碑一次提交，提交信息 `M1: ...` / `M2: ...` / `M3: ...` / `M4: ...`。
 
 ## 12. 部署方案
 
 - `vite.config.ts` 设 `base: './'`，配合 `HashRouter`，`dist/` 可直接丢到任意静态目录/子路径。
-- Qoder Sites 或其他静态托管：仅需上传构建产物，无需后端与环境变量。
-- 本地：`npm run dev`（开发）/ `npm run preview`（构建产物预览）。
+- 前端仍可上传 `dist/` 到 Qoder Sites（当前套餐仅静态）或其他静态托管；评论区需要额外配置 Supabase：
+  1. 新建 Supabase Free 项目；在 SQL Editor 执行 `supabase/migrations/20261225000000_comments.sql`（建表、RLS、私有 bucket）。
+  2. 安装/使用 `npx supabase` 登录，`npx supabase functions deploy comments-api --project-ref <ref>`（`verify_jwt = false` 由 `supabase/config.toml` 或 `--no-verify-jwt` 指定）。
+  3. 在 Supabase 项目 Secrets 设置 `ADMIN_KEY`（管理员密钥，勿提交仓库）；可选 `ALLOWED_ORIGINS`（额外允许来源，逗号分隔）。
+  4. 构建前端时提供 `VITE_COMMENTS_API_URL=https://<ref>.supabase.co/functions/v1/comments-api` 与 `VITE_COMMENTS_ANON_KEY=<anon/publishable key>`（存 `.env.local`，不提交；anon key 为公开客户端密钥，数据库由 RLS 拒绝直连）。
+  5. 上线后验证 CORS、发帖/回复/点赞/举报/图片/清理与管理模式；若校园网访问 `<ref>.supabase.co` 不稳定，可在 Supabase 配置自定义域名。
+- 本地：`npm run dev` + `npm run dev:comments`（fake 后端，指定 `VITE_COMMENTS_API_URL=http://127.0.0.1:8787`）；`npm run preview` 仅适配已构建好的真实 Supabase 地址。
 
 ## 13. 风险与应对
 
@@ -479,6 +588,10 @@ CopKnowledgeAide/
 | 答题流水增长 | 存储变慢/超限 | `answerLog` 上限 5000 条滚动丢弃最旧；记录很小，单条约 <100B |
 | 考试会话跨页/断点 | 刷新丢答卷 | `activeExam` 持久化 + `startedAt` 计算剩余时间；页面加载时已超时自动交卷 |
 | 纯前端无法接真 AI | 助手智能度有限 | MVP 规则版 + `TutorProvider` 抽象，后续可接用户 API Key 的 LLM Provider |
+| 评论区违规内容/图片滥用 | 站点合规与安全风险 | 服务端规则审核 + 图片严格解析/客户端重编码/私有存储代理 + 举报自动隐藏 + 管理员删除；不渲染 HTML/Markdown |
+| 匿名设备额度被清缓存绕过 | 每日 1 帖可被规避 | 接受为软限制；叠加 IP 日上限、回复/点赞限频、审核与人工治理 |
+| Supabase 免费项目闲置暂停/额度 | 评论区暂不可用 | README 说明唤醒方式；每日写入量远低于免费额度；函数返回安全错误码，页面显示重试提示 |
+| 跨域/部署配置错误 | 评论区不可用 | CORS 白名单可配置；本地 fake 适配器与真实部署分别验证；未配置 env 时页面降级提示不崩溃 |
 
 ## 14. 决策记录（问答结论）
 
@@ -491,7 +604,7 @@ CopKnowledgeAide/
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 86 条全绿，`validate:bank`、`audit:bank` 与生产构建通过。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 110 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13 条）。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片：有未交卷模拟考试时优先恢复考试；否则恢复 `activePractice` 进行中的章节练习（显示题号进度，点击自动回到上次题目与作答）；无进行中会话时回退到 `core/stats.ts` 的 `latestPractice`（最近作答或看答案的章节），无记录时引导选择章节。
@@ -503,3 +616,4 @@ CopKnowledgeAide/
 10. 新增题库搜索与按知识点筛选：`core/searchQuestions.ts`（`searchQuestions` / `collectTopics`）+ `/practice/search` 搜索页 + `/practice/item/:questionId` 单题练习页，章节列表页提供「搜索题目」入口；搜索条件同步 URL，返回时保留条件。
 11. 对 191 道 `aiDerived` 题目完成两轮答案与解析复核：第一轮修正 `ch2-080`（规格化负尾数最小值改为 `1.011…1`）、`ch3-106`（低电平有效使能端取反后经与非门实现译码器）、`ch5-076`（流水线阻塞 / 气泡）并澄清 `ch4-037`；第二轮修正 `ch6-022`（物理特性）、`ch7-021`（30 帧/S）、`ch7-027`（自然语言）、`ch7-026`（清除残像）、`ch3-107`（按课程口径平均存取时间 15ns）、`ch2-104`（Booth 5 次比较与逐步表）、`ch2-095`（舍入验算）及若干表述与填空变体；同时将全库 100 处数学模式中文下标（`_补/_原/_反/_移`）改为 `_{\text{…}}`，消除 KaTeX 严格模式警告。`validate:bank` 与 `audit:bank`（519 题、703 处 KaTeX）通过。
 12. 第 6–8 章与挑战题扩充：优先补入 `raw/章节习题` 与 `raw/模拟试卷` 中尚未录入的 13 道带答案题（第六章 3 / 第七章 6 / 第八章 4），并选用 2010–2025 年 408 统考真题中总线、外存/显示器、I/O 与中断/DMA 相关的 30 题（第六至八章 10 / 5 / 15，含 2022 年第 44 题计算题，解析中标注年份与题号）；挑战题由 19 道增至 29 道。全库现为 562 题（第一章 61 / 第二章 105 / 第三章 108 / 第四章 58 / 第五章 77 / 第六章 62 / 第七章 42 / 第八章 49；单选 292 / 判断 55 / 填空 115 / 简答 54 / 计算 46；基础 285 / 中等 248 / 挑战 29），`aiDerived` 仍为 191 题。`raw/模拟试卷` 试题 B 选择 10 等待时间原卷答案与教材口径冲突且已有同考点题，未录入。`validate:bank` 与 `audit:bank`（562 题、717 处 KaTeX）通过，KaTeX 严格模式 0 警告。
+13. M4 匿名评论区已上线 Supabase：部署 `comments-api`（`--remote=kvxsculgomswviolijsp --use-api --no-verify-jwt`），项目 `kvxsculgomswviolijsp` 已执行迁移并为 `service_role` 显式授予 5 张评论表的读写权限（新项目默认未自动授权，曾导致 42501），已配置 `ADMIN_KEY` Secret；线上验证 CORS/`/config`（`adminEnabled: true`）/`/maintenance`/`/feed`、审核拒绝 422、RLS 拒绝匿名访问、图片上传与代理安全头、发帖额度与幂等、回复/点赞、3 设备举报自动隐藏、隐藏后图片 404、pending 图片删除、生产构建浏览器发帖无控制台报错，测试数据已清空。

@@ -2,7 +2,7 @@
 
 在线体验：**https://cop-quiz-f75gxhr5rba.qoder.zone**
 
-面向《计算机组成原理》（白中英、戴志涛 · 科学出版社 第六版，第 1–8 章）期末复习的刷题 Web 应用。纯前端静态单页应用，桌面端（≥1280px）使用，中文界面；无需登录，学习数据全部保存在本机浏览器中。
+面向《计算机组成原理》（白中英、戴志涛 · 科学出版社 第六版，第 1–8 章）期末复习的刷题 Web 应用。静态前端 SPA + 匿名评论区后端（Supabase Edge Function / Postgres / 私有 Storage，仅存评论区内容），桌面端（≥1280px）使用，中文界面；无需登录，学习数据全部保存在本机浏览器中。
 
 ## 界面预览
 
@@ -27,6 +27,7 @@
 - **学习报告**：近 7 天答题趋势（每日作答次数与正确率）、按题型正确率、章节进度、自动判分正确率、错题数、知识点错误 Top、薄弱章节（自动判分作答 ≥5 次且正确率 <60%）与「去加练」；填空对照与主观题看答案单列进度（仅计入进度，不计正确率、知识点 Top 与薄弱判定）。
 - **首页学习概览**：总览指标、薄弱章节摘要与「继续练习」卡片（优先恢复未交卷的模拟考试，其次恢复进行中的章节练习并回到上次题号/作答结果，否则回到最近练习的章节）。
 - **本地数据**：支持 JSON 备份导出 / 导入（兼容旧版 v1–v4 备份）、清空全部数据（二次确认）。
+- **匿名评论区**：免登录，每个浏览器每天最多发布 1 条新帖（回复、点赞不占发帖额度但限频），支持 Bug 反馈 / 题目讨论 / 建议三个标签、一级回复、点赞与举报；每帖最多 2 张图片（PNG/JPEG/WebP，单张 ≤1MB，客户端压缩去 EXIF，服务端二次校验魔数/尺寸/结构/尾随数据并存私有 bucket）；每日北京时间 00:00 惰性清理前一日帖子，前一日「点赞 + 回复」Top3 保留 3 个自然日、最多同时 9 条精选；内置规则审核智能体（前端预检 + 服务端强制）拦截违法、色情低俗、暴恐自残、毒品、赌博诈骗、广告代考、隐私联系方式、辱骂与刷屏（含零宽/繁简/分隔变体），拒绝时只返回类别与建议；3 个不同设备举报自动隐藏，管理员通过服务端 `ADMIN_KEY` 查看隐藏内容、恢复或删除。
 - **关于页**：展示站点初衷、创作者、致敬测试人员名单、励志语句墙与「今日抽签」、8 则机房小故事、计组冷知识、计组黑话翻译器、互动「复习人格测试」、技术小档案与数据说明；文案集中在 `src/content/about.ts`，方便补充名单与故事。
 - **键盘快捷键**：自动判分题数字 / A–D 作答、Enter 提交，填空 Enter 提交，← / → 切题。
 
@@ -62,7 +63,9 @@ React 18 · Vite 5 · TypeScript（strict）· Tailwind CSS · React Router（Ha
 
 ```bash
 npm install            # 安装依赖
+cp .env.example .env.local  # 填写评论区 Supabase 地址与 Publishable key
 npm run dev            # 启动开发服务器（默认 http://localhost:5173）
+npm run dev:comments   # 本地 fake 评论后端（127.0.0.1:8787；加 -- --seed 注入示例帖）
 npm run test           # 运行 Vitest 单元测试（核心逻辑 + 组件/页面）
 npm run validate:bank  # 校验题库 JSON 并输出各章题量 / 题型 / 难度分布
 npm run audit:bank     # 审计 KaTeX 公式、答案引用、提示质量、占位模板与重复题干
@@ -71,14 +74,17 @@ npm run build          # 类型检查 + 生产构建（输出 dist/）
 npm run preview        # 预览构建产物（默认 http://localhost:4173）
 ```
 
+> 本地调试评论区时，在 `.env.development.local` 设置 `VITE_COMMENTS_API_URL=http://127.0.0.1:8787` 与任意非空 `VITE_COMMENTS_ANON_KEY`（该文件已被忽略，不提交）；`npm run dev:comments -- --seed` 默认管理员密钥为 `dev-admin-key`。
+
 ## 测试与校验
 
-- `npm run test`：86 条 Vitest 测试（18 个测试文件）。核心覆盖自动判分题判分（多选、填空/主观题不判分）、组卷配额、考试摘要、错题状态机、统计口径（含近 7 天趋势与题型正确率）、题目搜索匹配与知识点聚合、规则版助手、重练会话恢复与备份导入（兼容 v1–v4）；组件覆盖 `MarkdownView`（KaTeX 与 XSS 清理）、`QuestionRunner`（即时判分、答错默认折叠解析、填空题对照答案、快捷键）、`QuestionCard` / `SubjectiveCard`（AI 推导提示徽标、显示答案、手动错题/收藏与掌握移出）、`App`（题库按需加载后首页空状态）、`AboutPage`（关于页内容、抽签切换与复习人格测试）、`PracticePage`（离开后重新进入恢复题目位置与作答结果）、`QuestionSearchPage`（搜索、进入单题练习与返回保留条件）及 `MistakeRetryPage`（错题重练离开后续答与完成清空）。
+- `npm run test`：110 条 Vitest 测试（22 个测试文件）。核心覆盖自动判分题判分（多选、填空/主观题不判分）、组卷配额、考试摘要、错题状态机、统计口径（含近 7 天趋势与题型正确率）、题目搜索匹配与知识点聚合、规则版助手、重练会话恢复与备份导入（兼容 v1–v4）；组件覆盖 `MarkdownView`（KaTeX 与 XSS 清理）、`QuestionRunner`（即时判分、答错默认折叠解析、填空题对照答案、快捷键）、`QuestionCard` / `SubjectiveCard`（AI 推导提示徽标、显示答案、手动错题/收藏与掌握移出）、`App`（题库按需加载后首页空状态）、`AboutPage`（关于页内容、抽签切换与复习人格测试）、`PracticePage`（离开后重新进入恢复题目位置与作答结果）、`QuestionSearchPage`（搜索、进入单题练习与返回保留条件）及 `MistakeRetryPage`（错题重练离开后续答与完成清空）。评论覆盖规则审核（正常/广告隐私/零宽/繁体/辱骂/脚本/刷屏/链接/英文不误杀）、文本清理与长度、北京时间与 Top3 精选规则、图片魔数与结构校验（合法 PNG/JPEG/WebP 与 EXIF/动画/尾随/过小/超限/SVG 拒绝）、Edge Function 发帖限额/幂等/回复点赞举报/自动隐藏/管理员恢复删除/维护清理/图片代理安全头、前端 API 请求头与错误映射、评论页加载/预检拦截/发帖/管理员恢复。
 - `npm run validate:bank`：用 Zod 校验全部题目字段联动与 id 唯一性，并输出各章题量、题型、难度与知识点分布。
 - `npm run audit:bank`：检查全库 KaTeX 公式解析、未配对 `$`、占位/样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
 - `npm run verify`：本地与 CI 的统一验收入口（校验题库 → 内容审计 → 全部测试 → 类型检查与构建）。
 - GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 到 `main` 时安装依赖并执行 `npm run verify`。
 - 前端主流程已在开发服务器与 `npm run preview` 产物中实际走通：章节练习、主观题显示答案、模拟考试与刷新恢复、错题本、收藏、学习报告、数据备份导入导出。
+- 评论区已在本地 fake 后端走通：敏感词预检拦截、图片压缩上传与代理展示、发帖额度、回复/点赞、举报自动隐藏、管理员验证/恢复/删除及图片清理、往期精选切换与空状态。
 
 ## 目录结构
 
@@ -91,9 +97,12 @@ scripts/audit-bank.mjs      题库内容审计脚本（KaTeX / 提示 / 答案�
 src/content/                章节配置、题目 Schema、标签、关于页文案与题库（bank/ch1..8.json）
 src/core/                   纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor）
 src/store/                  Zustand 持久化 store
-src/components/             通用组件（QuestionRunner / SubjectiveCard / LayeredHint 等）
-src/pages/                  路由页面（首页 / 章节 / 练习 / 题目搜索 / 单题练习 / 考试 / 错题本 / 收藏 / 报告 / 关于）
-src/hooks/ src/lib/         辅助 hooks 与工具（备份校验、格式化等）
+src/components/             通用组件（QuestionRunner / SubjectiveCard / LayeredHint / CommentComposer / CommentPostCard / CommentAdminPanel 等）
+src/pages/                  路由页面（首页 / 章节 / 练习 / 题目搜索 / 单题练习 / 考试 / 错题本 / 收藏 / 报告 / 评论区 / 关于）
+src/hooks/ src/lib/         辅助 hooks 与工具（备份校验、格式化、commentsApi / commentImage / commentsDevice 等）
+supabase/migrations/        评论区 Postgres 迁移（表、索引、RLS、私有 bucket）
+supabase/functions/comments-api/  评论 Edge Function（index.ts / app.mjs / rules.mjs）
+dev/                        本地 fake Supabase / Storage 调试后端（不进入部署包）
 ```
 
 完整开发规则见 [AGENTS.md](AGENTS.md)，产品与设计细节见 [docs/PRD.md](docs/PRD.md)、[docs/tech-design.md](docs/tech-design.md)、[docs/research.md](docs/research.md)。
@@ -104,6 +113,7 @@ src/hooks/ src/lib/         辅助 hooks 与工具（备份校验、格式化等
 - 学习报告、首页统计与进度均为实时派生，不额外存储冗余指标。
 - 备份文件版本为 v5，可在学习报告页导出 / 导入；导入兼容 v1 / v2 / v3 / v4 旧备份并自动升级。
 - 清空浏览器站点数据或更换浏览器 / 设备会丢失记录，建议先导出备份。
+- 评论区数据独立存储于 Supabase（`comment_posts` / `comment_replies` / `comment_likes` / `comment_reports` / `comment_images` 表与私有 bucket `comment-images`）；浏览器只通过 Edge Function 访问，数据表开启 RLS 且不向 `anon`/`authenticated` 开放。浏览器仅在本机 `localStorage` 的 `copknow:comments-device` 保存匿名设备标识（32 位随机 hex），服务端只存加盐哈希与 IP 哈希，不存原始值。
 
 ## 部署
 
@@ -120,11 +130,28 @@ npm run preview
 npx serve dist
 ```
 
-本项目无后端、无环境变量，仅需部署静态文件。线上版本现托管于 Qoder Sites：https://cop-quiz-f75gxhr5rba.qoder.zone
+本项目前端为纯静态文件，无需服务端重写规则；评论区使用独立 Supabase 后端。线上前端版本托管于 Qoder Sites：https://cop-quiz-f75gxhr5rba.qoder.zone
+
+### 评论区 Supabase 部署
+
+1. 在 Supabase 项目的 SQL Editor 执行 `supabase/migrations/20261225000000_comments.sql`（建表、索引、RLS 与私有 bucket `comment-images`）。
+2. 登录并部署 Edge Function：
+   ```bash
+   npx supabase login
+   npx supabase functions deploy comments-api --remote=kvxsculgomswviolijsp --use-api --no-verify-jwt
+   ```
+   `supabase/config.toml` 已设置 `projectId` 与 `[functions.comments-api] verify_jwt = false`；`--use-api` 可在不启动 Docker 的情况下完成部署。
+3. 在 Supabase Dashboard → Edge Functions → Secrets 配置 `ADMIN_KEY`（高强度随机串，仅用于评论区管理模式，不要写进前端或提交仓库）；可选 `ALLOWED_ORIGINS`（逗号分隔额外来源，默认已允许线上站点与 `http://localhost:5173` / `http://127.0.0.1:5173`）。
+4. 将项目 URL 与 Publishable key 写入 `.env.local`（不提交）：
+   ```bash
+   VITE_COMMENTS_API_URL=https://<project-ref>.supabase.co/functions/v1/comments-api
+   VITE_COMMENTS_ANON_KEY=sb_publishable_xxx
+   ```
+5. 重新 `npm run build` 并发布 `dist/`；未配置 env 时评论区显示「暂未开放」，不影响其他页面。
 
 ## 范围说明
 
-- 仅面向桌面端（≥1280px），不做移动端适配；无后端、无登录、无云同步。
+- 仅面向桌面端（≥1280px），不做移动端适配；学习数据无后端、无登录、无云同步；匿名评论区仅以 Supabase 保存评论内容，不接入账号体系。
 - 当前题库不含多选题。
 - 主观题仅提供参考答案、手动加入 / 移出错题本与收藏，不自动判分；未接入真实大模型，规则版讲题助手通过 `TutorProvider` 接口预留扩展。
 - 题目解析、知识点与难度为据原始资料整理，欢迎对照教材核对后反馈。

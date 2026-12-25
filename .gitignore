@@ -12,3 +12,6 @@ Thumbs.db
 coverage/
 raw/
 *.qoder.site
+
+# Supabase CLI 本地缓存
+supabase/.temp/

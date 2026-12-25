@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { HashRouter, Navigate, Outlet, Route, Routes, matchPath, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { isBankLoaded, isChapterLoaded, loadAllQuestions, loadChapter } from './content';
@@ -17,6 +17,8 @@ import { FavoritesPage } from './pages/FavoritesPage';
 import { FavoriteRetryPage } from './pages/FavoriteRetryPage';
 import { ReportPage } from './pages/ReportPage';
 import { AboutPage } from './pages/AboutPage';
+
+const CommentsPage = lazy(() => import('./pages/CommentsPage'));
 
 function resolvePracticeChapter(pathname: string): number | null {
   const match = matchPath('/practice/:chapterId', pathname);
@@ -93,6 +95,21 @@ export function App() {
             <Route path="/about" element={<AboutPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
+          <Route
+            path="/comments"
+            element={
+              <Suspense
+                fallback={
+                  <div className="flex min-h-[280px] items-center justify-center gap-2 rounded-card border border-line bg-surface text-sm text-ink-secondary shadow-card">
+                    <Loader2 size={18} className="animate-spin text-primary" />
+                    正在加载评论区…
+                  </div>
+                }
+              >
+                <CommentsPage />
+              </Suspense>
+            }
+          />
         </Route>
       </Routes>
     </HashRouter>
