@@ -10,12 +10,13 @@ import { QuestionRunner } from './QuestionRunner';
 
 function resetStore() {
   useAppStore.setState({
-    version: 3,
+    version: 4,
     answerLog: [],
     mistakes: {},
     favorites: [],
     subjectiveViewed: {},
     fillSubmitted: {},
+    activePractice: null,
     activeExam: null,
     examRecords: [],
     settings: {},

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ListChecks, RotateCcw, XCircle } from 'lucide-re
 import { isAutoGradedType, isFillType, isSubjectiveType, type Question } from '../content/schema';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
 import type { UserAnswer } from '../core/grading';
-import { useAppStore, type AnswerSource } from '../store/useAppStore';
+import { useAppStore, type ActivePracticeSession, type AnswerSource } from '../store/useAppStore';
 import { cn } from '../lib/cn';
 import { PRIMARY_BTN, SECONDARY_BTN } from '../lib/ui';
 import { Badge } from './Badge';
@@ -25,16 +25,32 @@ interface QuestionRunnerProps {
   title: string;
   backHref: string;
   backLabel: string;
+  session?: ActivePracticeSession;
+  onResetSession?: () => void;
 }
 
-export function QuestionRunner({ questions, source, title, backHref, backLabel }: QuestionRunnerProps) {
+export function QuestionRunner({
+  questions,
+  source,
+  title,
+  backHref,
+  backLabel,
+  session,
+  onResetSession,
+}: QuestionRunnerProps) {
   const submitAnswer = useAppStore((state) => state.submitAnswer);
   const markFillSubmitted = useAppStore((state) => state.markFillSubmitted);
-  const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<'running' | 'summary'>('running');
-  const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
-  const [viewedIds, setViewedIds] = useState<Record<string, boolean>>({});
-  const [selfMastered, setSelfMastered] = useState<Record<string, boolean>>({});
+  const setPracticePosition = useAppStore((state) => state.setPracticePosition);
+  const recordPracticeAttempt = useAppStore((state) => state.recordPracticeAttempt);
+  const markPracticeViewed = useAppStore((state) => state.markPracticeViewed);
+  const markPracticeMastered = useAppStore((state) => state.markPracticeMastered);
+  const restartPractice = useAppStore((state) => state.restartPractice);
+  const clearPractice = useAppStore((state) => state.clearPractice);
+  const [index, setIndex] = useState(() => session?.index ?? 0);
+  const [phase, setPhase] = useState<'running' | 'summary'>(() => session?.phase ?? 'running');
+  const [attempts, setAttempts] = useState<Record<string, Attempt>>(() => session?.attempts ?? {});
+  const [viewedIds, setViewedIds] = useState<Record<string, boolean>>(() => session?.viewedIds ?? {});
+  const [selfMastered, setSelfMastered] = useState<Record<string, boolean>>(() => session?.selfMastered ?? {});
 
   const total = questions.length;
   const current = questions[index];
@@ -81,15 +97,19 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
       }
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        setIndex((i) => Math.max(0, i - 1));
+        const next = Math.max(0, index - 1);
+        setIndex(next);
+        if (session) setPracticePosition(next, 'running');
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
-        setIndex((i) => Math.min(total - 1, i + 1));
+        const next = Math.min(total - 1, index + 1);
+        setIndex(next);
+        if (session) setPracticePosition(next, 'running');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, total]);
+  }, [phase, total, index, session, setPracticePosition]);
 
   if (total === 0) return null;
 
@@ -98,6 +118,7 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
     if (isFillType(current.type)) {
       markFillSubmitted(current.id);
       setAttempts((prev) => ({ ...prev, [current.id]: { userAnswer, correct: null } }));
+      if (session) recordPracticeAttempt(current.id, { userAnswer, correct: null });
       return;
     }
     const { correct, mastered } = submitAnswer({
@@ -107,13 +128,24 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
       source,
     });
     setAttempts((prev) => ({ ...prev, [current.id]: { userAnswer, correct, mastered } }));
+    if (session) recordPracticeAttempt(current.id, { userAnswer, correct, mastered });
   };
 
-  const goPrev = () => setIndex((i) => Math.max(0, i - 1));
+  const goPrev = () => {
+    const next = Math.max(0, index - 1);
+    setIndex(next);
+    if (session) setPracticePosition(next, 'running');
+  };
 
   const goNext = () => {
-    if (index < total - 1) setIndex(index + 1);
-    else setPhase('summary');
+    if (index < total - 1) {
+      const next = index + 1;
+      setIndex(next);
+      if (session) setPracticePosition(next, 'running');
+    } else {
+      setPhase('summary');
+      if (session) setPracticePosition(index, 'summary');
+    }
   };
 
   const restart = () => {
@@ -122,14 +154,17 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
     setSelfMastered({});
     setIndex(0);
     setPhase('running');
+    if (session) restartPractice();
   };
 
   const handleSubjectiveReveal = (questionId: string) => {
     setViewedIds((prev) => (prev[questionId] ? prev : { ...prev, [questionId]: true }));
+    if (session) markPracticeViewed(questionId);
   };
 
   const handleSelfMaster = (questionId: string) => {
     setSelfMastered((prev) => ({ ...prev, [questionId]: true }));
+    if (session) markPracticeMastered(questionId);
   };
 
   const jumpTo = (questionId: string) => {
@@ -137,6 +172,7 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
     if (target >= 0) {
       setIndex(target);
       setPhase('running');
+      if (session) setPracticePosition(target, 'running');
     }
   };
 
@@ -196,7 +232,13 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
               <RotateCcw size={16} />
               再练一遍
             </button>
-            <Link to={backHref} className={PRIMARY_BTN}>
+            <Link
+              to={backHref}
+              className={PRIMARY_BTN}
+              onClick={() => {
+                if (session) clearPractice();
+              }}
+            >
               {backLabel}
             </Link>
           </div>
@@ -257,6 +299,16 @@ export function QuestionRunner({ questions, source, title, backHref, backLabel }
             {stats.fillTotal > 0 ? ` · 填空对照 ${stats.fillSubmitted} 题` : ''}
             {stats.subjectiveTotal > 0 ? ` · 看答案 ${stats.viewed} 题` : ''}
           </div>
+          {session && onResetSession && (
+            <button
+              type="button"
+              onClick={onResetSession}
+              className="mt-1 inline-flex items-center gap-1 text-xs text-ink-secondary transition-colors hover:text-primary"
+            >
+              <RotateCcw size={12} />
+              重新设置
+            </button>
+          )}
         </div>
       </div>
 

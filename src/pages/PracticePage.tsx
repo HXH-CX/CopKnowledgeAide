@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ListChecks, Shuffle, ArrowDownWideNarrow } from 'lucide-react';
 import { getChapterById } from '../content/chapters';
-import { getQuestionsByChapter } from '../content';
+import { getQuestionById, getQuestionsByChapter } from '../content';
 import { TYPE_LABELS } from '../content/labels';
 import { QUESTION_TYPES, type Question, type QuestionType } from '../content/schema';
 import { shuffle } from '../core/shuffle';
 import { QuestionRunner } from '../components/QuestionRunner';
+import { useAppStore } from '../store/useAppStore';
 import { cn } from '../lib/cn';
 
 type TypeFilter = 'all' | QuestionType;
@@ -23,10 +24,35 @@ export function PracticePage() {
   const chapter = Number.isInteger(chapterId) ? getChapterById(chapterId) : undefined;
   const questions = useMemo(() => (chapter ? getQuestionsByChapter(chapter.id) : []), [chapter]);
 
+  const activePractice = useAppStore((state) => state.activePractice);
+  const startPractice = useAppStore((state) => state.startPractice);
+  const clearPractice = useAppStore((state) => state.clearPractice);
   const [phase, setPhase] = useState<'setup' | 'running'>('setup');
   const [order, setOrder] = useState<OrderMode>('sequential');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [practiceList, setPracticeList] = useState<Question[]>([]);
+
+  const sessionQuestions = useMemo(() => {
+    if (!activePractice || !chapter || activePractice.chapterId !== chapter.id) return [];
+    return activePractice.questionIds.flatMap((questionId) => {
+      const question = getQuestionById(questionId);
+      return question && question.chapterId === chapter.id ? [question] : [];
+    });
+  }, [activePractice, chapter]);
+
+  const resumable = useMemo(() => {
+    if (!activePractice || !chapter || activePractice.chapterId !== chapter.id) return false;
+    return (
+      sessionQuestions.length === activePractice.questionIds.length &&
+      sessionQuestions.length > 0 &&
+      activePractice.index >= 0 &&
+      activePractice.index < sessionQuestions.length
+    );
+  }, [activePractice, sessionQuestions, chapter]);
+
+  const running = phase === 'running' || resumable;
+  const runnerQuestions = resumable ? sessionQuestions : practiceList;
+  const runnerSession = resumable ? (activePractice ?? undefined) : undefined;
 
   const typeCounts = useMemo(() => {
     const counts: Record<QuestionType, number> = { single: 0, multiple: 0, judge: 0, fill: 0, short: 0, calc: 0 };
@@ -39,20 +65,35 @@ export function PracticePage() {
   const availableTypes = QUESTION_TYPES.filter((type) => typeCounts[type] > 0);
   const filtered = typeFilter === 'all' ? questions : questions.filter((q) => q.type === typeFilter);
 
+  const resetSession = () => {
+    clearPractice();
+    setPracticeList([]);
+    setPhase('setup');
+  };
+
   const start = () => {
     if (filtered.length === 0) return;
-    setPracticeList(order === 'random' ? shuffle(filtered) : filtered);
+    const list = order === 'random' ? shuffle(filtered) : filtered;
+    setPracticeList(list);
+    startPractice({
+      chapterId: chapter.id,
+      order,
+      typeFilter,
+      questionIds: list.map((question) => question.id),
+    });
     setPhase('running');
   };
 
-  if (phase === 'running') {
+  if (running) {
     return (
       <QuestionRunner
-        questions={practiceList}
+        questions={runnerQuestions}
         source="practice"
         title={`${chapter.label} ${chapter.title}`}
         backHref="/practice"
         backLabel="返回章节列表"
+        session={runnerSession}
+        onResetSession={resetSession}
       />
     );
   }

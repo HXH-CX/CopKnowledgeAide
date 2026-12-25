@@ -7,12 +7,13 @@ import { useAppStore } from './store/useAppStore';
 beforeEach(() => {
   localStorage.clear();
   useAppStore.setState({
-    version: 3,
+    version: 4,
     answerLog: [],
     mistakes: {},
     favorites: [],
     subjectiveViewed: {},
     fillSubmitted: {},
+    activePractice: null,
     activeExam: null,
     examRecords: [],
     settings: {},

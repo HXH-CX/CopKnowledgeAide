@@ -55,7 +55,7 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 路由固定为 HashRouter，路由表与 PRD 第 3 节一致；不得新增 PRD 外的导航入口。
 - 样式只用 Tailwind 工具类 + 设计令牌（清爽学院风，色值见 tech-design 第 8 节）；不引入第三方 UI 组件库；状态色（绿/红/黄）只用于判分与状态标签。
 - 公式与上下标统一用 Markdown + `$...$` / `$$...$$`（KaTeX），题干/解析禁止内嵌原始 HTML；所有渲染走 `MarkdownView`。
-- 持久化：key `copknow:v1`（当前数据结构 `version: 3`，含 `subjectiveViewed`、`fillSubmitted`）；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1/v2）；`answerLog` 上限 5000 条滚动丢弃最旧。
+- 持久化：key `copknow:v1`（当前数据结构 `version: 4`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`）；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1/v2/v3）；`answerLog` 上限 5000 条滚动丢弃最旧。
 - 只在系统边界做校验（题库加载、导入数据）；内部调用不写多余防御和 try/catch。
 - 不写解释"代码在做什么"的注释；仅保留必要的一句式说明（如非显然约束、口径定义）。UI 文案用中文。
 - 不添加 PRD 范围外的功能（不做后端、登录、移动端适配、拍照搜题、主观题自动批改、真实 LLM、社交等）；P1 项只在 M3 工期允许时做。主观题仅保留「显示参考答案 + 手动错题/收藏」形态。

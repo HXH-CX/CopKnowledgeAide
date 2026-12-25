@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { getQuestionById, QUESTIONS } from '../content';
-import { isFillType, isManualMistakeType, isSubjectiveType } from '../content/schema';
+import { isFillType, isManualMistakeType, isSubjectiveType, type QuestionType } from '../content/schema';
 import { assembleExam } from '../core/assembleExam';
 import { judge, type UserAnswer } from '../core/grading';
 import {
@@ -54,19 +54,43 @@ export interface ExamRecord {
   totalCount: number;
 }
 
+export type PracticeOrder = 'sequential' | 'random';
+export type PracticeTypeFilter = 'all' | QuestionType;
+
+export interface PracticeAttempt {
+  userAnswer: UserAnswer;
+  correct: boolean | null;
+  mastered?: boolean;
+}
+
+export interface ActivePracticeSession {
+  chapterId: number;
+  order: PracticeOrder;
+  typeFilter: PracticeTypeFilter;
+  questionIds: string[];
+  index: number;
+  phase: 'running' | 'summary';
+  attempts: Record<string, PracticeAttempt>;
+  viewedIds: Record<string, boolean>;
+  selfMastered: Record<string, boolean>;
+  startedAt: number;
+  updatedAt: number;
+}
+
 export interface PersistedState {
-  version: 3;
+  version: 4;
   answerLog: AnswerLogEntry[];
   mistakes: Record<string, MistakeEntry>;
   favorites: string[];
   subjectiveViewed: Record<string, number>;
   fillSubmitted: Record<string, number>;
+  activePractice: ActivePracticeSession | null;
   activeExam: ExamSession | null;
   examRecords: ExamRecord[];
   settings: Record<string, never>;
 }
 
-export const PERSIST_VERSION = 3;
+export const PERSIST_VERSION = 4;
 export const ANSWER_LOG_LIMIT = 5000;
 
 interface StartExamInput {
@@ -87,6 +111,13 @@ interface SubmitAnswerResult {
   mastered: boolean;
 }
 
+interface StartPracticeInput {
+  chapterId: number;
+  order: PracticeOrder;
+  typeFilter: PracticeTypeFilter;
+  questionIds: string[];
+}
+
 interface AppStore extends PersistedState {
   submitAnswer: (input: SubmitAnswerInput) => SubmitAnswerResult;
   toggleFavorite: (questionId: string) => void;
@@ -96,6 +127,13 @@ interface AppStore extends PersistedState {
   addManualMistake: (questionId: string) => void;
   markSubjectiveViewed: (questionId: string) => void;
   markFillSubmitted: (questionId: string) => void;
+  startPractice: (input: StartPracticeInput) => void;
+  setPracticePosition: (index: number, phase?: 'running' | 'summary') => void;
+  recordPracticeAttempt: (questionId: string, attempt: PracticeAttempt) => void;
+  markPracticeViewed: (questionId: string) => void;
+  markPracticeMastered: (questionId: string) => void;
+  restartPractice: () => void;
+  clearPractice: () => void;
   startExam: (input: StartExamInput) => string;
   setExamAnswer: (questionId: string, answer: UserAnswer) => void;
   toggleExamMark: (questionId: string) => void;
@@ -107,12 +145,13 @@ interface AppStore extends PersistedState {
 
 function initialState(): PersistedState {
   return {
-    version: 3,
+    version: 4,
     answerLog: [],
     mistakes: {},
     favorites: [],
     subjectiveViewed: {},
     fillSubmitted: {},
+    activePractice: null,
     activeExam: null,
     examRecords: [],
     settings: {},
@@ -195,6 +234,99 @@ export const useAppStore = create<AppStore>()(
         set((state) => ({
           fillSubmitted: { ...state.fillSubmitted, [questionId]: Date.now() },
         }));
+      },
+      startPractice: ({ chapterId, order, typeFilter, questionIds }) => {
+        if (questionIds.length === 0) return;
+        const now = Date.now();
+        set({
+          activePractice: {
+            chapterId,
+            order,
+            typeFilter,
+            questionIds,
+            index: 0,
+            phase: 'running',
+            attempts: {},
+            viewedIds: {},
+            selfMastered: {},
+            startedAt: now,
+            updatedAt: now,
+          },
+        });
+      },
+      setPracticePosition: (index, phase) => {
+        set((state) => {
+          const practice = state.activePractice;
+          if (!practice) return {};
+          const nextIndex = Math.min(Math.max(0, index), practice.questionIds.length - 1);
+          return {
+            activePractice: {
+              ...practice,
+              index: nextIndex,
+              phase: phase ?? practice.phase,
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      recordPracticeAttempt: (questionId, attempt) => {
+        set((state) => {
+          const practice = state.activePractice;
+          if (!practice || !practice.questionIds.includes(questionId)) return {};
+          return {
+            activePractice: {
+              ...practice,
+              attempts: { ...practice.attempts, [questionId]: attempt },
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      markPracticeViewed: (questionId) => {
+        set((state) => {
+          const practice = state.activePractice;
+          if (!practice || !practice.questionIds.includes(questionId)) return {};
+          return {
+            activePractice: {
+              ...practice,
+              viewedIds: { ...practice.viewedIds, [questionId]: true },
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      markPracticeMastered: (questionId) => {
+        set((state) => {
+          const practice = state.activePractice;
+          if (!practice || !practice.questionIds.includes(questionId)) return {};
+          return {
+            activePractice: {
+              ...practice,
+              selfMastered: { ...practice.selfMastered, [questionId]: true },
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      restartPractice: () => {
+        set((state) => {
+          const practice = state.activePractice;
+          if (!practice) return {};
+          return {
+            activePractice: {
+              ...practice,
+              index: 0,
+              phase: 'running',
+              attempts: {},
+              viewedIds: {},
+              selfMastered: {},
+              updatedAt: Date.now(),
+            },
+          };
+        });
+      },
+      clearPractice: () => {
+        set({ activePractice: null });
       },
       startExam: ({ chapterIds, count, durationSec }) => {
         const { questionIds, actualCount } = assembleExam({ chapterIds, count, pool: QUESTIONS });
@@ -312,7 +444,7 @@ export const useAppStore = create<AppStore>()(
         set(initialState());
       },
       importBackup: (data) => {
-        set({ ...initialState(), ...data, version: 3, settings: {} });
+        set({ ...initialState(), ...data, version: 4, settings: {} });
       },
     }),
     {
@@ -323,9 +455,10 @@ export const useAppStore = create<AppStore>()(
         const state = (persistedState ?? {}) as Partial<Omit<AppStore, 'version'>>;
         return {
           ...state,
-          version: 3,
+          version: 4,
           subjectiveViewed: version < 2 ? {} : (state.subjectiveViewed ?? {}),
           fillSubmitted: state.fillSubmitted ?? {},
+          activePractice: state.activePractice ?? null,
         } as AppStore;
       },
       partialize: (state): PersistedState => ({
@@ -335,6 +468,7 @@ export const useAppStore = create<AppStore>()(
         favorites: state.favorites,
         subjectiveViewed: state.subjectiveViewed,
         fillSubmitted: state.fillSubmitted,
+        activePractice: state.activePractice,
         activeExam: state.activeExam,
         examRecords: state.examRecords,
         settings: state.settings,

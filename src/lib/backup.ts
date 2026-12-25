@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { PersistedState } from '../store/useAppStore';
 
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 
 const userAnswerSchema = z.union([z.string(), z.array(z.string()), z.boolean()]);
 
@@ -72,9 +72,48 @@ const examRecordSchema = z
   })
   .strict();
 
-const backupV3Schema = z
+const practiceAttemptSchema = z
+  .object({
+    userAnswer: userAnswerSchema,
+    correct: z.boolean().nullable(),
+    mastered: z.boolean().optional(),
+  })
+  .strict();
+
+const activePracticeSchema = z
+  .object({
+    chapterId: z.number().int().min(1).max(8),
+    order: z.enum(['sequential', 'random']),
+    typeFilter: z.enum(['all', 'single', 'multiple', 'judge', 'fill', 'short', 'calc']),
+    questionIds: z.array(z.string().min(1)).min(1),
+    index: z.number().int().nonnegative(),
+    phase: z.enum(['running', 'summary']),
+    attempts: z.record(z.string(), practiceAttemptSchema),
+    viewedIds: z.record(z.string(), z.boolean()),
+    selfMastered: z.record(z.string(), z.boolean()),
+    startedAt: z.number().int().nonnegative(),
+    updatedAt: z.number().int().nonnegative(),
+  })
+  .strict();
+
+const backupV4Schema = z
   .object({
     version: z.literal(BACKUP_VERSION),
+    answerLog: z.array(answerLogEntrySchema),
+    mistakes: z.record(z.string(), mistakeEntryV2Schema),
+    favorites: z.array(z.string().min(1)),
+    subjectiveViewed: z.record(z.string(), z.number().int().nonnegative()),
+    fillSubmitted: z.record(z.string(), z.number().int().nonnegative()),
+    activePractice: activePracticeSchema.nullable(),
+    activeExam: examSessionSchema.nullable(),
+    examRecords: z.array(examRecordSchema),
+    settings: z.record(z.string(), z.never()),
+  })
+  .strict();
+
+const backupV3Schema = z
+  .object({
+    version: z.literal(3),
     answerLog: z.array(answerLogEntrySchema),
     mistakes: z.record(z.string(), mistakeEntryV2Schema),
     favorites: z.array(z.string().min(1)),
@@ -119,6 +158,7 @@ export function buildBackup(state: PersistedState): PersistedState {
     favorites: state.favorites,
     subjectiveViewed: state.subjectiveViewed,
     fillSubmitted: state.fillSubmitted,
+    activePractice: state.activePractice,
     activeExam: state.activeExam,
     examRecords: state.examRecords,
     settings: {},
@@ -136,7 +176,7 @@ export function parseBackup(text: string): PersistedState {
   } catch {
     throw new Error('文件不是有效的 JSON');
   }
-  const current = backupV3Schema.safeParse(raw);
+  const current = backupV4Schema.safeParse(raw);
   if (current.success) {
     const data = current.data;
     return {
@@ -146,6 +186,23 @@ export function parseBackup(text: string): PersistedState {
       favorites: data.favorites,
       subjectiveViewed: data.subjectiveViewed,
       fillSubmitted: data.fillSubmitted,
+      activePractice: data.activePractice,
+      activeExam: data.activeExam,
+      examRecords: data.examRecords,
+      settings: {},
+    };
+  }
+  const v3 = backupV3Schema.safeParse(raw);
+  if (v3.success) {
+    const data = v3.data;
+    return {
+      version: BACKUP_VERSION,
+      answerLog: data.answerLog,
+      mistakes: data.mistakes,
+      favorites: data.favorites,
+      subjectiveViewed: data.subjectiveViewed,
+      fillSubmitted: data.fillSubmitted,
+      activePractice: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},
@@ -161,6 +218,7 @@ export function parseBackup(text: string): PersistedState {
       favorites: data.favorites,
       subjectiveViewed: data.subjectiveViewed,
       fillSubmitted: {},
+      activePractice: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},
@@ -176,6 +234,7 @@ export function parseBackup(text: string): PersistedState {
       favorites: data.favorites,
       subjectiveViewed: {},
       fillSubmitted: {},
+      activePractice: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
       settings: {},

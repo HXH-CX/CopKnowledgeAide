@@ -22,6 +22,7 @@ export function HomePage() {
   const favorites = useAppStore((state) => state.favorites);
   const subjectiveViewed = useAppStore((state) => state.subjectiveViewed);
   const fillSubmitted = useAppStore((state) => state.fillSubmitted);
+  const activePractice = useAppStore((state) => state.activePractice);
   const activeExam = useAppStore((state) => state.activeExam);
   const source = useMemo(
     () => ({ answerLog, mistakes, favorites, subjectiveViewed, fillSubmitted }),
@@ -33,6 +34,7 @@ export function HomePage() {
     () => latestPractice({ answerLog, subjectiveViewed, fillSubmitted }, QUESTIONS),
     [answerLog, subjectiveViewed, fillSubmitted],
   );
+  const activePracticeChapter = activePractice ? getChapterById(activePractice.chapterId) : undefined;
   const recentChapter = recent ? getChapterById(recent.chapterId) : undefined;
   const recentQuestion = recent ? getQuestionById(recent.questionId) : undefined;
   const recentProgress = useMemo(() => {
@@ -85,6 +87,20 @@ export function HomePage() {
                     {activeExam.questionIds.filter((id) => activeExam.answers[id] !== undefined).length} 题 · 点击继续作答
                   </p>
                 </>
+              ) : activePractice && activePracticeChapter ? (
+                <>
+                  <h2 className="mt-0.5 text-[17px] font-semibold">
+                    {activePractice.phase === 'summary' ? '已完成' : '继续'}
+                    {activePracticeChapter.label} · {activePracticeChapter.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-ink-secondary">
+                    {activePractice.phase === 'summary'
+                      ? `本次共 ${activePractice.questionIds.length} 题 · 练习已完成，可查看小结`
+                      : `第 ${activePractice.index + 1} / ${activePractice.questionIds.length} 题 · 已作答 ${
+                          Object.keys(activePractice.attempts).length + Object.keys(activePractice.viewedIds).length
+                        } 题`}
+                  </p>
+                </>
               ) : recent && recentChapter ? (
                 <>
                   <h2 className="mt-0.5 text-[17px] font-semibold">
@@ -113,6 +129,14 @@ export function HomePage() {
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
             >
               继续考试
+              <ArrowRight size={15} />
+            </Link>
+          ) : activePractice && activePracticeChapter ? (
+            <Link
+              to={`/practice/${activePracticeChapter.id}`}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              {activePractice.phase === 'summary' ? '查看小结' : '继续练习'}
               <ArrowRight size={15} />
             </Link>
           ) : recent && recentChapter ? (
