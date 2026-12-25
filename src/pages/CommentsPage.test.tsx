@@ -12,6 +12,7 @@ import {
   fetchCommentsFeed,
   getCachedCommentsFeed,
   runCommentsMaintenance,
+  setCommentLike,
 } from '../lib/commentsApi';
 import type { AdminHiddenData, CommentLimits, CommentPost, CommentsFeed } from '../lib/commentsApi';
 
@@ -27,7 +28,7 @@ vi.mock('../lib/commentsApi', async (importOriginal) => {
     fetchCommentsFeed: vi.fn(),
     createCommentPost: vi.fn(),
     setCommentLike: vi.fn(async () => {}),
-    createCommentReply: vi.fn(async () => {}),
+    createCommentReply: vi.fn(async () => ({ ok: true, replyId: 'reply-new' })),
     reportCommentTarget: vi.fn(async () => ({ ok: true, hidden: false })),
     uploadCommentImage: vi.fn(),
     deletePendingCommentImage: vi.fn(async () => {}),
@@ -174,6 +175,58 @@ describe('CommentsPage', () => {
     vi.mocked(fetchCommentsConfig).mockRejectedValueOnce(new CommentsApiError('network', 0));
     render(<CommentsPage />);
     expect(await screen.findByRole('heading', { name: '发布新帖' })).toBeTruthy();
+  });
+
+  it('点赞乐观更新且失败回滚，不额外触发维护与 feed 刷新', async () => {
+    vi.mocked(fetchCommentsFeed).mockResolvedValue(
+      makeFeed({ todayPosts: [makePost({ id: 'p-like', title: '可点赞帖子', likes: 1 })] }),
+    );
+    let resolveLike: () => void = () => {};
+    vi.mocked(setCommentLike).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveLike = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    render(<CommentsPage />);
+    await screen.findByRole('heading', { name: '可点赞帖子' });
+    const feedCalls = vi.mocked(fetchCommentsFeed).mock.calls.length;
+    const maintenanceCalls = vi.mocked(runCommentsMaintenance).mock.calls.length;
+
+    await user.click(screen.getByRole('button', { name: '点赞' }));
+    const likedButton = await screen.findByRole('button', { name: '取消点赞' });
+    expect(likedButton.textContent).toContain('已赞 2');
+    expect(likedButton.getAttribute('aria-busy')).toBe('true');
+    resolveLike();
+    await waitFor(() => expect(screen.getByRole('button', { name: '取消点赞' }).getAttribute('aria-busy')).toBe('false'));
+    expect(fetchCommentsFeed).toHaveBeenCalledTimes(feedCalls);
+    expect(runCommentsMaintenance).toHaveBeenCalledTimes(maintenanceCalls);
+
+    vi.mocked(setCommentLike).mockRejectedValueOnce(new CommentsApiError('rate_limited', 429));
+    await user.click(screen.getByRole('button', { name: '取消点赞' }));
+    expect(await screen.findByText('操作过于频繁，请稍后再试。')).toBeTruthy();
+    const revertedButton = screen.getByRole('button', { name: '取消点赞' });
+    expect(revertedButton.textContent).toContain('已赞 2');
+  });
+
+  it('回复发布后立即追加到帖子并关闭输入框', async () => {
+    vi.mocked(fetchCommentsFeed).mockResolvedValue(
+      makeFeed({ todayPosts: [makePost({ id: 'p-reply', title: '可回复帖子' })] }),
+    );
+    const user = userEvent.setup();
+    render(<CommentsPage />);
+    await screen.findByRole('heading', { name: '可回复帖子' });
+    const feedCalls = vi.mocked(fetchCommentsFeed).mock.calls.length;
+
+    await user.click(screen.getByRole('button', { name: /回复/ }));
+    await user.type(screen.getByLabelText('回复帖子'), '刚写的回复内容');
+    await user.click(screen.getByRole('button', { name: '发送回复' }));
+
+    expect(await screen.findByText('回复已发布。')).toBeTruthy();
+    expect(screen.getByText('刚写的回复内容')).toBeTruthy();
+    expect(screen.getByText('我的回复')).toBeTruthy();
+    expect(screen.queryByLabelText('回复帖子')).toBeNull();
+    expect(fetchCommentsFeed).toHaveBeenCalledTimes(feedCalls);
   });
 
   it('发布前规则预检拦截违规内容，合规内容发布后刷新额度', async () => {

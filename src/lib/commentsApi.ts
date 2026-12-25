@@ -254,6 +254,11 @@ export function clearCommentsCache(): void {
   cachedAdminEnabled = null;
 }
 
+export function updateCachedCommentsFeed(update: (feed: CommentsFeed) => CommentsFeed): void {
+  if (!cachedFeed || cachedFeed.today !== beijingDayKey()) return;
+  cachedFeed = update(cachedFeed);
+}
+
 export function fetchCommentsConfig(): Promise<CommentsConfigResponse> {
   return request<CommentsConfigResponse>('/config').then((data) => {
     cachedAdminEnabled = data.adminEnabled;
@@ -285,8 +290,13 @@ export async function setCommentLike(postId: string, action: 'like' | 'unlike'):
   await request<{ ok: true }>(`/posts/${postId}/like`, { method: 'POST', body: { action } });
 }
 
-export async function createCommentReply(postId: string, body: string): Promise<void> {
-  await request<{ ok: true }>(`/posts/${postId}/replies`, { method: 'POST', body: { body } });
+export interface CreatedReplyResult {
+  ok: true;
+  replyId: string;
+}
+
+export function createCommentReply(postId: string, body: string): Promise<CreatedReplyResult> {
+  return request<CreatedReplyResult>(`/posts/${postId}/replies`, { method: 'POST', body: { body } });
 }
 
 export function reportCommentTarget(targetType: 'post' | 'reply', targetId: string): Promise<ReportResult> {

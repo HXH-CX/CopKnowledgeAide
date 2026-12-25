@@ -604,7 +604,7 @@ CopKnowledgeAide/
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 114 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13、14 条）。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 116 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13、14 条）。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片：有未交卷模拟考试时优先恢复考试；否则恢复 `activePractice` 进行中的章节练习（显示题号进度，点击自动回到上次题目与作答）；无进行中会话时回退到 `core/stats.ts` 的 `latestPractice`（最近作答或看答案的章节），无记录时引导选择章节。
@@ -618,4 +618,4 @@ CopKnowledgeAide/
 12. 第 6–8 章与挑战题扩充：优先补入 `raw/章节习题` 与 `raw/模拟试卷` 中尚未录入的 13 道带答案题（第六章 3 / 第七章 6 / 第八章 4），并选用 2010–2025 年 408 统考真题中总线、外存/显示器、I/O 与中断/DMA 相关的 30 题（第六至八章 10 / 5 / 15，含 2022 年第 44 题计算题，解析中标注年份与题号）；挑战题由 19 道增至 29 道。全库现为 562 题（第一章 61 / 第二章 105 / 第三章 108 / 第四章 58 / 第五章 77 / 第六章 62 / 第七章 42 / 第八章 49；单选 292 / 判断 55 / 填空 115 / 简答 54 / 计算 46；基础 285 / 中等 248 / 挑战 29），`aiDerived` 仍为 191 题。`raw/模拟试卷` 试题 B 选择 10 等待时间原卷答案与教材口径冲突且已有同考点题，未录入。`validate:bank` 与 `audit:bank`（562 题、717 处 KaTeX）通过，KaTeX 严格模式 0 警告。
 13. M4 匿名评论区已上线 Supabase：部署 `comments-api`（`--remote=kvxsculgomswviolijsp --use-api --no-verify-jwt`），项目 `kvxsculgomswviolijsp` 已执行迁移并为 `service_role` 显式授予评论表读写权限（新项目默认未自动授权，曾导致 42501），已配置 `ADMIN_KEY` Secret；线上验证 CORS/`/config`（`adminEnabled: true`）/`/maintenance`/`/feed`、审核拒绝 422、RLS 拒绝匿名访问、图片上传与代理安全头、发帖额度与幂等、回复/点赞、3 设备举报自动隐藏、隐藏后图片 404、pending 图片删除、生产构建浏览器发帖无控制台报错，测试数据已清空。
 14. 评论区请求/爬虫防护加固：非 OPTIONS 接口强制合法 `Origin` 白名单；新增 `comment_rate_limits` 表与 `consume_comment_rate_limit` 原子计数函数，按 IP 通用 300 次/分与 3000 次/小时、写入 60 次/分与 600 次/小时限流，过期记录由日常维护清理；图片改用 `crossOrigin="anonymous"` 携带 `Origin`；新增 `public/robots.txt`、页面 `noindex, nofollow` 与接口/图片 `X-Robots-Tag: noindex, nofollow`。线上已验证缺失/非法 Origin 403、合法 Origin 与安全响应头正常、限流表写入、`robots.txt`/meta 生效及 `crossOrigin` 图片加载正常。
-15. 评论区加载优化：首屏 `GET /config` 与 `POST /maintenance` 改为并行（配置失败不阻塞 feed）；`commentsApi` 增加内存态当日 feed 与管理开关缓存（按北京时间日期校验，跨日即失效，不落盘），切回评论区先直接展示当日缓存并在后台静默刷新，刷新失败保留缓存并提示。
+15. 评论区加载与交互优化：首屏 `GET /config` 与 `POST /maintenance` 改为并行（配置失败不阻塞 feed）；`commentsApi` 增加内存态当日 feed 与管理开关缓存（按北京时间日期校验，跨日即失效，不落盘），切回评论区先直接展示当日缓存并在后台静默刷新，刷新失败保留缓存并提示；点赞改为乐观更新并同步缓存（失败回滚到原状态并提示），回复发布后使用服务端返回的 `replyId` 即时追加并关闭输入框；`silent` 刷新不再调用维护接口（写操作后端已先执行维护），避免点赞 / 回复 / 删除后额外等待。

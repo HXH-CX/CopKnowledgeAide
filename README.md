@@ -8,7 +8,7 @@
 ![Vite 5](https://img.shields.io/badge/Vite-5-646cff)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06b6d4)
-![Vitest](https://img.shields.io/badge/Vitest-114_tests-6da55f)
+![Vitest](https://img.shields.io/badge/Vitest-116_tests-6da55f)
 ![Supabase](https://img.shields.io/badge/Supabase-Edge_Function-3ecf8e)
 
 面向《计算机组成原理》（白中英、戴志涛 · 科学出版社 第六版，第 1–8 章）期末复习的桌面端刷题 Web 应用。**562 道题**覆盖章节练习、模拟考试、错题本、收藏、学习报告与题目搜索，并提供一个带规则审核与安全防护的**匿名评论区**。
@@ -42,7 +42,7 @@
 - **本地优先与数据可迁移**：学习数据保存在 `localStorage`（`copknow:v1`，schema `version: 5`），支持 JSON 导出 / 导入（兼容 v1–v4 旧备份）与一键清空；学习报告与首页统计均为实时派生，不存冗余指标。
 - **有治理的匿名评论区**：免登录发帖（含图片）、一级回复、点赞、举报、每日 Top3 转精选保留 3 天；规则审核智能体（前端预检 + 服务端强制）覆盖违法、色情、暴恐、赌博诈骗、毒品、广告代考、隐私联系方式、辱骂、刷屏及零宽 / 繁简 / 分隔变体，拒绝时不回显命中词；图片压缩去 EXIF + 服务端魔数 / 结构校验 + 私有存储代理输出；3 个不同设备举报自动隐藏；管理员通过服务端 Secret `ADMIN_KEY` 恢复 / 删除。
 - **请求与爬虫防护**：所有非 OPTIONS 接口强制合法 `Origin` 白名单，按 IP 做分钟 / 小时限流（通用 300 次/分、3000 次/小时；写入 60 次/分、600 次/小时），每日北京时间 00:00 惰性维护清理；站点 `robots.txt`、页面 `noindex` 与接口 / 图片 `X-Robots-Tag` 禁止收录。
-- **工程化保障**：核心算法全部收敛在 `src/core/` 纯函数中；114 条 Vitest 测试、题库 Zod 校验脚本、内容审计脚本、统一 `npm run verify` 入口与 GitHub Actions CI。
+- **工程化保障**：核心算法全部收敛在 `src/core/` 纯函数中；116 条 Vitest 测试、题库 Zod 校验脚本、内容审计脚本、统一 `npm run verify` 入口与 GitHub Actions CI。
 
 ## 界面预览
 
@@ -99,7 +99,7 @@
 - **每日清理与精选**：北京时间 00:00 惰性清理前一日帖子，前一日按「点赞 + 回复」Top3（同分先发）转为精选保留 3 个自然日、最多同时 9 条；保留期内可继续点赞 / 回复。
 - **规则审核智能体**（`rules.mjs`，前端复用做预检）：覆盖违法、色情低俗、暴恐自残、毒品、赌博诈骗、广告代考、隐私联系方式、辱骂、刷屏及零宽字符 / 繁体 / 分隔符变体；拒绝时只返回命中类别与修改建议，不回显命中词；用户文本一律纯文本渲染，不解析 Markdown / HTML。
 - **社区治理**：3 个不同设备举报同一内容自动隐藏；管理员在页面「站点管理 → 管理员入口」输入服务端 Secret `ADMIN_KEY` 进入管理模式，可查看隐藏内容并恢复或删除（删除级联清理回复、点赞、举报与图片）。
-- **加载体验**：首次进入并行请求配置与维护接口；`commentsApi` 保留内存态当日缓存（按北京时间日期校验，不落盘），切回评论区先直接展示缓存并在后台静默刷新，刷新失败保留缓存并提示。
+- **加载与交互体验**：首次进入并行请求配置与维护接口；`commentsApi` 保留内存态当日缓存（按北京时间日期校验，不落盘），切回评论区先直接展示缓存并在后台静默刷新，刷新失败保留缓存并提示；点赞采用乐观更新（失败自动回滚并提示），回复发布后直接追加到帖子，二者均不再额外触发维护与 feed 拉取，点击即时生效。
 
 ## 题库概览
 
@@ -176,7 +176,7 @@ npm run preview             # 预览构建产物（默认 http://localhost:4173�
 | `npm run dev` | Vite 开发服务器，浏览器实点验证 |
 | `npm run build` | `tsc --noEmit` + 生产构建，输出 `dist/`（`base: './'`） |
 | `npm run preview` | 本地预览构建产物 |
-| `npm run test` | Vitest 单测 + 组件测试（114 条） |
+| `npm run test` | Vitest 单测 + 组件测试（116 条） |
 | `npm run validate:bank` | 校验 562 题字段联动、id 唯一性并输出分布 |
 | `npm run audit:bank` | 题库内容审计（公式 / 提示 / 答案引用 / 重复题干） |
 | `npm run verify` | 本地与 CI 的统一验收入口 |
@@ -186,10 +186,10 @@ npm run preview             # 预览构建产物（默认 http://localhost:4173�
 
 ## 测试与质量保障
 
-- **`npm run test`：114 条 Vitest 测试（22 个测试文件）**
+- **`npm run test`：116 条 Vitest 测试（22 个测试文件）**
   - 核心逻辑：自动判分（多选、填空 / 主观题不判分）、组卷配额、考试摘要、错题状态机、统计口径（近 7 天趋势与题型正确率）、题目搜索与知识点聚合、规则版助手、重练会话恢复、备份导入（兼容 v1–v4）。
   - 组件与页面：`MarkdownView`（KaTeX 与 XSS 清理）、`QuestionRunner`（即时判分、答错默认折叠、填空对照、快捷键）、`QuestionCard` / `SubjectiveCard`（AI 推导徽标、显示答案、手动错题 / 收藏与掌握移出）、`App`（题库按需加载）、`AboutPage`、`PracticePage`、`QuestionSearchPage`、`MistakeRetryPage`。
-  - 评论区：规则审核（正常 / 广告隐私 / 零宽 / 繁体 / 辱骂 / 脚本 / 刷屏 / 链接 / 英文不误杀）、文本清理与长度、北京时间与 Top3 精选、图片魔数与结构校验（合法 PNG / JPEG / WebP 与 EXIF / 动画 / 尾随 / 过小 / 超限 / SVG 拒绝）、Edge Function 发帖限额 / 幂等 / 回复点赞举报 / 自动隐藏 / 管理员恢复删除 / 维护清理 / 图片代理安全头 / 强制 Origin 与 IP 分钟小时限流、前端 API 请求头与错误映射、评论页缓存直显 / 预检拦截 / 发帖 / 管理员恢复。
+  - 评论区：规则审核（正常 / 广告隐私 / 零宽 / 繁体 / 辱骂 / 脚本 / 刷屏 / 链接 / 英文不误杀）、文本清理与长度、北京时间与 Top3 精选、图片魔数与结构校验（合法 PNG / JPEG / WebP 与 EXIF / 动画 / 尾随 / 过小 / 超限 / SVG 拒绝）、Edge Function 发帖限额 / 幂等 / 回复点赞举报 / 自动隐藏 / 管理员恢复删除 / 维护清理 / 图片代理安全头 / 强制 Origin 与 IP 分钟小时限流、前端 API 请求头与错误映射、评论页缓存直显 / 预检拦截 / 发帖 / 点赞乐观更新与失败回滚 / 回复追加 / 管理员恢复。
 - **`npm run validate:bank`**：用 Zod 校验全部题目字段联动与 id 唯一性，并输出各章题量、题型、难度与知识点分布。
 - **`npm run audit:bank`**：检查全库 KaTeX 公式解析、未配对 `$`、占位 / 样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
 - **`npm run verify`**：校验题库 → 内容审计 → 全部测试 → 类型检查与构建；GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 到 `main` 时自动执行。
@@ -308,7 +308,7 @@ npx serve dist     # 或使用任意静态服务器
 
 ## 更新日志
 
-- **2026-12-25 · 评论区加载优化**：首屏配置与维护请求并行；新增当日 feed 内存缓存，切回评论区即时展示并后台静默刷新。
+- **2026-12-25 · 评论区交互与加载优化**：首屏配置与维护请求并行；新增当日 feed 内存缓存，切回评论区即时展示并后台静默刷新；点赞乐观更新（失败回滚）、回复即时追加，写操作后不再重复请求维护与 feed。
 - **2026-12-25 · 评论区请求与爬虫防护加固**：强制合法 `Origin`；新增 `comment_rate_limits` 表与原子限流函数（通用 300 次/分、3000 次/小时；写入 60 次/分、600 次/小时）；图片 `crossOrigin="anonymous"`；`robots.txt`、页面 `noindex`、接口与图片 `X-Robots-Tag`。
 - **2026-12-25 · M4 匿名评论区上线**：Supabase 迁移、`comments-api` Edge Function（规则审核 / 图片校验与代理 / 限频 / 维护 / 管理员）、`/comments` 页面与导航入口、本地 fake 后端。
 - **2026-12-25 · 题库扩充与内容抽查**：补入 13 道 raw 带答案题与 30 道 408 统考真题，全库 562 题；完成两轮 AI 推导题复核与新增 43 题抽查。

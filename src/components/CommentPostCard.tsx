@@ -192,16 +192,16 @@ export function CommentPostCard({
         <button
           type="button"
           aria-pressed={post.likedByMe}
+          aria-busy={likeBusy}
           aria-label={post.likedByMe ? '取消点赞' : '点赞'}
           onClick={() => void handleLike()}
-          disabled={likeBusy}
           className={cn(
             SMALL_BTN,
             'border border-line hover:border-primary hover:text-primary',
             post.likedByMe ? 'border-primary bg-primary-soft text-primary' : 'text-ink-secondary',
           )}
         >
-          {likeBusy ? <Loader2 size={14} className="animate-spin" /> : <Heart size={14} fill={post.likedByMe ? 'currentColor' : 'none'} />}
+          <Heart size={14} fill={post.likedByMe ? 'currentColor' : 'none'} />
           {post.likedByMe ? '已赞' : '点赞'} {post.likes > 0 ? post.likes : ''}
         </button>
         <button

@@ -21,10 +21,12 @@ import {
   reportCommentTarget,
   runCommentsMaintenance,
   setCommentLike,
+  updateCachedCommentsFeed,
   type AdminHiddenData,
   type CommentPost,
   type CommentsFeed,
 } from '../lib/commentsApi';
+import { cleanText } from '../core/commentsRules';
 import { cn } from '../lib/cn';
 import { SECONDARY_BTN } from '../lib/ui';
 
@@ -37,6 +39,15 @@ interface PendingTarget {
   targetType: 'post' | 'reply';
   targetId: string;
   label: string;
+}
+
+function patchPostInFeed(
+  current: CommentsFeed,
+  postId: string,
+  update: (post: CommentPost) => CommentPost,
+): CommentsFeed {
+  const patch = (posts: CommentPost[]) => posts.map((post) => (post.id === postId ? update(post) : post));
+  return { ...current, todayPosts: patch(current.todayPosts), curated: patch(current.curated) };
 }
 
 function FeedEmpty({ title, description }: { title: string; description: string }) {
@@ -89,7 +100,7 @@ export default function CommentsPage() {
               () => undefined,
             ),
           ]);
-        } else {
+        } else if (mode === 'refresh') {
           await runCommentsMaintenance();
         }
         const data = await fetchCommentsFeed();
@@ -184,16 +195,40 @@ export default function CommentsPage() {
     await loadFeed('silent');
   }
 
+  function patchPost(postId: string, update: (post: CommentPost) => CommentPost) {
+    setFeed((current) => (current ? patchPostInFeed(current, postId, update) : current));
+    updateCachedCommentsFeed((current) => patchPostInFeed(current, postId, update));
+  }
+
   async function handleLike(post: CommentPost) {
-    await setCommentLike(post.id, post.likedByMe ? 'unlike' : 'like');
-    await loadFeed('silent');
+    const liking = !post.likedByMe;
+    patchPost(post.id, (item) => ({
+      ...item,
+      likedByMe: liking,
+      likes: Math.max(0, item.likes + (liking ? 1 : -1)),
+    }));
+    try {
+      await setCommentLike(post.id, liking ? 'like' : 'unlike');
+    } catch (error) {
+      patchPost(post.id, (item) => ({ ...item, likedByMe: post.likedByMe, likes: post.likes }));
+      throw error;
+    }
   }
 
   async function handleReply(postId: string, body: string): Promise<boolean> {
     try {
-      await createCommentReply(postId, body);
+      const result = await createCommentReply(postId, body);
+      const reply = {
+        id: result.replyId,
+        postId,
+        body: cleanText(body),
+        createdAt: new Date().toISOString(),
+        createdDay: feed?.today ?? '',
+        isMine: true,
+        reportedByMe: false,
+      };
+      patchPost(postId, (post) => ({ ...post, repliesCount: post.repliesCount + 1, replies: [...post.replies, reply] }));
       setNotice({ kind: 'success', text: '回复已发布。' });
-      await loadFeed('silent');
       return true;
     } catch (error) {
       setNotice({ kind: 'error', text: commentsErrorMessage(error) });
