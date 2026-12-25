@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   beijingDayKey,
+  beijingWeekStart,
   addDays,
   curatedUntilDay,
   isPubliclyVisible,
@@ -119,5 +120,15 @@ describe('commentsRules 图片校验', () => {
     expect(inspectImage(new Uint8Array(LIMITS.imageBytes + 1)).ok).toBe(false);
     expect(inspectImage(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')).ok).toBe(false);
     expect(inspectImage(new Uint8Array(0)).ok).toBe(false);
+  });
+});
+
+describe('commentsRules：北京时间周起始', () => {
+  it('周一 00:00 切换新的一周，周日归入上一周', () => {
+    expect(beijingWeekStart(new Date('2026-12-20T15:59:59Z'))).toBe('2026-12-14');
+    expect(beijingWeekStart(new Date('2026-12-20T16:00:00Z'))).toBe('2026-12-21');
+    expect(beijingWeekStart(new Date('2026-12-21T04:00:00Z'))).toBe('2026-12-21');
+    expect(beijingWeekStart(new Date('2026-12-27T15:59:59Z'))).toBe('2026-12-21');
+    expect(beijingWeekStart(new Date('2026-12-27T16:00:00Z'))).toBe('2026-12-28');
   });
 });

@@ -1,5 +1,5 @@
 import { getCommentDeviceId } from './commentsDevice';
-import { beijingDayKey } from '../core/commentsRules';
+import { beijingDayKey, beijingWeekStart } from '../core/commentsRules';
 
 export interface CommentsRuntimeConfig {
   apiUrl: string;
@@ -141,6 +141,44 @@ export interface ReportResult {
   alreadyReported?: boolean;
 }
 
+export interface LeaderboardLimits {
+  top: number;
+  nicknameMin: number;
+  nicknameMax: number;
+  dailyCap: number;
+  weeklyCap: number;
+  reportsPerDeviceDay: number;
+  maxStreakDays: number;
+}
+
+export interface LeaderboardEntry {
+  rank: number | null;
+  nickname: string;
+  score: number;
+  days: number;
+  streakDays: number;
+  updatedAt: string;
+  isMe: boolean;
+}
+
+export interface LeaderboardData {
+  ok: true;
+  today: string;
+  weekStart: string;
+  weekEnd: string;
+  entries: LeaderboardEntry[];
+  me: LeaderboardEntry | null;
+  limits: LeaderboardLimits;
+  serverNow: string;
+}
+
+export interface LeaderboardReportResult {
+  ok: true;
+  weekStart: string;
+  weekEnd: string;
+  entry: LeaderboardEntry;
+}
+
 export type CommentErrorCategory = { id: string; label: string };
 
 export class CommentsApiError extends Error {
@@ -259,6 +297,17 @@ export function updateCachedCommentsFeed(update: (feed: CommentsFeed) => Comment
   cachedFeed = update(cachedFeed);
 }
 
+let cachedLeaderboard: LeaderboardData | null = null;
+
+export function getCachedLeaderboard(): LeaderboardData | null {
+  if (!cachedLeaderboard) return null;
+  return cachedLeaderboard.weekStart === beijingWeekStart(Date.now()) ? cachedLeaderboard : null;
+}
+
+export function clearLeaderboardCache(): void {
+  cachedLeaderboard = null;
+}
+
 export function fetchCommentsConfig(): Promise<CommentsConfigResponse> {
   return request<CommentsConfigResponse>('/config').then((data) => {
     cachedAdminEnabled = data.adminEnabled;
@@ -340,6 +389,63 @@ export function getCommentImageUrl(imageId: string): string {
   const config = getCommentsConfig();
   if (!config) return '';
   return `${config.apiUrl}/images/${encodeURIComponent(imageId)}`;
+}
+
+export function fetchLeaderboard(): Promise<LeaderboardData> {
+  return request<LeaderboardData>('/leaderboard').then((data) => {
+    cachedLeaderboard = data.weekStart === beijingWeekStart(Date.now()) ? data : null;
+    return data;
+  });
+}
+
+export function reportLeaderboard(input: {
+  nickname: string;
+  score: number;
+  days: number;
+  streakDays: number;
+}): Promise<LeaderboardReportResult> {
+  return request<LeaderboardReportResult>('/leaderboard/report', { method: 'POST', body: input }).then((data) => {
+    if (cachedLeaderboard && cachedLeaderboard.weekStart === data.weekStart) {
+      cachedLeaderboard = { ...cachedLeaderboard, me: { ...data.entry, rank: cachedLeaderboard.me?.rank ?? null, isMe: true } };
+    }
+    return data;
+  });
+}
+
+export function deleteLeaderboardEntry(): Promise<{ ok: true; weekStart: string; removed: boolean }> {
+  return request<{ ok: true; weekStart: string; removed: boolean }>('/leaderboard/me', { method: 'DELETE' }).then((data) => {
+    if (cachedLeaderboard) {
+      const entries = cachedLeaderboard.entries
+        .filter((entry) => !entry.isMe)
+        .map((entry, index) => ({ ...entry, rank: index + 1 }));
+      cachedLeaderboard = { ...cachedLeaderboard, entries, me: null };
+    }
+    return data;
+  });
+}
+
+export function updateCachedLeaderboardFromEntry(entry: LeaderboardEntry): void {
+  if (!cachedLeaderboard) return;
+  cachedLeaderboard = { ...cachedLeaderboard, me: entry };
+}
+
+export function leaderboardErrorMessage(error: unknown): string {
+  if (!(error instanceof CommentsApiError)) return '操作失败，请稍后重试。';
+  if (error.code === 'moderation_blocked') {
+    return error.suggestion || '昵称未通过合规检测，请修改后重试。';
+  }
+  const messages: Record<string, string> = {
+    not_configured: '排行榜服务尚未开放。',
+    invalid_input: '昵称需为 2–12 个字符，且包含文字、字母或数字；成绩数据不合法。',
+    device_required: '浏览器标识缺失，请刷新页面后重试。',
+    rate_limited: '操作过于频繁，请稍后再试。',
+    origin_not_allowed: '当前来源不允许访问排行榜服务。',
+    timeout: '请求超时，请检查网络后重试。',
+    network: '网络连接失败，请稍后重试。',
+    service_unavailable: '排行榜服务暂时不可用，请稍后重试。',
+    invalid_response: '排行榜服务返回了异常结果，请稍后重试。',
+  };
+  return messages[error.code] ?? '操作失败，请稍后重试。';
 }
 
 export function commentsErrorMessage(error: unknown): string {

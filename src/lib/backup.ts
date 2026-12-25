@@ -1,7 +1,15 @@
 import { z } from 'zod';
-import type { PersistedState } from '../store/useAppStore';
+import { DEFAULT_SETTINGS, type PersistedState } from '../store/useAppStore';
 
-export const BACKUP_VERSION = 5;
+export const BACKUP_VERSION = 6;
+
+const settingsSchema = z
+  .object({
+    dailyGoal: z.union([z.literal(10), z.literal(20), z.literal(30), z.literal(50)]),
+    leaderboardOptIn: z.boolean(),
+    leaderboardNickname: z.string().max(12),
+  })
+  .strict();
 
 const userAnswerSchema = z.union([z.string(), z.array(z.string()), z.boolean()]);
 
@@ -111,9 +119,25 @@ const activeRetrySchema = z
   })
   .strict();
 
-const backupV5Schema = z
+const backupV6Schema = z
   .object({
     version: z.literal(BACKUP_VERSION),
+    answerLog: z.array(answerLogEntrySchema),
+    mistakes: z.record(z.string(), mistakeEntryV2Schema),
+    favorites: z.array(z.string().min(1)),
+    subjectiveViewed: z.record(z.string(), z.number().int().nonnegative()),
+    fillSubmitted: z.record(z.string(), z.number().int().nonnegative()),
+    activePractice: activePracticeSchema.nullable(),
+    activeRetry: activeRetrySchema.nullable(),
+    activeExam: examSessionSchema.nullable(),
+    examRecords: z.array(examRecordSchema),
+    settings: settingsSchema,
+  })
+  .strict();
+
+const backupV5Schema = z
+  .object({
+    version: z.literal(5),
     answerLog: z.array(answerLogEntrySchema),
     mistakes: z.record(z.string(), mistakeEntryV2Schema),
     favorites: z.array(z.string().min(1)),
@@ -193,7 +217,7 @@ export function buildBackup(state: PersistedState): PersistedState {
     activeRetry: state.activeRetry,
     activeExam: state.activeExam,
     examRecords: state.examRecords,
-    settings: {},
+    settings: { ...state.settings },
   };
 }
 
@@ -208,7 +232,7 @@ export function parseBackup(text: string): PersistedState {
   } catch {
     throw new Error('文件不是有效的 JSON');
   }
-  const current = backupV5Schema.safeParse(raw);
+  const current = backupV6Schema.safeParse(raw);
   if (current.success) {
     const data = current.data;
     return {
@@ -222,7 +246,24 @@ export function parseBackup(text: string): PersistedState {
       activeRetry: data.activeRetry,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
-      settings: {},
+      settings: data.settings,
+    };
+  }
+  const v5 = backupV5Schema.safeParse(raw);
+  if (v5.success) {
+    const data = v5.data;
+    return {
+      version: BACKUP_VERSION,
+      answerLog: data.answerLog,
+      mistakes: data.mistakes,
+      favorites: data.favorites,
+      subjectiveViewed: data.subjectiveViewed,
+      fillSubmitted: data.fillSubmitted,
+      activePractice: data.activePractice,
+      activeRetry: data.activeRetry,
+      activeExam: data.activeExam,
+      examRecords: data.examRecords,
+      settings: { ...DEFAULT_SETTINGS },
     };
   }
   const v4 = backupV4Schema.safeParse(raw);
@@ -239,7 +280,7 @@ export function parseBackup(text: string): PersistedState {
       activeRetry: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
-      settings: {},
+      settings: { ...DEFAULT_SETTINGS },
     };
   }
   const v3 = backupV3Schema.safeParse(raw);
@@ -256,7 +297,7 @@ export function parseBackup(text: string): PersistedState {
       activeRetry: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
-      settings: {},
+      settings: { ...DEFAULT_SETTINGS },
     };
   }
   const v2 = backupV2Schema.safeParse(raw);
@@ -273,7 +314,7 @@ export function parseBackup(text: string): PersistedState {
       activeRetry: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
-      settings: {},
+      settings: { ...DEFAULT_SETTINGS },
     };
   }
   const legacy = backupV1Schema.safeParse(raw);
@@ -290,7 +331,7 @@ export function parseBackup(text: string): PersistedState {
       activeRetry: null,
       activeExam: data.activeExam,
       examRecords: data.examRecords,
-      settings: {},
+      settings: { ...DEFAULT_SETTINGS },
     };
   }
   const issue = current.error.issues[0];

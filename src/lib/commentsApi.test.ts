@@ -7,9 +7,15 @@ import {
   createCommentPost,
   fetchCommentsConfig,
   fetchCommentsFeed,
+  fetchLeaderboard,
+  deleteLeaderboardEntry,
   getCachedCommentsAdminEnabled,
   getCachedCommentsFeed,
+  getCachedLeaderboard,
+  clearLeaderboardCache,
   getCommentsConfig,
+  leaderboardErrorMessage,
+  reportLeaderboard,
   uploadCommentImage,
 } from './commentsApi';
 import { COMMENTS_DEVICE_KEY } from './commentsDevice';
@@ -154,5 +160,80 @@ describe('commentsApi', () => {
 
     clearCommentsCache();
     expect(getCachedCommentsAdminEnabled()).toBeNull();
+  });
+});
+
+describe('leaderboardApi', () => {
+  function board(overrides: Record<string, unknown> = {}) {
+    return {
+      ok: true,
+      today: '2026-12-25',
+      weekStart: '2026-12-21',
+      weekEnd: '2026-12-27',
+      entries: [{ rank: 1, nickname: '小明', score: 120, days: 2, streakDays: 3, updatedAt: '2026-12-25T04:00:00.000Z', isMe: false }],
+      me: null,
+      limits: { top: 50, nicknameMin: 2, nicknameMax: 12, dailyCap: 100, weeklyCap: 700, reportsPerDeviceDay: 20, maxStreakDays: 60 },
+      serverNow: '2026-12-25T04:00:00.000Z',
+      ...overrides,
+    };
+  }
+
+  it('获取排行榜后按周缓存，跨周或手动清理后失效', async () => {
+    clearLeaderboardCache();
+    const fetchMock = vi.fn(async () => jsonResponse(board()));
+    vi.stubGlobal('fetch', fetchMock);
+    const data = await fetchLeaderboard();
+    expect(data.entries[0].nickname).toBe('小明');
+    expect(getCachedLeaderboard()?.weekStart).toBe('2026-12-21');
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://example.supabase.co/functions/v1/comments-api/leaderboard');
+    expect(init.method).toBe('GET');
+    expect((init.headers as Headers).get('X-Device-Id')).toMatch(/^[a-f0-9]{32}$/);
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(board({ weekStart: '2000-01-03', weekEnd: '2000-01-09' }))));
+    await fetchLeaderboard();
+    expect(getCachedLeaderboard()).toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(board())));
+    await fetchLeaderboard();
+    clearLeaderboardCache();
+    expect(getCachedLeaderboard()).toBeNull();
+  });
+
+  it('上报与退出使用对应方法与 JSON 体，并更新缓存', async () => {
+    clearLeaderboardCache();
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/leaderboard')) return jsonResponse(board());
+      if (url.endsWith('/leaderboard/me')) return jsonResponse({ ok: true, weekStart: '2026-12-21', removed: true });
+      return jsonResponse({
+        ok: true,
+        weekStart: '2026-12-21',
+        weekEnd: '2026-12-27',
+        entry: { rank: null, nickname: '小明', score: 150, days: 2, streakDays: 4, updatedAt: '2026-12-25T05:00:00.000Z', isMe: true },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchLeaderboard();
+
+    const reported = await reportLeaderboard({ nickname: '小明', score: 150, days: 2, streakDays: 4 });
+    expect(reported.entry).toMatchObject({ nickname: '小明', score: 150, isMe: true });
+    const reportCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/leaderboard/report')) as unknown as [string, RequestInit];
+    expect(reportCall[1].method).toBe('POST');
+    expect(JSON.parse(String(reportCall[1].body))).toEqual({ nickname: '小明', score: 150, days: 2, streakDays: 4 });
+    expect(getCachedLeaderboard()?.me).toMatchObject({ nickname: '小明', score: 150, isMe: true });
+
+    await deleteLeaderboardEntry();
+    const deleteCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/leaderboard/me')) as unknown as [string, RequestInit];
+    expect(deleteCall[1].method).toBe('DELETE');
+    expect(getCachedLeaderboard()?.me).toBeNull();
+    expect(getCachedLeaderboard()?.entries[0]).toMatchObject({ rank: 1, isMe: false });
+  });
+
+  it('排行榜错误映射为中文提示', () => {
+    expect(leaderboardErrorMessage(new CommentsApiError('moderation_blocked', 422, { suggestion: '请修改昵称。' }))).toBe('请修改昵称。');
+    expect(leaderboardErrorMessage(new CommentsApiError('rate_limited', 429))).toContain('频繁');
+    expect(leaderboardErrorMessage(new CommentsApiError('not_configured', 0))).toContain('尚未开放');
+    expect(leaderboardErrorMessage(new CommentsApiError('invalid_input', 400))).toContain('2–12');
+    expect(leaderboardErrorMessage(new Error('x'))).toBe('操作失败，请稍后重试。');
   });
 });

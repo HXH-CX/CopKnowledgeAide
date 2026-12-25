@@ -42,6 +42,14 @@ export const LIMITS: Readonly<{
   jsonBodyBytes: number;
   imageUploadBytes: number;
   deviceIdPattern: RegExp;
+  leaderboardTop: number;
+  leaderboardNicknameMin: number;
+  leaderboardNicknameMax: number;
+  leaderboardDailyCap: number;
+  leaderboardWeeklyCap: number;
+  leaderboardReportsPerDeviceDay: number;
+  leaderboardKeepWeeks: number;
+  leaderboardMaxStreakDays: number;
 }>;
 
 export const DEFAULT_ALLOWED_ORIGINS: readonly string[];
@@ -97,6 +105,7 @@ export function validateText(
 export function moderateContent(input?: { title?: string; body?: string; extra?: string }): ModerationResult;
 export function beijingDayKey(input?: number | Date | string): string;
 export function addDays(dayKey: string, days: number): string;
+export function beijingWeekStart(input?: number | Date | string): string;
 export function curatedUntilDay(dayKey: string): string;
 export function isPubliclyVisible(post: Record<string, unknown> | null | undefined, today?: string): boolean;
 export function selectTopPosts<T extends Record<string, unknown>>(

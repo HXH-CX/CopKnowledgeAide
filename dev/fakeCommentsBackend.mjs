@@ -12,6 +12,7 @@ const TABLE_PKS = {
   comment_likes: ['post_id', 'device_hash'],
   comment_reports: ['target_type', 'target_id', 'device_hash'],
   comment_images: ['id'],
+  leaderboard_entries: ['week_start', 'device_hash'],
 };
 
 function matchesFilters(row, filters) {
@@ -51,6 +52,7 @@ export function createFakeBackend() {
     comment_likes: [],
     comment_reports: [],
     comment_images: [],
+    leaderboard_entries: [],
     comment_rate_limits: [],
   };
   const objects = new Map();

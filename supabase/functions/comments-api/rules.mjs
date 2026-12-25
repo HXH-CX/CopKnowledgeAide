@@ -46,6 +46,14 @@ export const LIMITS = Object.freeze({
   jsonBodyBytes: 8 * 1024,
   imageUploadBytes: 1100 * 1024,
   deviceIdPattern: /^[a-f0-9]{16,64}$/,
+  leaderboardTop: 50,
+  leaderboardNicknameMin: 2,
+  leaderboardNicknameMax: 12,
+  leaderboardDailyCap: 100,
+  leaderboardWeeklyCap: 700,
+  leaderboardReportsPerDeviceDay: 20,
+  leaderboardKeepWeeks: 1,
+  leaderboardMaxStreakDays: 60,
 });
 
 export const DEFAULT_ALLOWED_ORIGINS = Object.freeze([
@@ -276,6 +284,13 @@ export function addDays(dayKey, days) {
   const date = new Date(Date.UTC(year, month - 1, day));
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+export function beijingWeekStart(input = Date.now()) {
+  const dayKey = beijingDayKey(input);
+  const [year, month, day] = dayKey.split('-').map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return addDays(dayKey, weekday === 0 ? -6 : 1 - weekday);
 }
 
 export function curatedUntilDay(dayKey) {

@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { to: '/mistakes', label: '错题本', end: false },
   { to: '/favorites', label: '收藏', end: false },
   { to: '/report', label: '学习报告', end: false },
+  { to: '/motivation', label: '刷题激励', end: false },
   { to: '/comments', label: '评论区', end: false },
   { to: '/about', label: '关于', end: false },
 ];
@@ -75,7 +76,7 @@ export function AppShell() {
               id="mobile-nav"
               className="absolute inset-x-0 top-full border-b border-line bg-surface px-4 pb-4 pt-2 shadow-card lg:hidden"
             >
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {NAV_ITEMS.map((item) => (
                   <NavLink
                     key={item.to}

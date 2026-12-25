@@ -11,6 +11,7 @@ export interface FakeBackend {
     comment_likes: FakeRow[];
     comment_reports: FakeRow[];
     comment_images: FakeRow[];
+    leaderboard_entries: FakeRow[];
     comment_rate_limits: FakeRow[];
   };
   objects: Map<string, { bytes: Uint8Array; contentType: string }>;

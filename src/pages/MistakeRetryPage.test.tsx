@@ -9,7 +9,7 @@ import { MistakeRetryPage } from './MistakeRetryPage';
 
 function resetStore() {
   useAppStore.setState({
-    version: 5,
+    version: 6,
     answerLog: [],
     mistakes: {},
     favorites: [],
@@ -19,7 +19,7 @@ function resetStore() {
     activeRetry: null,
     activeExam: null,
     examRecords: [],
-    settings: {},
+    settings: { dailyGoal: 20, leaderboardOptIn: false, leaderboardNickname: '' },
   });
 }
 

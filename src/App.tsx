@@ -16,6 +16,7 @@ import { MistakeRetryPage } from './pages/MistakeRetryPage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { FavoriteRetryPage } from './pages/FavoriteRetryPage';
 import { ReportPage } from './pages/ReportPage';
+import { MotivationPage } from './pages/MotivationPage';
 import { AboutPage } from './pages/AboutPage';
 
 const CommentsPage = lazy(() => import('./pages/CommentsPage'));
@@ -92,6 +93,7 @@ export function App() {
             <Route path="/favorites" element={<FavoritesPage />} />
             <Route path="/favorites/retry" element={<FavoriteRetryPage />} />
             <Route path="/report" element={<ReportPage />} />
+            <Route path="/motivation" element={<MotivationPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

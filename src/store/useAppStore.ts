@@ -10,6 +10,7 @@ import {
   recordWrong,
   removeMistake as removeMistakeFromMap,
 } from '../core/mistakeBook';
+import { DAILY_GOAL_OPTIONS, DEFAULT_DAILY_GOAL, type DailyGoal } from '../core/motivation';
 import { createId } from '../lib/id';
 
 export type AnswerSource = 'practice' | 'exam' | 'mistake-retry' | 'favorite-retry';
@@ -90,8 +91,33 @@ export interface ActiveRetrySession extends SessionProgress {
   updatedAt: number;
 }
 
+export interface AppSettings {
+  dailyGoal: DailyGoal;
+  leaderboardOptIn: boolean;
+  leaderboardNickname: string;
+}
+
+export const DEFAULT_SETTINGS: AppSettings = Object.freeze({
+  dailyGoal: DEFAULT_DAILY_GOAL,
+  leaderboardOptIn: false,
+  leaderboardNickname: '',
+});
+
+export function normalizeSettings(raw: unknown): AppSettings {
+  const source = raw && typeof raw === 'object' ? (raw as Partial<Record<keyof AppSettings, unknown>>) : {};
+  const goal = DAILY_GOAL_OPTIONS.find((option) => option === source.dailyGoal) ?? DEFAULT_SETTINGS.dailyGoal;
+  const nickname = typeof source.leaderboardNickname === 'string'
+    ? Array.from(source.leaderboardNickname).slice(0, 12).join('')
+    : DEFAULT_SETTINGS.leaderboardNickname;
+  return {
+    dailyGoal: goal,
+    leaderboardOptIn: source.leaderboardOptIn === true,
+    leaderboardNickname: nickname,
+  };
+}
+
 export interface PersistedState {
-  version: 5;
+  version: 6;
   answerLog: AnswerLogEntry[];
   mistakes: Record<string, MistakeEntry>;
   favorites: string[];
@@ -101,10 +127,10 @@ export interface PersistedState {
   activeRetry: ActiveRetrySession | null;
   activeExam: ExamSession | null;
   examRecords: ExamRecord[];
-  settings: Record<string, never>;
+  settings: AppSettings;
 }
 
-export const PERSIST_VERSION = 5;
+export const PERSIST_VERSION = 6;
 export const ANSWER_LOG_LIMIT = 5000;
 
 interface StartExamInput {
@@ -161,12 +187,13 @@ interface AppStore extends PersistedState {
   submitExam: (examId: string) => void;
   abandonExam: () => void;
   clearAllData: () => void;
+  updateSettings: (patch: Partial<AppSettings>) => void;
   importBackup: (data: PersistedState) => void;
 }
 
 function initialState(): PersistedState {
   return {
-    version: 5,
+    version: 6,
     answerLog: [],
     mistakes: {},
     favorites: [],
@@ -176,7 +203,7 @@ function initialState(): PersistedState {
     activeRetry: null,
     activeExam: null,
     examRecords: [],
-    settings: {},
+    settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -542,8 +569,11 @@ export const useAppStore = create<AppStore>()(
       clearAllData: () => {
         set(initialState());
       },
+      updateSettings: (patch) => {
+        set((state) => ({ settings: normalizeSettings({ ...state.settings, ...patch }) }));
+      },
       importBackup: (data) => {
-        set({ ...initialState(), ...data, version: 5, settings: {} });
+        set({ ...initialState(), ...data, version: 6, settings: normalizeSettings(data.settings) });
       },
     }),
     {
@@ -554,11 +584,12 @@ export const useAppStore = create<AppStore>()(
         const state = (persistedState ?? {}) as Partial<Omit<AppStore, 'version'>>;
         return {
           ...state,
-          version: 5,
+          version: 6,
           subjectiveViewed: version < 2 ? {} : (state.subjectiveViewed ?? {}),
           fillSubmitted: state.fillSubmitted ?? {},
           activePractice: state.activePractice ?? null,
           activeRetry: state.activeRetry ?? null,
+          settings: normalizeSettings(version < 6 ? DEFAULT_SETTINGS : state.settings),
         } as AppStore;
       },
       partialize: (state): PersistedState => ({

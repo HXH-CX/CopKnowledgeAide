@@ -7,7 +7,7 @@ import { useAppStore } from './store/useAppStore';
 beforeEach(() => {
   localStorage.clear();
   useAppStore.setState({
-    version: 5,
+    version: 6,
     answerLog: [],
     mistakes: {},
     favorites: [],
@@ -17,7 +17,7 @@ beforeEach(() => {
     activeRetry: null,
     activeExam: null,
     examRecords: [],
-    settings: {},
+    settings: { dailyGoal: 20, leaderboardOptIn: false, leaderboardNickname: '' },
   });
   window.location.hash = '#/';
 });

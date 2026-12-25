@@ -6,6 +6,8 @@ import {
   validateText,
   moderateContent,
   beijingDayKey,
+  beijingWeekStart,
+  addDays,
   curatedUntilDay,
   isPubliclyVisible,
   selectTopPosts,
@@ -57,6 +59,18 @@ function publicLimits() {
   };
 }
 
+function leaderboardLimits() {
+  return {
+    top: LIMITS.leaderboardTop,
+    nicknameMin: LIMITS.leaderboardNicknameMin,
+    nicknameMax: LIMITS.leaderboardNicknameMax,
+    dailyCap: LIMITS.leaderboardDailyCap,
+    weeklyCap: LIMITS.leaderboardWeeklyCap,
+    reportsPerDeviceDay: LIMITS.leaderboardReportsPerDeviceDay,
+    maxStreakDays: LIMITS.leaderboardMaxStreakDays,
+  };
+}
+
 async function sha256Hex(value) {
   const digest = await crypto.subtle.digest('SHA-256', TEXT_ENCODER.encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -75,6 +89,36 @@ function normalizePath(pathname) {
     .replace(/^\/(?:functions\/v1\/)?comments-api(?=\/|$)/, '')
     .replace(/\/+$/, '');
   return stripped || '/';
+}
+
+
+function validateLeaderboardNickname(raw) {
+  const result = validateText(raw, {
+    min: LIMITS.leaderboardNicknameMin,
+    max: LIMITS.leaderboardNicknameMax,
+    multiline: false,
+  });
+  if (!result.ok || !/[A-Za-z0-9\u3400-\u9fff]/u.test(result.text)) fail('invalid_input', 400);
+  const moderation = moderateContent({ body: result.text });
+  if (!moderation.allowed) {
+    fail('moderation_blocked', 422, {
+      categories: moderation.categories.map(({ id, label }) => ({ id, label })),
+      suggestion: moderation.suggestion,
+    });
+  }
+  return result.text;
+}
+
+function mapLeaderboardEntry(row, rank, isMe) {
+  return {
+    rank,
+    nickname: row.nickname,
+    score: row.score,
+    days: row.days,
+    streakDays: row.streak_days,
+    updatedAt: row.updated_at,
+    isMe,
+  };
 }
 
 export function createApp({ db, storage, env = {}, now = () => new Date() }) {
@@ -221,6 +265,10 @@ export function createApp({ db, storage, env = {}, now = () => new Date() }) {
 
     const staleLimits = await db.from('comment_rate_limits').delete().lt('expires_at', nowIso);
     if (staleLimits?.error) dbFail(staleLimits.error);
+
+    const keepFromWeek = addDays(beijingWeekStart(nowDate), -7 * LIMITS.leaderboardKeepWeeks);
+    const staleLeaderboard = await db.from('leaderboard_entries').delete().lt('week_start', keepFromWeek);
+    if (staleLeaderboard?.error) dbFail(staleLeaderboard.error);
 
     const cutoffIso = new Date(nowDate.getTime() - LIMITS.pendingImageTtlMs).toISOString();
     const pending = unwrap(await db.from('comment_images').select('id,object_path').eq('status', 'pending').lt('created_at', cutoffIso).limit(200)) || [];
@@ -463,6 +511,105 @@ export function createApp({ db, storage, env = {}, now = () => new Date() }) {
         const device = await resolveDevice(request, false);
         const feed = await buildFeed(device.hash, today);
         return json({ ...feed, serverNow: nowIso });
+      }
+
+      if (path === '/leaderboard' && request.method === 'GET') {
+        const device = await resolveDevice(request, false);
+        const weekStart = beijingWeekStart(nowDate);
+        const weekEnd = addDays(weekStart, 6);
+        const topRows = unwrap(await db.from('leaderboard_entries')
+          .select('week_start,device_hash,nickname,score,days,streak_days,created_at,updated_at')
+          .eq('week_start', weekStart)
+          .order('score', { ascending: false })
+          .order('days', { ascending: false })
+          .order('updated_at', { ascending: true })
+          .order('created_at', { ascending: true })
+          .limit(LIMITS.leaderboardTop)) || [];
+        const entries = topRows.map((row, index) => mapLeaderboardEntry(row, index + 1, Boolean(device.hash && row.device_hash === device.hash)));
+        let me = null;
+        if (device.hash) {
+          const ownIndex = entries.findIndex((entry) => entry.isMe);
+          if (ownIndex >= 0) {
+            me = entries[ownIndex];
+          } else {
+            const ownRows = unwrap(await db.from('leaderboard_entries')
+              .select('week_start,device_hash,nickname,score,days,streak_days,created_at,updated_at')
+              .eq('week_start', weekStart)
+              .eq('device_hash', device.hash)
+              .limit(1)) || [];
+            if (ownRows.length) me = mapLeaderboardEntry(ownRows[0], null, true);
+          }
+        }
+        return json({ ok: true, today, weekStart, weekEnd, entries, me, limits: leaderboardLimits(), serverNow: nowIso });
+      }
+
+      if (path === '/leaderboard/report' && request.method === 'POST') {
+        const device = await resolveDevice(request, true);
+        const body = await readJson(request);
+        const isInt = (value) => typeof value === 'number' && Number.isInteger(value);
+        const score = body.score;
+        const days = body.days;
+        const streakDays = body.streakDays;
+        if (!isInt(score) || !isInt(days) || !isInt(streakDays)) fail('invalid_input', 400);
+        if (score < 1 || score > LIMITS.leaderboardWeeklyCap) fail('invalid_input', 400);
+        if (days < 1 || days > 7) fail('invalid_input', 400);
+        if (score > days * LIMITS.leaderboardDailyCap || days > score) fail('invalid_input', 400);
+        if (streakDays < 0 || streakDays > LIMITS.leaderboardMaxStreakDays) fail('invalid_input', 400);
+        const nickname = validateLeaderboardNickname(body.nickname);
+        await runMaintenance(nowDate);
+        const withinLimit = await consumeIpRateLimit(device.hash, `leaderboard:${today}`, LIMITS.leaderboardReportsPerDeviceDay, 86400, nowDate);
+        if (!withinLimit) fail('rate_limited', 429);
+
+        const weekStart = beijingWeekStart(nowDate);
+        const weekEnd = addDays(weekStart, 6);
+        const fields = 'week_start,device_hash,nickname,score,days,streak_days,created_at,updated_at';
+        const existingRows = unwrap(await db.from('leaderboard_entries').select(fields).eq('week_start', weekStart).eq('device_hash', device.hash).limit(1)) || [];
+        const existing = existingRows[0];
+        const buildPayload = (currentScore) => {
+          if (currentScore >= score) return { nickname, ip_hash: ipHash, updated_at: nowIso };
+          return { nickname, score, days, streak_days: streakDays, ip_hash: ipHash, updated_at: nowIso };
+        };
+        let row;
+        if (existing) {
+          const payload = buildPayload(existing.score);
+          const updated = await db.from('leaderboard_entries').update(payload).eq('week_start', weekStart).eq('device_hash', device.hash);
+          if (updated?.error) dbFail(updated.error);
+          row = { ...existing, ...payload };
+        } else {
+          const insert = {
+            week_start: weekStart,
+            device_hash: device.hash,
+            ip_hash: ipHash,
+            nickname,
+            score,
+            days,
+            streak_days: streakDays,
+            created_at: nowIso,
+            updated_at: nowIso,
+          };
+          const inserted = await db.from('leaderboard_entries').insert(insert);
+          if (inserted?.error) {
+            if (inserted.error.code !== '23505') dbFail(inserted.error);
+            const retryRows = unwrap(await db.from('leaderboard_entries').select(fields).eq('week_start', weekStart).eq('device_hash', device.hash).limit(1)) || [];
+            const retry = retryRows[0];
+            if (!retry) dbFail(inserted.error);
+            const payload = buildPayload(retry.score);
+            const updated = await db.from('leaderboard_entries').update(payload).eq('week_start', weekStart).eq('device_hash', device.hash);
+            if (updated?.error) dbFail(updated.error);
+            row = { ...retry, ...payload };
+          } else {
+            row = insert;
+          }
+        }
+        return json({ ok: true, weekStart, weekEnd, entry: mapLeaderboardEntry(row, null, true) });
+      }
+
+      if (path === '/leaderboard/me' && request.method === 'DELETE') {
+        const device = await resolveDevice(request, true);
+        const weekStart = beijingWeekStart(nowDate);
+        const deleted = await db.from('leaderboard_entries').delete().eq('week_start', weekStart).eq('device_hash', device.hash);
+        if (deleted?.error) dbFail(deleted.error);
+        return json({ ok: true, weekStart, removed: true });
       }
 
       if (path === '/images' && request.method === 'POST') {

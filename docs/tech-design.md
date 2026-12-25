@@ -150,11 +150,11 @@ src/content/
 - `npm run validate:bank`（`scripts/validate-bank.mjs`，用 `tsx` 运行）对 `bank/*.json` 全量校验并输出每章题量、题型/难度分布统计，录题后必跑。
 - `npm run audit:bank`（`scripts/audit-bank.mjs`，用 `tsx` 运行）额外审计 KaTeX 公式解析、未配对 `$`、占位/样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
 
-### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`，数据结构 version 5）
+### 4.4 本地持久化数据（Zustand persist，key `copknow:v1`，数据结构 version 6）
 
 ```ts
 interface PersistedState {
-  version: 5;
+  version: 6;
 
   // 自动判分题答题流水：每次提交一条，统计唯一数据源（上限 5000 条，超出丢弃最旧）
   answerLog: {
@@ -192,7 +192,12 @@ interface PersistedState {
   activeExam: ExamSession | null;    // 最多 1 场未交卷
   examRecords: ExamRecord[];         // 已交卷记录（用于结果页刷新回看）
 
-  settings: { /* 预留：如未来 LLM 配置 */ };
+  // 本地设置（随持久化与备份保存；激励模块使用）
+  settings: {
+    dailyGoal: 10 | 20 | 30 | 50;       // 每日有效刷题目标，默认 20
+    leaderboardOptIn: boolean;          // 是否参加匿名周榜，默认 false（不参与）
+    leaderboardNickname: string;        // 匿名昵称（最多 12 字符），默认空
+  };
 }
 
 interface SessionProgress {
@@ -245,8 +250,8 @@ interface ExamRecord {
 }
 ```
 
-- 持久化使用 `zustand/middleware` 的 `persist`，key 仍为 `copknow:v1`，内部 `version: 5`；`migrate` 将 v1–v4 数据补 `subjectiveViewed`（仅 v1 需补）、`fillSubmitted: {}`（仅 v1/v2 需补）、`activePractice: null`（仅 v1–v3 需补）与 `activeRetry: null`（v1–v4 需补）并保留既有记录。
-- 备份文件 `BACKUP_VERSION = 5`，包含 `subjectiveViewed`、`fillSubmitted`、`activePractice` 与 `activeRetry`；`parseBackup` 兼容导入 v1/v2/v3/v4 旧备份并升级为 v5（补空字段）。
+- 持久化使用 `zustand/middleware` 的 `persist`，key 仍为 `copknow:v1`，内部 `version: 6`；`migrate` 将 v1–v5 数据补 `subjectiveViewed`（仅 v1 需补）、`fillSubmitted: {}`（仅 v1/v2 需补）、`activePractice: null`（仅 v1–v3 需补）、`activeRetry: null`（v1–v4 需补），并统一通过 `normalizeSettings` 补齐/校验 `settings`（非法目标回退 20，昵称截断到 12 字符，`leaderboardOptIn` 仅 `true` 生效）。
+- 备份文件 `BACKUP_VERSION = 6`，包含 `settings`（每日目标与排行榜参与设置）；`parseBackup` 兼容导入 v1/v2/v3/v4/v5 旧备份并升级为 v6（v5 及更早补默认 `settings`）。
 - 不持久化派生态（正确率、进度等一律由 `answerLog`/`mistakes`/`subjectiveViewed`/`fillSubmitted` 实时计算）。
 
 ### 4.5 评论区数据模型（Supabase Postgres + Storage）
@@ -298,6 +303,32 @@ comment_images (
 - Storage：私有 bucket `comment-images`；对象路径由服务端生成 `comments/<uuid>.<ext>`，不接受客户端路径。前端不持有 service role key。
 - 索引：`comment_posts(created_day,status)`、`comment_posts(status,curated_until_day)`、`comment_replies(post_id,created_at)`、`comment_replies(device_hash,created_day)`、`comment_likes(post_id)`、`comment_likes(device_hash,created_day)`、`comment_reports(target_type,target_id)`、`comment_reports(device_hash,created_day)`、`comment_images(post_id)`、`comment_images(status,created_at)`、`comment_images(device_hash,created_day)`。
 - 清理与 Top3：见 `rules.mjs` 的 `planRetention` / `selectTopPosts` 与 Function 的 `runMaintenance`；保留口径与 PRD F11 一致（同分按 `created_at` 升序、再按 `id` 升序；`curated_until_day = addDays(created_day, 3)`，`< today` 即删除）。
+
+### 4.6 每周匿名排行榜数据模型（Supabase Postgres）
+
+迁移文件：`supabase/migrations/20261225010000_leaderboard.sql`。与评论区共用同一 Supabase 项目与 `comments-api` Edge Function，不与本地学习数据混存。
+
+```sql
+leaderboard_entries (
+  week_start text NOT NULL,               -- 北京时间周一 YYYY-MM-DD
+  device_hash text NOT NULL,              -- 设备 sha256 哈希（与评论区同一算法）
+  ip_hash text NOT NULL,                  -- IP sha256 哈希，仅用于服务端限频/排查，不返回前端
+  nickname text NOT NULL,                 -- 审核通过后的匿名昵称 2–12 字符
+  score integer NOT NULL CHECK (0..700),  -- 本周积分：每日有效刷题封顶 100，周上限 700
+  days integer NOT NULL CHECK (0..7),     -- 本周活跃天数
+  streak_days integer NOT NULL CHECK (0..60), -- 当前连续打卡天数
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  PRIMARY KEY (week_start, device_hash)   -- 每设备每周 1 条，同周积分只升不降
+);
+CREATE INDEX leaderboard_entries_rank_idx
+  ON leaderboard_entries (week_start, score DESC, days DESC, updated_at ASC);
+```
+
+- RLS 开启且无公开策略，`revoke all ... from anon, authenticated`，仅 `service_role` 有 select/insert/update/delete 权限；浏览器只能经 Edge Function 访问（前端不持有 service role key）。
+- 排序：`score DESC, days DESC, updated_at ASC, created_at ASC`，只取前 50；同设备 `me` 单独查询，未进前 50 仍返回我的成绩且 `rank = null`。
+- 周重置与清理：`week_start = beijingWeekStart(now)`（北京时间周一；周日归上一周）；`runMaintenance` 删除 `week_start < addDays(currentWeekStart, -7)` 的旧周记录（保留当前周与上一周，防止跨时区边界问题）。
+- 隐私：响应映射只含 `rank / nickname / score / days / streakDays / updatedAt / isMe`，永不返回 `device_hash` 或 `ip_hash`。
 
 ## 5. 核心业务逻辑（纯函数模块，全部配 Vitest 单测）
 
@@ -373,7 +404,8 @@ interface TutorProvider {
 **共享规则模块** `supabase/functions/comments-api/rules.mjs`（纯 ESM，无 Deno/Node 依赖；前端经 `src/core/commentsRules.ts` 复用，单测直接覆盖）：
 
 - 常量：`LIMITS`（标题 2–50、正文 2–500、回复 1–300、图片 ≤1MiB/≤2 张/天 6 张、每设备每天 1 帖/8 回复/60 赞/20 举报、IP 上限等）、`POST_TAGS`。
-- 时间：`beijingDayKey(date)`（固定 UTC+8）、`addDays(dayKey, n)`、`beijingDayRange`。
+- 时间：`beijingDayKey(date)`（固定 UTC+8）、`beijingWeekStart(date)`（北京时间周一 `YYYY-MM-DD`）、`addDays(dayKey, n)`、`beijingDayRange`。
+- 排行榜常量（`LIMITS`）：Top 50、昵称 2–12 字符、单日积分上限 100、周上限 700、每设备每天上报 20 次、最长连续打卡 60 天、旧周保留当前周 + 上一周。
 - 文本规范化与审核：`normalizeForModeration`（NFKC、转小写、去零宽/控制字符、去空白标点、常见符号/数字替换）→ `moderateContent({ title, body })` 返回 `{ allowed, score, categories:[{ id,label,severity }], suggestion, summary }`；词库 + 正则覆盖违法、色情低俗、暴恐自残、赌博诈骗、毒品违禁、广告引流、隐私联系方式（手机/身份证/邮箱/QQ/微信/URL）、辱骂骚扰、灌水刷屏；高风险或中风险累计达到阈值即拒绝，不回显命中词；保存 `summary`（仅类别与分值）。
 - 图片校验：`inspectImage(bytes)` 校验魔数与结构（PNG 逐 chunk + CRC、JPEG 段解析且拒绝 EXIF/XMP/注释、WebP RIFF/VP8 且拒绝 EXIF/XMP/动图）、尺寸 16–1600、大小 ≤1MiB、拒绝尾部附加数据；返回 `{ ok, mime, width, height, size, ext }` 或安全错误码。
 - 排序/保留：`selectTopPosts(posts, scoreById, limit=3)`（score=赞+有效回复，同分 `createdAt` 升序、`id` 升序）；`curatedUntilDay(dayKey)`；`isPubliclyVisible(post, today)`；`buildFeed` 等纯函数。
@@ -395,11 +427,25 @@ interface TutorProvider {
 | `GET /admin/hidden` | 需 `X-Admin-Key`；列出隐藏帖子/回复 |
 | `DELETE /admin/posts/:id`、`DELETE /admin/replies/:id` | 需 `X-Admin-Key`；物理删除并清理关联记录与 Storage 对象 |
 | `POST /admin/posts/:id/restore`、`POST /admin/replies/:id/restore` | 需 `X-Admin-Key`；隐藏内容恢复（过期的帖子拒绝恢复） |
+| `GET /leaderboard` | 返回当前北京周的 `weekStart / weekEnd / entries`（Top 50，含 `rank` 与 `isMe`）、`me`（本设备条目，可能未入榜）、`limits`、`serverNow`；不返回设备/IP 哈希 |
+| `POST /leaderboard/report` | body `{ nickname, score, days, streakDays }`；校验范围与 `score ≤ days × 100`、`days ≤ score`；昵称复用共享规则审核；每设备每天最多 20 次上报；同设备同周已有记录时积分只升不降，可更新昵称与 `updated_at`；插入冲突（23505）回退为更新 |
+| `DELETE /leaderboard/me` | 删除本设备当前周的榜单条目（幂等）；退出并删除成绩 |
 
 - **身份与限频**：`X-Device-Id`（16–64 位小写十六进制）→ SHA-256 加盐 `device_hash`；IP 取 `x-forwarded-for` / `x-real-ip` 首项并哈希为 `ip_hash`；不存原始值。日期均按 UTC+8。`comment_posts(device_hash, created_day)` 唯一约束兜底并发；点赞/举报主键兜底重复；回复/点赞/图片/举报按设备哈希 + 日期计数限频，帖子/回复/点赞/图片另有单 IP 宽松上限。
-- **错误约定**：JSON `{ error: code, message?, categories?, requestId? }`；不返回 SQL/Storage 原始错误。主要 code：`invalid_input`、`device_required`、`moderation_blocked`、`daily_post_limit`、`rate_limited`、`not_found`、`admin_required`、`admin_not_configured`、`invalid_upload`、`payload_too_large`、`service_unavailable`。
+- **错误约定**：JSON `{ error: code, message?, categories?, requestId? }`；不返回 SQL/Storage 原始错误。主要 code：`invalid_input`、`device_required`、`moderation_blocked`、`daily_post_limit`、`rate_limited`、`not_found`、`admin_required`、`admin_not_configured`、`invalid_upload`、`payload_too_large`、`service_unavailable`。排行榜复用同一错误格式与 `Origin`/限频中间件。
 - **CORS 与请求限制**：允许来源 = `https://cop-quiz-f75gxhr5rba.qoder.zone` + 本地开发来源（`http://localhost:5173`、`http://127.0.0.1:5173`），可由 `ALLOWED_ORIGINS` 追加；`OPTIONS` 返回允许的方法/头；不使用 Cookie；JSON 请求体 ≤ 8KB，图片 ≤ 1.1MB（流式计字节）；写接口检查 `Origin`（若存在）在白名单内。前端使用 `apikey` + anon key 调用，Function 内只使用服务端注入的 `SUPABASE_SERVICE_ROLE_KEY`；`ADMIN_KEY` 为 Supabase Secret，常量时间比较，未配置时管理接口返回 `admin_not_configured`。
 - **本地验证**：`dev/comments-local-server.mjs` 用内存 fake Supabase + fake Storage 运行 `app.mjs`（不进入部署包），`npm run dev:comments` 启动；生产函数入口 `index.ts` 通过 `npm:@supabase/supabase-js@2` 创建真实客户端与 Storage 适配器。
+
+### 5.8 `core/motivation.ts`（刷题激励口径与纯派生）
+
+- **输入**：`MotivationSource` = 现有 `StatsSource`（`answerLog / mistakes / favorites / subjectiveViewed / fillSubmitted`）+ `examRecords`；不新增持久化字段（除 `settings`）。
+- **有效刷题**：`effectiveDailyCounts(source, bank)` 按北京日（`beijingDayKey`）构造 `Map<dayKey, Set<questionId>>`：`answerLog` 仅统计题库中自动判分题（`ts`）、`fillSubmitted` 统计填空题（时间戳）、`subjectiveViewed` 统计主观题（时间戳）；同题同日去重，最后转为每日计数。
+- **每日目标**：`dailyGoalProgress(source, bank, goal, now)` 返回 `today / todayCount / goal / percent / met / remaining / recent[7]`；`goal` 不在 10/20/30/50 中时回退 20；`recent` 为近 7 天（含今天）计数与是否达标。
+- **连续打卡**：`streakStats(source, bank, now)`：今日已练则从今日向前数连续活跃日；今日未练但昨日已练则从昨日向前数（不断签）；否则当前为 0；`longest` 取历史最长连续，`activeDays` 为累计有记录天数。
+- **每周积分**：`weeklyProgress` 取 `beijingWeekStart(now)` 起 7 天，按日 `min(count, 100)` 求和（周上限 700），统计活跃天数；`buildLeaderboardReport` 输出 `{ score, days, streakDays }`（连续天数截断到 60）。
+- **成就**：`achievements(source, bank, now)` 返回 17 个纯派生徽章（含 `id / title / description / icon / current / target / unit / progress / unlocked`），覆盖首次做题、累计完成 50/100/300/全库、累计答对 100、作答 ≥100 且正确率 ≥80%、连续 3/7/14 天、单日 20 道、单章 100%、全章开始、挑战题答对 5、填空 10、收藏 5、模考 3；`achievementSummary` 统计解锁数。
+- **昵称预检**：`checkLeaderboardNickname(raw)` 复用共享 `validateText`（2–12 字符、单行）与 `moderateContent`，并要求至少含文字/字母/数字；返回 `{ ok: true, text }` 或 `{ ok: false, message }`，与后端同规则。
+- 单测覆盖北京时间跨日去重、目标回退、连续打卡断档/延续、单日 100 与周 700 封顶、上报载荷、17 成就解锁与门槛、昵称预检。
 
 ## 6. 路由与页面/组件设计
 
@@ -419,11 +465,13 @@ interface TutorProvider {
 | `/favorites/retry` | `FavoriteRetryPage` | 复用 `QuestionRunner`，来源 `favorite-retry`；同样通过 `activeRetry` 恢复上次重练进度 |
 | `/report` | `ReportPage` | 近 7 天答题趋势（柱状图）+ 按题型正确率 + 章节统计表 + 知识点错误 Top + 薄弱章节卡片 + 清空数据入口 |
 | `/about` | `AboutPage` | 关于页：站点信息、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明；文案配置在 `src/content/about.ts` |
+| `/motivation` | `MotivationPage` | 刷题激励（位于 `BankGate` 内）：标签页「打卡与成就」（今日目标与进度、目标切换、连续/最长打卡、近 7 天打卡、17 徽章）与「每周排行榜」（`LeaderboardPanel`：可选匿名上榜、昵称预检、本周积分摘要、Top 50、同步昵称、退出并删除、刷新与缓存）；无 Supabase 环境变量时排行榜显示未开放提示，本地打卡仍可用 |
 | `/comments` | `CommentsPage` | 匿名评论区（独立懒加载 chunk，不经过 `BankGate`）：今日发帖表单（标签/标题/正文/图片 + 规则预检）、今日讨论/往期精选、点赞、一级回复、举报、图片预览、管理模式；无 Supabase 环境变量时显示未配置提示 |
 
 **共享组件（`src/components/`）**
 
-- `AppShell`：顶部导航（8 个入口）+ 内容容器（max-width 1200px）。
+- `AppShell`：顶部导航（9 个入口：含「刷题激励」）；`<lg` 折叠为 3 列菜单，≥1024px 横向展示；内容容器（max-width 1200px）。
+- `MotivationPage` / `LeaderboardPanel`：打卡与成就展示、每日目标切换；排行榜编排（缓存首屏 + 后台刷新、昵称预检、自动同步更高分、退出删除确认）；API 调用集中在 `lib/commentsApi.ts` 的 leaderboard 函数与按周内存缓存。
 - `CommentsPage` / `CommentComposer` / `CommentPostCard` / `CommentAdminPanel`：评论页编排、发帖表单与图片压缩、帖子/回复/点赞/举报展示、管理员密钥与隐藏内容治理；API 调用集中在 `lib/commentsApi.ts`，设备标识在 `lib/commentsDevice.ts`，图片预处理在 `lib/commentImage.ts`。
 - `AboutPage`：站点信息与数据速览、创作者/测试人员致敬卡、励志语句墙、搞笑小故事、技术小档案与快捷入口；内容读取 `src/content/about.ts`。
 - `QuestionCard`：题干（Markdown/KaTeX 渲染）+ `AnswerInput`（单选/多选/判断/填空）+ 提交按钮；用于非主观题。
@@ -445,7 +493,8 @@ interface TutorProvider {
   - 章节练习会话：`startPractice(input)` 新建；`setPracticePosition(index, phase?)`、`recordPracticeAttempt(qid, attempt)`、`markPracticeViewed(qid)`、`markPracticeMastered(qid)` 同步进度；`restartPractice()` 重练、`clearPractice()` 清空；`activePractice` 随 persist 持久化并纳入备份。
   - 错题 / 收藏重练会话：`startRetry(session)` 新建或恢复；`setRetryPosition(index, phase?)`、`recordRetryAttempt(qid, attempt)`、`markRetryViewed(qid)`、`markRetryMastered(qid)` 同步进度；`restartRetry()` 重练、`clearRetry()` 清空；`activeRetry` 随 persist 持久化并纳入备份。
   - 考试：`startExam(config)` → 调 `assembleExam` 建 `activeExam`；`setExamAnswer(qid, ans)`；`toggleMark(qid)`；`submitExam(examId)` → 自动判分题判分并写 `answerLog`/错题，填空题写 `fillSubmitted` 对照答案且不计分，生成 `ExamRecord`、清空 `activeExam`；`abandonExam()`。
-  - 其他：`clearAllData()`（重置为初始态，含清空 `subjectiveViewed`、`fillSubmitted`、`activePractice` 与 `activeRetry`）、`importBackup(data)`（兼容 v1–v4 升级）；`subjectiveViewed`/`fillSubmitted`/`activePractice`/`activeRetry` 随 persist 持久化。
+  - 设置：`updateSettings(patch)`（合并并 `normalizeSettings`：每日目标 10/20/30/50、排行榜参与开关、昵称最多 12 字符）；`settings` 随 persist 与备份保存。
+  - 其他：`clearAllData()`（重置为初始态，含清空 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry` 与恢复默认 `settings`）、`importBackup(data)`（兼容 v1–v5 升级）；`subjectiveViewed`/`fillSubmitted`/`activePractice`/`activeRetry`/`settings` 随 persist 持久化。
 - 考试提交的持久化顺序：先生成 record 并写入 `examRecords`，再清 `activeExam`，避免中途失败丢结果。
 - 选择器 hooks：`useChapterStats`、`useOverview`、`useWeakChapters`、`useTopicTop` 封装 `stats` 计算（用 `useMemo` 按 `answerLog`/`mistakes` 引用缓存）。
 
@@ -534,6 +583,19 @@ CopKnowledgeAide/
 - 单测覆盖规则审核、图片校验、清理/Top3、接口路由与限频、页面交互；本地 fake 后端实点与真实 Supabase 部署验证。
 - **验收**：过 A14；`npm run verify` 全绿；浏览器实点发帖/回复/点赞/举报/图片/审核/清理/管理员；提交信息 `M4: ...`。
 
+### M5 移动端响应式适配（追加，A11 扩展）
+
+- 顶部导航 `<lg` 折叠菜单；主要页面响应式单列/两列网格、宽表格横向滚动、触屏按钮高度、`<sm` 隐藏快捷键提示、表单 16px 防缩放；评论区与考试答题卡双栏在 `<lg` 转单列；桌面 ≥1280px 布局不变；详见 AGENTS 第 10 节。
+
+### M6 刷题激励 + 每周匿名排行榜（追加，A15 / A16）
+
+- 文档先行：PRD F12/F13、A15/A16，tech-design 4.4/4.6/5.7/5.8/6/7，AGENTS 持久化 version 6 与排行榜约定。
+- 本地持久化升级 v6：`settings` 增加每日目标、排行榜参与开关与昵称；`migrate` 与备份 v6 兼容 v1–v5。
+- `core/motivation.ts` + 单测：有效刷题、每日目标、连续打卡、近 7 天、周积分与上报载荷、17 成就、昵称预检。
+- 后端：迁移 `leaderboard_entries`（RLS + service_role 授权 + 排名索引）；`comments-api` 增加 `/leaderboard`、`/leaderboard/report`、`/leaderboard/me`，维护任务清理旧周；fake 后端与接口测试补齐。
+- 前端：`/motivation` 路由与导航入口（9 项，移动端 3 列菜单）、`MotivationPage`、`LeaderboardPanel`、`commentsApi` 排行榜客户端与按周缓存；组件/页面测试与 API 客户端测试。
+- 验收：`npm run verify` 全绿；桌面与 360/375/390 宽度无横向溢出；本地 fake 后端与真实 Supabase 部署验证上报/榜单/退出/规则拦截/RLS；重新发布 Qoder Sites；提交 `M6: ...`。
+
 ## 11. 测试与验收策略
 
 - **单测（Vitest）**：
@@ -542,14 +604,15 @@ CopKnowledgeAide/
   - `examHistory`：仅统计自动判分题、填空单列、忽略主观/未知题、无自动判分题时正确率为 null。
   - `mistakeBook`：入本、累加、streak 1→2 移出、答错归零、非重练答对不改状态、手动移出、填空/主观题手动加入。
   - `stats`：正确率/进度/薄弱判定/知识点 Top 的阈值与口径，填空题提交与主观题看答案进度口径，`dailyActivity` 本地日期聚合与 `typeStats` 题型口径。
-  - `backup`：v5 导出导入、v1–v4 兼容升级、非法结构拒绝。
+  - `backup`：v6 导出导入（含 settings）、v5 及 v1–v4 兼容升级、settings 结构校验与非法结构拒绝。
+  - `motivation`：有效刷题北京时间去重、每日目标回退、连续打卡延续/断档、单日 100 与周 700 封顶、上报载荷、17 成就解锁与门槛、昵称预检。
   - `retrySession`：重练会话恢复条件（题型/章节筛选/题序仍在池中/题号合法）与新建、空池返回 null。
   - `searchQuestions`：空查询返回空、大小写不敏感匹配题号/题干/知识点/选项、多词 AND 与知识点/章节叠加、仅选项命中排在主字段命中之后、`collectTopics` 按章节聚合与排序。
   - `tutor`：规则版四级提示读取与字段缺失兜底。
   - `content`：题库全量通过 Zod（`validate:bank` 同源）。
   - `commentsRules`：文本规范化/敏感词与变体拦截、隐私与广告、正常题目讨论放行；图片魔数/尺寸/EXIF/尾部数据校验；北京时间日期边界；Top3 同分与保留期计算；评论可见性过滤。
-  - `commentsApi`：Edge Function 路由（fake Supabase + fake Storage）：发帖额度与唯一约束、规则拦截、回复/点赞/举报限频、3 人举报自动隐藏、管理员密钥、图片上传/归属/可见性输出、维护清理与 Storage 对象删除、CORS/路径规范化/请求体大小。
-  - `commentsApiClient`：环境变量缺失、请求头、错误映射、设备标识生成与持久化、图片 URL。
+  - `commentsApi`：Edge Function 路由（fake Supabase + fake Storage）：发帖额度与唯一约束、规则拦截、回复/点赞/举报限频、3 人举报自动隐藏、管理员密钥、图片上传/归属/可见性输出、维护清理与 Storage 对象删除、CORS/路径规范化/请求体大小；排行榜上报校验/规则拦截/Top 排序/单调积分/改昵称/退出/跨周清理/Top 50 截断与不暴露设备哈希。
+  - `commentsApiClient`：环境变量缺失、请求头、错误映射、设备标识生成与持久化、图片 URL；排行榜按周缓存、上报/退出方法与缓存更新、排行榜错误文案。
 - **组件与页面测试（Vitest + jsdom + Testing Library）**：
   - `MarkdownView`：KaTeX 行内公式与 Markdown 列表渲染、原始 HTML 脚本清理。
   - `QuestionRunner`：单选即时判分与小结、答错默认只展思路提示、填空题不判对错并列出用户答案与内置答案、数字快捷键作答与 ←/→ 切题。
@@ -557,9 +620,10 @@ CopKnowledgeAide/
   - `App`：题库按需加载后渲染首页空状态与继续练习入口。
   - `AboutPage`：站点信息、创作者、测试人员致敬、励志语句、小故事、技术说明与刷题/报告入口。
   - `CommentsPage`：加载/空状态/错误重试、今日与精选 tab、发帖预检与提交、回复与点赞调用、图片预览与移除、举报确认、管理员密钥进入/退出；1280px 与 375px 无横向溢出（窄屏双栏转单列）。
+  - `MotivationPage`：打卡/成就/目标切换、未配置排行榜降级、开启上榜与昵称校验/规则拦截、已开启自动同步、退出删除确认与设置持久化（当前共 138 条测试 / 25 个测试文件）。
   - `PracticePage`：章节练习离开后恢复题号与作答、重新设置清空会话。
   - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话。
-  - `QuestionSearchPage`：输入关键词搜索并展示结果、点击进入单题练习、返回后保留搜索条件；无匹配展示空状态并可清空筛选（当前共 86 条测试 / 18 个测试文件）。
+  - `QuestionSearchPage`：输入关键词搜索并展示结果、点击进入单题练习、返回后保留搜索条件；无匹配展示空状态并可清空筛选。
   - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
@@ -570,11 +634,11 @@ CopKnowledgeAide/
 
 - `vite.config.ts` 设 `base: './'`，配合 `HashRouter`，`dist/` 可直接丢到任意静态目录/子路径。
 - 前端仍可上传 `dist/` 到 Qoder Sites（当前套餐仅静态）或其他静态托管；评论区需要额外配置 Supabase：
-  1. 新建 Supabase Free 项目；在 SQL Editor 执行 `supabase/migrations/20261225000000_comments.sql`（建表、RLS、私有 bucket）。
+  1. 新建 Supabase Free 项目；依次执行 `supabase/migrations/20261225000000_comments.sql`（评论表、RLS、私有 bucket）与 `20261225010000_leaderboard.sql`（排行榜表、RLS、索引），或使用 `npx supabase db push --remote <ref> --yes`。
   2. 安装/使用 `npx supabase` 登录，`npx supabase functions deploy comments-api --project-ref <ref>`（`verify_jwt = false` 由 `supabase/config.toml` 或 `--no-verify-jwt` 指定）。
   3. 在 Supabase 项目 Secrets 设置 `ADMIN_KEY`（管理员密钥，勿提交仓库）；可选 `ALLOWED_ORIGINS`（额外允许来源，逗号分隔）。
   4. 构建前端时提供 `VITE_COMMENTS_API_URL=https://<ref>.supabase.co/functions/v1/comments-api` 与 `VITE_COMMENTS_ANON_KEY=<anon/publishable key>`（存 `.env.local`，不提交；anon key 为公开客户端密钥，数据库由 RLS 拒绝直连）。
-  5. 上线后验证 CORS、发帖/回复/点赞/举报/图片/清理与管理模式；若校园网访问 `<ref>.supabase.co` 不稳定，可在 Supabase 配置自定义域名。
+  5. 上线后验证 CORS、发帖/回复/点赞/举报/图片/清理与管理模式，以及排行榜 `/leaderboard`、上报、积分单调、退出与匿名 REST 被拒；若校园网访问 `<ref>.supabase.co` 不稳定，可在 Supabase 配置自定义域名。
 - 本地：`npm run dev` + `npm run dev:comments`（fake 后端，指定 `VITE_COMMENTS_API_URL=http://127.0.0.1:8787`）；`npm run preview` 仅适配已构建好的真实 Supabase 地址。
 
 ## 13. 风险与应对
@@ -590,6 +654,7 @@ CopKnowledgeAide/
 | 纯前端无法接真 AI | 助手智能度有限 | MVP 规则版 + `TutorProvider` 抽象，后续可接用户 API Key 的 LLM Provider |
 | 评论区违规内容/图片滥用 | 站点合规与安全风险 | 服务端规则审核 + 图片严格解析/客户端重编码/私有存储代理 + 举报自动隐藏 + 管理员删除；不渲染 HTML/Markdown |
 | 匿名设备额度被清缓存绕过 | 每日 1 帖可被规避 | 接受为软限制；叠加 IP 日上限、回复/点赞限频、审核与人工治理 |
+| 排行榜成绩由客户端计算上报可被篡改 | 榜单公平性受影响 | 接受为轻量激励：服务端校验范围与积分/天数一致性、同设备同周只升不降、单设备每日上报限次、昵称审核、Top 50 展示；不做高价值奖励，主要起同伴激励作用 |
 | Supabase 免费项目闲置暂停/额度 | 评论区暂不可用 | README 说明唤醒方式；每日写入量远低于免费额度；函数返回安全错误码，页面显示重试提示 |
 | 跨域/部署配置错误 | 评论区不可用 | CORS 白名单可配置；本地 fake 适配器与真实部署分别验证；未配置 env 时页面降级提示不崩溃 |
 
@@ -601,10 +666,11 @@ CopKnowledgeAide/
 | 交付方式 | 本地开发验证 + 产出可部署纯静态站 |
 | 里程碑 | 3 个：M1 题库+章节练习 → M2 模拟考试+错题本+收藏 → M3 学情报告+分层提示+打磨 |
 | 版本管理 | `git init` + 每个里程碑一次提交 |
+| 刷题激励（追加） | 先做零后端本地打卡/成就（纯派生、不落盘），再做可选匿名周榜；周榜复用评论 Edge Function 与安全中间件，默认不参与、可退出删除 |
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 118 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13、14 条）。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试共 138 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13、14 条）。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片：有未交卷模拟考试时优先恢复考试；否则恢复 `activePractice` 进行中的章节练习（显示题号进度，点击自动回到上次题目与作答）；无进行中会话时回退到 `core/stats.ts` 的 `latestPractice`（最近作答或看答案的章节），无记录时引导选择章节。
@@ -619,4 +685,5 @@ CopKnowledgeAide/
 13. M4 匿名评论区已上线 Supabase：部署 `comments-api`（`--remote=kvxsculgomswviolijsp --use-api --no-verify-jwt`），项目 `kvxsculgomswviolijsp` 已执行迁移并为 `service_role` 显式授予评论表读写权限（新项目默认未自动授权，曾导致 42501），已配置 `ADMIN_KEY` Secret；线上验证 CORS/`/config`（`adminEnabled: true`）/`/maintenance`/`/feed`、审核拒绝 422、RLS 拒绝匿名访问、图片上传与代理安全头、发帖额度与幂等、回复/点赞、3 设备举报自动隐藏、隐藏后图片 404、pending 图片删除、生产构建浏览器发帖无控制台报错，测试数据已清空。
 14. 评论区请求/爬虫防护加固：非 OPTIONS 接口强制合法 `Origin` 白名单；新增 `comment_rate_limits` 表与 `consume_comment_rate_limit` 原子计数函数，按 IP 通用 300 次/分与 3000 次/小时、写入 60 次/分与 600 次/小时限流，过期记录由日常维护清理；图片改用 `crossOrigin="anonymous"` 携带 `Origin`；新增 `public/robots.txt`、页面 `noindex, nofollow` 与接口/图片 `X-Robots-Tag: noindex, nofollow`。线上已验证缺失/非法 Origin 403、合法 Origin 与安全响应头正常、限流表写入、`robots.txt`/meta 生效及 `crossOrigin` 图片加载正常。
 15. 评论区加载与交互优化：首屏 `GET /config` 与 `POST /maintenance` 改为并行（配置失败不阻塞 feed）；`commentsApi` 增加内存态当日 feed 与管理开关缓存（按北京时间日期校验，跨日即失效，不落盘），切回评论区先直接展示当日缓存并在后台静默刷新，刷新失败保留缓存并提示；点赞改为乐观更新并同步缓存（失败回滚到原状态并提示），回复发布后使用服务端返回的 `replyId` 即时追加并关闭输入框；`silent` 刷新不再调用维护接口（写操作后端已先执行维护），避免点赞 / 回复 / 删除后额外等待。
-16. 移动端响应式适配（M5）：`AppShell` 顶部导航在 `<lg` 折叠为汉堡菜单（两列入口、点击/切路由/Esc 收起），主容器与页头内边距随屏宽收缩；首页、章节列表 / 练习、题目搜索、模拟考试与结果、错题本、收藏、学习报告、关于页的网格改为手机单列 / 两列、平板两列 / 四列、桌面保持原布局；评论区与模拟考试双栏在 `<lg` 改为单列；宽表格（结果页章节表、报告章节表与知识点表）在卡片内横向滚动；键盘快捷键提示在 `<sm` 隐藏；确认弹窗小屏自适应高度；`<640px` 表单控件 16px 字号与 Markdown 表格滚动；桌面 ≥1280px 布局保持不变。已在无头 Chrome 以 390×844 / 375×800 / 360×800 / 768×1024 / 1280×900 视口实测主要页面无横向溢出与导航折叠菜单、练习作答、模拟考试与结果、报告表格滚动、评论区单列布局，并新增 `AppShell` 移动端菜单组件测试。
+16. 移动端响应式适配（M5）：`AppShell` 顶部导航在 `<lg` 折叠为汉堡菜单（3 列 9 入口、点击/切路由/Esc 收起），主容器与页头内边距随屏宽收缩；首页、章节列表 / 练习、题目搜索、模拟考试与结果、错题本、收藏、学习报告、关于页的网格改为手机单列 / 两列、平板两列 / 四列、桌面保持原布局；评论区与模拟考试双栏在 `<lg` 改为单列；宽表格（结果页章节表、报告章节表与知识点表）在卡片内横向滚动；键盘快捷键提示在 `<sm` 隐藏；确认弹窗小屏自适应高度；`<640px` 表单控件 16px 字号与 Markdown 表格滚动；桌面 ≥1280px 布局保持不变。已在无头 Chrome 以 390×844 / 375×800 / 360×800 / 768×1024 / 1280×900 视口实测主要页面无横向溢出与导航折叠菜单、练习作答、模拟考试与结果、报告表格滚动、评论区单列布局，并新增 `AppShell` 移动端菜单组件测试。
+17. 本地持久化 version 6（`settings` 增加每日目标、排行榜参与开关与昵称，兼容旧版迁移与 v1–v5 备份导入）；`core/motivation.ts` 纯派生每日有效刷题、每日目标、连续打卡、近 7 天、周积分与 17 个成就徽章；新增 `/motivation` 页面（`MotivationPage` + `LeaderboardPanel`）与顶部导航第 9 个入口「刷题激励」（移动端 3 列菜单）；可选匿名周榜接入 `comments-api`（`/leaderboard`、`/leaderboard/report`、`/leaderboard/me`）与 `leaderboard_entries` 迁移，复用 Origin 白名单、限频、设备哈希与共享昵称规则审核；`runMaintenance` 清理旧周数据；线上已验证排行榜接口、规则拦截、积分单调、退出删除与 RLS 拒绝匿名直连。

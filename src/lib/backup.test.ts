@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { PersistedState } from '../store/useAppStore';
 import { BACKUP_VERSION, buildBackup, parseBackup, serializeBackup } from './backup';
 
+const DEFAULT_SETTINGS = { dailyGoal: 20, leaderboardOptIn: false, leaderboardNickname: '' } as const;
+
 const sample: PersistedState = {
-  version: 5,
+  version: 6,
   answerLog: [
     { questionId: 'ch1-001', chapterId: 1, correct: true, source: 'practice', ts: 1700000000000 },
     { questionId: 'ch2-001', chapterId: 2, correct: false, source: 'exam', ts: 1700000001000 },
@@ -67,7 +69,7 @@ const sample: PersistedState = {
       totalCount: 2,
     },
   ],
-  settings: {},
+  settings: { dailyGoal: 30, leaderboardOptIn: true, leaderboardNickname: '小明' },
 };
 
 describe('backup', () => {
@@ -76,12 +78,12 @@ describe('backup', () => {
     expect(parseBackup(text)).toEqual(sample);
     expect(buildBackup(sample)).toEqual(sample);
     expect(JSON.parse(text).version).toBe(BACKUP_VERSION);
-    expect(BACKUP_VERSION).toBe(5);
+    expect(BACKUP_VERSION).toBe(6);
   });
 
   it('接受空的学习数据', () => {
     const empty: PersistedState = {
-      version: 5,
+      version: 6,
       answerLog: [],
       mistakes: {},
       favorites: [],
@@ -91,51 +93,68 @@ describe('backup', () => {
       activeRetry: null,
       activeExam: null,
       examRecords: [],
-      settings: {},
+      settings: { dailyGoal: 20, leaderboardOptIn: false, leaderboardNickname: '' },
     };
     expect(parseBackup(serializeBackup(empty))).toEqual(empty);
   });
 
-  it('兼容导入 v4 备份：升级为 v5 并补空的进行中重练', () => {
+  it('兼容导入 v5 备份：升级为 v6 并补默认激励设置', () => {
+    const v5 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
+    v5.version = 5;
+    v5.settings = {};
+    const parsed = parseBackup(JSON.stringify(v5));
+    expect(parsed).toEqual({
+      ...sample,
+      settings: DEFAULT_SETTINGS,
+    });
+  });
+
+  it('兼容导入 v4 备份：升级为 v6 并补空的进行中重练', () => {
     const v4 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
     delete v4.activeRetry;
     v4.version = 4;
+    v4.settings = {};
     const parsed = parseBackup(JSON.stringify(v4));
     expect(parsed).toEqual({
       ...sample,
       activeRetry: null,
+      settings: DEFAULT_SETTINGS,
     });
   });
 
-  it('兼容导入 v3 备份：升级为 v5 并补空的进行中练习与重练', () => {
+  it('兼容导入 v3 备份：升级为 v6 并补空的进行中练习与重练', () => {
     const v3 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
     delete v3.activePractice;
     delete v3.activeRetry;
     v3.version = 3;
+    v3.settings = {};
     const parsed = parseBackup(JSON.stringify(v3));
     expect(parsed).toEqual({
       ...sample,
       activePractice: null,
       activeRetry: null,
+      settings: DEFAULT_SETTINGS,
     });
   });
 
-  it('兼容导入 v2 备份：升级为 v5 并补空的填空对照、进行中练习与重练', () => {
+  it('兼容导入 v2 备份：升级为 v6 并补空的填空对照、进行中练习与重练', () => {
     const v2 = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
     delete v2.fillSubmitted;
     delete v2.activePractice;
     delete v2.activeRetry;
     v2.version = 2;
+    v2.settings = {};
     const parsed = parseBackup(JSON.stringify(v2));
     expect(parsed).toEqual({
       ...sample,
       fillSubmitted: {},
       activePractice: null,
       activeRetry: null,
+      settings: DEFAULT_SETTINGS,
     });
   });
 
-  it('兼容导入 v1 备份：升级为 v5 并补空的主观题、填空、进行中练习与重练记录', () => {
+  it('兼容导入 v1 备份：升级为 v6 并补空的主观题、填空、进行中练习与重练记录', () => {
     const v1 = {
       version: 1,
       answerLog: [{ questionId: 'ch1-001', chapterId: 1, correct: true, source: 'practice', ts: 1 }],
@@ -147,7 +166,7 @@ describe('backup', () => {
     };
     const parsed = parseBackup(JSON.stringify(v1));
     expect(parsed).toEqual({
-      version: 5,
+      version: 6,
       answerLog: v1.answerLog,
       mistakes: v1.mistakes,
       favorites: v1.favorites,
@@ -157,7 +176,7 @@ describe('backup', () => {
       activeRetry: null,
       activeExam: null,
       examRecords: [],
-      settings: {},
+      settings: DEFAULT_SETTINGS,
     });
   });
 
@@ -186,6 +205,12 @@ describe('backup', () => {
     expect(() => parseBackup(JSON.stringify({ ...base, settings: { apiKey: 'x' } }))).toThrow(
       '数据结构不符合备份格式',
     );
+    expect(() =>
+      parseBackup(JSON.stringify({ ...base, settings: { ...sample.settings, dailyGoal: 25 } })),
+    ).toThrow('数据结构不符合备份格式');
+    expect(() =>
+      parseBackup(JSON.stringify({ ...base, settings: { ...sample.settings, leaderboardNickname: 'x'.repeat(13) } })),
+    ).toThrow('数据结构不符合备份格式');
     expect(() => parseBackup(JSON.stringify({ ...base, fillSubmitted: undefined }))).toThrow(
       '数据结构不符合备份格式',
     );

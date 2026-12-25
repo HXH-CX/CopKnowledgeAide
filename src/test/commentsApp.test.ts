@@ -375,3 +375,132 @@ describe('comments API：每日清理与 Top3 保留 3 天', () => {
     expect(backend.state.comment_replies).toHaveLength(0);
   });
 });
+
+describe('comments API：每周匿名排行榜', () => {
+  it('上报校验与规则审核、排序、分数单调更新、修改昵称、退出与跨周清理', async () => {
+    const { app, backend, setNow } = setup();
+    let res = await call(app, '/leaderboard');
+    expect(res.status).toBe(200);
+    expect(res.data.weekStart).toBe('2026-12-21');
+    expect(res.data.weekEnd).toBe('2026-12-27');
+    expect(res.data.entries).toEqual([]);
+    expect(res.data.me).toBeNull();
+    expect(res.data.limits).toMatchObject({ top: 50, nicknameMin: 2, nicknameMax: 12, dailyCap: 100, weeklyCap: 700 });
+
+    const missing = await call(app, '/leaderboard/report', { method: 'POST', body: { nickname: '小明', score: 10, days: 1, streakDays: 1 } });
+    expect(missing.status).toBe(400);
+    expect(missing.data.error).toBe('device_required');
+
+    const blocked = await call(app, '/leaderboard/report', { method: 'POST', device: DEV_A, body: { nickname: '加微信abc', score: 10, days: 1, streakDays: 1 } });
+    expect(blocked.status).toBe(422);
+    expect(blocked.data.error).toBe('moderation_blocked');
+    expect(JSON.stringify(blocked.data)).not.toContain('加微信abc');
+
+    for (const body of [
+      { nickname: '小', score: 10, days: 1, streakDays: 1 },
+      { nickname: '小明小明小明小明小明小明小明', score: 10, days: 1, streakDays: 1 },
+      { nickname: '😀😀', score: 10, days: 1, streakDays: 1 },
+      { nickname: '小明', score: 0, days: 1, streakDays: 1 },
+      { nickname: '小明', score: 101, days: 1, streakDays: 1 },
+      { nickname: '小明', score: 150, days: 1, streakDays: 1 },
+      { nickname: '小明', score: 2, days: 3, streakDays: 1 },
+      { nickname: '小明', score: 10, days: 8, streakDays: 1 },
+      { nickname: '小明', score: 10, days: 1, streakDays: 61 },
+      { nickname: '小明', score: 10.5, days: 1, streakDays: 1 },
+    ]) {
+      const invalid = await call(app, '/leaderboard/report', { method: 'POST', device: DEV_A, body });
+      expect(invalid.status, JSON.stringify(body)).toBe(400);
+      expect(invalid.data.error).toBe('invalid_input');
+    }
+
+    const first = await call(app, '/leaderboard/report', { method: 'POST', device: DEV_A, body: { nickname: '小明', score: 120, days: 2, streakDays: 3 } });
+    expect(first.status).toBe(200);
+    expect(first.data.weekStart).toBe('2026-12-21');
+    expect(first.data.weekEnd).toBe('2026-12-27');
+    expect(first.data.entry).toMatchObject({ nickname: '小明', score: 120, days: 2, streakDays: 3, rank: null, isMe: true });
+    expect(first.data.entry).not.toHaveProperty('deviceHash');
+    expect(JSON.stringify(first.data)).not.toContain(DEV_A);
+
+    expect((await call(app, '/leaderboard/report', { method: 'POST', device: DEV_B, body: { nickname: '学霸', score: 150, days: 2, streakDays: 5 } })).status).toBe(200);
+    expect((await call(app, '/leaderboard/report', { method: 'POST', device: DEV_C, body: { nickname: '小测', score: 120, days: 3, streakDays: 1 } })).status).toBe(200);
+
+    res = await call(app, '/leaderboard', { device: DEV_A });
+    expect(res.status).toBe(200);
+    expect(res.data.entries.map((entry: { rank: number; nickname: string; score: number }) => [entry.rank, entry.nickname, entry.score])).toEqual([
+      [1, '学霸', 150],
+      [2, '小测', 120],
+      [3, '小明', 120],
+    ]);
+    expect(res.data.entries[2]).toMatchObject({ rank: 3, isMe: true });
+    expect(res.data.entries[0]).toMatchObject({ rank: 1, isMe: false });
+    expect(res.data.me).toMatchObject({ rank: 3, nickname: '小明', score: 120, days: 2, streakDays: 3, isMe: true });
+    expect(JSON.stringify(res.data)).not.toContain('device_hash');
+    expect(JSON.stringify(res.data)).not.toContain('ip_hash');
+
+    const anonymousView = await call(app, '/leaderboard');
+    expect(anonymousView.data.me).toBeNull();
+    expect(anonymousView.data.entries.every((entry: { isMe: boolean }) => entry.isMe === false)).toBe(true);
+
+    const lower = await call(app, '/leaderboard/report', { method: 'POST', device: DEV_A, body: { nickname: '新小明', score: 30, days: 1, streakDays: 0 } });
+    expect(lower.status).toBe(200);
+    expect(lower.data.entry).toMatchObject({ nickname: '新小明', score: 120, days: 2, streakDays: 3, isMe: true });
+
+    const blockedRename = await call(app, '/leaderboard/report', { method: 'POST', device: DEV_A, body: { nickname: '免费代考', score: 130, days: 2, streakDays: 3 } });
+    expect(blockedRename.status).toBe(422);
+    res = await call(app, '/leaderboard', { device: DEV_A });
+    expect(res.data.me).toMatchObject({ nickname: '新小明', score: 120 });
+
+    const higher = await call(app, '/leaderboard/report', { method: 'POST', device: DEV_A, body: { nickname: '新小明', score: 200, days: 2, streakDays: 4 } });
+    expect(higher.status).toBe(200);
+    expect(higher.data.entry).toMatchObject({ score: 200, days: 2, streakDays: 4 });
+    res = await call(app, '/leaderboard', { device: DEV_A });
+    expect(res.data.entries[0]).toMatchObject({ rank: 1, nickname: '新小明', score: 200, isMe: true });
+
+    const removed = await call(app, '/leaderboard/me', { method: 'DELETE', device: DEV_A });
+    expect(removed.status).toBe(200);
+    res = await call(app, '/leaderboard', { device: DEV_A });
+    expect(res.data.me).toBeNull();
+    expect(res.data.entries.map((entry: { nickname: string }) => entry.nickname)).toEqual(['学霸', '小测']);
+
+    setNow('2026-12-28T04:00:00Z');
+    res = await call(app, '/leaderboard', { device: DEV_A });
+    expect(res.data.weekStart).toBe('2026-12-28');
+    expect(res.data.weekEnd).toBe('2027-01-03');
+    expect(res.data.entries).toEqual([]);
+    expect(res.data.me).toBeNull();
+
+    expect((await call(app, '/leaderboard/report', { method: 'POST', device: DEV_B, body: { nickname: '学霸', score: 40, days: 1, streakDays: 1 } })).status).toBe(200);
+    setNow('2027-01-05T04:00:00Z');
+    const maintenance = await call(app, '/maintenance', { method: 'POST' });
+    expect(maintenance.status).toBe(200);
+    expect(backend.state.leaderboard_entries.some((row) => row.week_start === '2026-12-21')).toBe(false);
+    expect(backend.state.leaderboard_entries.some((row) => row.week_start === '2026-12-28')).toBe(true);
+  });
+
+  it('最多返回前 50 名，未入榜时仍返回我的成绩且不暴露设备哈希', async () => {
+    const { app, backend } = setup();
+    expect((await call(app, '/leaderboard/report', { method: 'POST', device: DEV_A, body: { nickname: '小明', score: 10, days: 1, streakDays: 1 } })).status).toBe(200);
+    const own = backend.state.leaderboard_entries.find((row) => row.device_hash !== 'seed');
+    for (let index = 0; index < 55; index += 1) {
+      backend.state.leaderboard_entries.push({
+        week_start: '2026-12-21',
+        device_hash: `device-${index}`,
+        ip_hash: `ip-${index}`,
+        nickname: `同学${String(index).padStart(2, '0')}`,
+        score: 20 + index,
+        days: 1,
+        streak_days: 1,
+        created_at: '2026-12-25T04:00:00.000Z',
+        updated_at: '2026-12-25T04:00:00.000Z',
+      });
+    }
+    const res = await call(app, '/leaderboard', { device: DEV_A });
+    expect(res.status).toBe(200);
+    expect(res.data.entries).toHaveLength(50);
+    expect(res.data.entries[0]).toMatchObject({ rank: 1, score: 74 });
+    expect(res.data.entries[49]).toMatchObject({ rank: 50, score: 25 });
+    expect(res.data.me).toMatchObject({ rank: null, nickname: '小明', score: 10, isMe: true });
+    expect(res.data.entries.some((entry: { isMe: boolean }) => entry.isMe)).toBe(false);
+    expect(own).toBeTruthy();
+  });
+});
