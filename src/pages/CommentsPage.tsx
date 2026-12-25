@@ -15,6 +15,8 @@ import {
   fetchAdminHidden,
   fetchCommentsConfig,
   fetchCommentsFeed,
+  getCachedCommentsAdminEnabled,
+  getCachedCommentsFeed,
   getCommentsConfig,
   reportCommentTarget,
   runCommentsMaintenance,
@@ -51,16 +53,17 @@ function FeedEmpty({ title, description }: { title: string; description: string 
 
 export default function CommentsPage() {
   const [configured] = useState(() => getCommentsConfig() !== null);
-  const [loading, setLoading] = useState(true);
+  const [cachedFeed] = useState(() => (configured ? getCachedCommentsFeed() : null));
+  const [loading, setLoading] = useState(() => configured && cachedFeed === null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [feed, setFeed] = useState<CommentsFeed | null>(null);
+  const [feed, setFeed] = useState<CommentsFeed | null>(cachedFeed);
   const [tab, setTab] = useState<'today' | 'curated'>('today');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [pendingReport, setPendingReport] = useState<PendingTarget | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingTarget | null>(null);
-  const [adminEnabled, setAdminEnabled] = useState(false);
+  const [adminEnabled, setAdminEnabled] = useState(() => getCachedCommentsAdminEnabled() === true);
   const [adminMode, setAdminMode] = useState(false);
   const [adminKey, setAdminKey] = useState('');
   const [hiddenData, setHiddenData] = useState<AdminHiddenData | null>(null);
@@ -71,20 +74,30 @@ export default function CommentsPage() {
         setLoading(false);
         return;
       }
-      if (mode === 'initial') setLoading(true);
+      const hasCache = getCachedCommentsFeed() !== null;
+      if (mode === 'initial') {
+        if (hasCache) setRefreshing(true);
+        else setLoading(true);
+      }
       if (mode === 'refresh') setRefreshing(true);
       try {
         if (mode === 'initial') {
-          const config = await fetchCommentsConfig();
-          setAdminEnabled(config.adminEnabled);
+          await Promise.all([
+            runCommentsMaintenance(),
+            fetchCommentsConfig().then(
+              (config) => setAdminEnabled(config.adminEnabled),
+              () => undefined,
+            ),
+          ]);
+        } else {
+          await runCommentsMaintenance();
         }
-        await runCommentsMaintenance();
         const data = await fetchCommentsFeed();
         setFeed(data);
         setLoadError(null);
       } catch (error) {
         const message = commentsErrorMessage(error);
-        if (mode === 'initial') setLoadError(message);
+        if (mode === 'initial' && !hasCache) setLoadError(message);
         else setNotice({ kind: 'error', text: message });
       } finally {
         setLoading(false);

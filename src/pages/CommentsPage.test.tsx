@@ -10,6 +10,7 @@ import {
   fetchAdminHidden,
   fetchCommentsConfig,
   fetchCommentsFeed,
+  getCachedCommentsFeed,
   runCommentsMaintenance,
 } from '../lib/commentsApi';
 import type { AdminHiddenData, CommentLimits, CommentPost, CommentsFeed } from '../lib/commentsApi';
@@ -19,6 +20,8 @@ vi.mock('../lib/commentsApi', async (importOriginal) => {
   return {
     ...actual,
     getCommentsConfig: vi.fn(() => ({ apiUrl: 'http://127.0.0.1:8787', anonKey: 'test-key' })),
+    getCachedCommentsFeed: vi.fn(() => null),
+    getCachedCommentsAdminEnabled: vi.fn(() => null),
     fetchCommentsConfig: vi.fn(),
     runCommentsMaintenance: vi.fn(async () => {}),
     fetchCommentsFeed: vi.fn(),
@@ -101,6 +104,7 @@ const EMPTY_HIDDEN: AdminHiddenData = { ok: true, hiddenPosts: [], hiddenReplies
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getCachedCommentsFeed).mockReturnValue(null);
   vi.mocked(fetchCommentsConfig).mockResolvedValue({ ok: true, adminEnabled: true, limits: LIMITS, tags: TAGS });
   vi.mocked(runCommentsMaintenance).mockResolvedValue();
   vi.mocked(fetchCommentsFeed).mockResolvedValue(makeFeed());
@@ -143,6 +147,33 @@ describe('CommentsPage', () => {
 
     await user.click(screen.getByRole('tab', { name: /今日讨论/ }));
     expect(await screen.findByRole('heading', { name: '今天的 Cache 问题' })).toBeTruthy();
+  });
+
+  it('有当日缓存时立即展示旧内容并后台刷新，刷新失败保留缓存', async () => {
+    vi.mocked(getCachedCommentsFeed).mockReturnValue(
+      makeFeed({ todayPosts: [makePost({ id: 'p-cached', title: '缓存中的帖子' })] }),
+    );
+    let rejectFeed: (reason: unknown) => void = () => {};
+    vi.mocked(fetchCommentsFeed).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectFeed = reject;
+      }),
+    );
+    render(<CommentsPage />);
+
+    expect(screen.queryByText('正在加载评论区…')).toBeNull();
+    expect(screen.getByRole('heading', { name: '缓存中的帖子' })).toBeTruthy();
+    expect(runCommentsMaintenance).toHaveBeenCalledTimes(1);
+
+    rejectFeed(new CommentsApiError('network', 0));
+    expect(await screen.findByText('网络连接失败，请稍后重试。')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '缓存中的帖子' })).toBeTruthy();
+  });
+
+  it('配置接口失败时不阻塞 feed 展示', async () => {
+    vi.mocked(fetchCommentsConfig).mockRejectedValueOnce(new CommentsApiError('network', 0));
+    render(<CommentsPage />);
+    expect(await screen.findByRole('heading', { name: '发布新帖' })).toBeTruthy();
   });
 
   it('发布前规则预检拦截违规内容，合规内容发布后刷新额度', async () => {

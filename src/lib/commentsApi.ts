@@ -1,4 +1,5 @@
 import { getCommentDeviceId } from './commentsDevice';
+import { beijingDayKey } from '../core/commentsRules';
 
 export interface CommentsRuntimeConfig {
   apiUrl: string;
@@ -236,8 +237,28 @@ async function request<T extends { ok: boolean }>(path: string, options: Request
   return data as T;
 }
 
+let cachedFeed: CommentsFeed | null = null;
+let cachedAdminEnabled: boolean | null = null;
+
+export function getCachedCommentsFeed(): CommentsFeed | null {
+  if (!cachedFeed) return null;
+  return cachedFeed.today === beijingDayKey() ? cachedFeed : null;
+}
+
+export function getCachedCommentsAdminEnabled(): boolean | null {
+  return cachedAdminEnabled;
+}
+
+export function clearCommentsCache(): void {
+  cachedFeed = null;
+  cachedAdminEnabled = null;
+}
+
 export function fetchCommentsConfig(): Promise<CommentsConfigResponse> {
-  return request<CommentsConfigResponse>('/config');
+  return request<CommentsConfigResponse>('/config').then((data) => {
+    cachedAdminEnabled = data.adminEnabled;
+    return data;
+  });
 }
 
 export async function runCommentsMaintenance(): Promise<void> {
@@ -245,7 +266,10 @@ export async function runCommentsMaintenance(): Promise<void> {
 }
 
 export function fetchCommentsFeed(): Promise<CommentsFeed> {
-  return request<CommentsFeed>('/feed');
+  return request<CommentsFeed>('/feed').then((data) => {
+    cachedFeed = data;
+    return data;
+  });
 }
 
 export function createCommentPost(input: {

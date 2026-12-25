@@ -2,13 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CommentsApiError,
   adminDeleteCommentPost,
+  clearCommentsCache,
   commentsErrorMessage,
   createCommentPost,
+  fetchCommentsConfig,
   fetchCommentsFeed,
+  getCachedCommentsAdminEnabled,
+  getCachedCommentsFeed,
   getCommentsConfig,
   uploadCommentImage,
 } from './commentsApi';
 import { COMMENTS_DEVICE_KEY } from './commentsDevice';
+import { beijingDayKey } from '../core/commentsRules';
 
 const OK_FEED = {
   ok: true,
@@ -28,6 +33,7 @@ function jsonResponse(payload: unknown, status = 200): Response {
 beforeEach(() => {
   vi.stubEnv('VITE_COMMENTS_API_URL', 'https://example.supabase.co/functions/v1/comments-api/');
   vi.stubEnv('VITE_COMMENTS_ANON_KEY', 'sb_publishable_test');
+  clearCommentsCache();
   localStorage.clear();
 });
 
@@ -130,5 +136,23 @@ describe('commentsApi', () => {
     expect(url).toBe('https://example.supabase.co/functions/v1/comments-api/admin/posts/post-1');
     expect(init.method).toBe('DELETE');
     expect((init.headers as Headers).get('X-Admin-Key')).toBe('secret-key');
+  });
+
+  it('仅缓存当日 feed 与配置，跨日或清理后失效', async () => {
+    const today = beijingDayKey();
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ ...OK_FEED, today })));
+    await fetchCommentsFeed();
+    expect(getCachedCommentsFeed()?.today).toBe(today);
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ ok: true, adminEnabled: true, limits: {}, tags: [] })));
+    await fetchCommentsConfig();
+    expect(getCachedCommentsAdminEnabled()).toBe(true);
+
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ ...OK_FEED, today: '2000-01-01' })));
+    await fetchCommentsFeed();
+    expect(getCachedCommentsFeed()).toBeNull();
+
+    clearCommentsCache();
+    expect(getCachedCommentsAdminEnabled()).toBeNull();
   });
 });
