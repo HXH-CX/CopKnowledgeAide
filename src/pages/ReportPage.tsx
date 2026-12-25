@@ -20,7 +20,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { cn } from '../lib/cn';
 import { formatPercent } from '../lib/format';
 import { PRIMARY_BTN, SECONDARY_BTN } from '../lib/ui';
-import { parseBackup, serializeBackup } from '../lib/backup';
+import { BACKUP_MAX_BYTES, parseBackup, serializeBackup } from '../lib/backup';
 
 interface Notice {
   tone: 'success' | 'danger';
@@ -106,6 +106,10 @@ export function ReportPage() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    if (file.size > BACKUP_MAX_BYTES) {
+      setNotice({ tone: 'danger', text: '导入失败：备份文件过大（最大 2 MB）。' });
+      return;
+    }
     try {
       const data = parseBackup(await file.text());
       importBackup(data);

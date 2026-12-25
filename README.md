@@ -257,7 +257,7 @@ dev/                        本地 fake Supabase / Storage 调试后端（不进
 
 - 全部学习数据与本地设置保存在浏览器 `localStorage` 的 `copknow:v1` 键下，当前数据结构 `version: 7`（含 `answerLog`、`mistakes`（可选错误原因 `reason` 与笔记 `note`）、`favorites`、`subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry`（错题 / 收藏重练、今日复习、薄弱章专项与 `filterKey`）、`activeExam`、`examRecords` 与 `settings`：每日目标 `dailyGoal`、排行榜参与开关 `leaderboardOptIn`、匿名昵称 `leaderboardNickname`）。
 - `answerLog` 上限 5000 条滚动丢弃最旧；学习报告、首页统计、每日复习队列、每日打卡、连续天数、成就与周积分均为实时派生，不额外存储冗余指标。
-- 备份文件版本为 v7，可在学习报告页导出 / 导入；导入兼容 v1 / v2 / v3 / v4 / v5 / v6 旧备份并自动升级（旧版补默认激励设置），且经过 Zod 校验。
+- 备份文件版本为 v7，可在学习报告页导出 / 导入；导入兼容 v1 / v2 / v3 / v4 / v5 / v6 旧备份并自动升级（旧版补默认激励设置），且经过 Zod 校验；导入文件不超过 2 MB，集合数量设上限（`answerLog` ≤ 5000、其余 ≤ 1000），超限会给出中文提示。
 - 清空浏览器站点数据或更换浏览器 / 设备会丢失记录，建议先导出备份。
 - **评论区与排行榜数据独立存储于 Supabase**：`comment_posts` / `comment_replies` / `comment_likes` / `comment_reports` / `comment_images`、`leaderboard_entries` 与 `comment_rate_limits` 限流表、私有 bucket `comment-images`；浏览器只通过 Edge Function 访问，数据表开启 RLS 且不向 `anon` / `authenticated` 开放。排行榜仅在用户主动开启后保存匿名昵称、周起始日、设备哈希、IP 哈希、本周积分、活跃天数与连续打卡天数，不保存 IP 明文、设备原始标识或做题内容，可随时退出并删除本周条目。
 - 浏览器仅在本机 `localStorage` 的 `copknow:comments-device` 保存匿名设备标识（32 位随机 hex），服务端只存 SHA-256 哈希与 IP 哈希，不存原始值；所有非 OPTIONS 接口要求合法 `Origin`，按 IP 限流（通用 300 次/分、3000 次/小时；写入 60 次/分、600 次/小时），过期记录由维护任务清理；服务端错误只返回安全错误码，不记录 / 回传数据库原始错误、设备标识、IP、管理密钥或签名 URL。

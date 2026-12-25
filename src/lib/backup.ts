@@ -3,6 +3,16 @@ import { MISTAKE_NOTE_MAX, MISTAKE_REASON_VALUES } from '../core/mistakeBook';
 import { DEFAULT_SETTINGS, type PersistedState } from '../store/useAppStore';
 
 export const BACKUP_VERSION = 7;
+export const BACKUP_MAX_BYTES = 2 * 1024 * 1024;
+
+const BACKUP_COLLECTION_LIMITS: Record<string, number> = {
+  answerLog: 5000,
+  mistakes: 1000,
+  favorites: 1000,
+  subjectiveViewed: 1000,
+  fillSubmitted: 1000,
+  examRecords: 1000,
+};
 
 const settingsSchema = z
   .object({
@@ -270,13 +280,31 @@ export function serializeBackup(state: PersistedState): string {
   return JSON.stringify(buildBackup(state), null, 2);
 }
 
+function assertBackupLimits(raw: unknown): void {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+  const record = raw as Record<string, unknown>;
+  for (const [key, limit] of Object.entries(BACKUP_COLLECTION_LIMITS)) {
+    const value = record[key];
+    if (Array.isArray(value) && value.length > limit) {
+      throw new Error(`备份数据过多（${key} 最多 ${limit} 条）`);
+    }
+    if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > limit) {
+      throw new Error(`备份数据过多（${key} 最多 ${limit} 项）`);
+    }
+  }
+}
+
 export function parseBackup(text: string): PersistedState {
+  if (text.length > BACKUP_MAX_BYTES || new TextEncoder().encode(text).length > BACKUP_MAX_BYTES) {
+    throw new Error('备份文件过大（最大 2 MB）');
+  }
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
     throw new Error('文件不是有效的 JSON');
   }
+  assertBackupLimits(raw);
   const current = backupV7Schema.safeParse(raw);
   if (current.success) {
     const data = current.data;

@@ -254,7 +254,7 @@ interface ExamRecord {
 ```
 
 - 持久化使用 `zustand/middleware` 的 `persist`，key 仍为 `copknow:v1`，内部 `version: 7`；`migrate` 将 v1–v6 数据补 `subjectiveViewed`（仅 v1 需补）、`fillSubmitted: {}`（仅 v1/v2 需补）、`activePractice: null`（仅 v1–v3 需补）、`activeRetry: null`（v1–v4 需补），并统一通过 `normalizeSettings` 补齐/校验 `settings`（非法目标回退 20，昵称截断到 12 字符，`leaderboardOptIn` 仅 `true` 生效）；v6 错题记录没有 `reason`/`note` 仍合法，v7 新字段均为可选。
-- 备份文件 `BACKUP_VERSION = 7`，包含 `settings`、错题 `reason`/`note` 与 `activeRetry.filterKey` / 4 种 `kind`；`parseBackup` 按 v7 → v6 → v5 → v4 → v3 → v2 → v1 依次兼容并升级为 v7（v6 保留 `settings`，v5 及更早补默认 `settings`）。
+- 备份文件 `BACKUP_VERSION = 7`，包含 `settings`、错题 `reason`/`note` 与 `activeRetry.filterKey` / 4 种 `kind`；`parseBackup` 按 v7 → v6 → v5 → v4 → v3 → v2 → v1 依次兼容并升级为 v7（v6 保留 `settings`，v5 及更早补默认 `settings`）；导入先校验文件 ≤ 2 MB（`BACKUP_MAX_BYTES`，按 UTF-8 字节）及集合上限（`answerLog` ≤ 5000，`mistakes` / `favorites` / `subjectiveViewed` / `fillSubmitted` / `examRecords` ≤ 1000），`ReportPage` 选文件时先检查 `file.size`。
 - 不持久化派生态（正确率、进度、每日复习队列、薄弱章专项顺序等一律由 `answerLog`/`mistakes`/`favorites`/`subjectiveViewed`/`fillSubmitted` 实时计算）。
 
 ### 4.5 评论区数据模型（Supabase Postgres + Storage）

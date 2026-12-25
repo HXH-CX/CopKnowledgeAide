@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PersistedState } from '../store/useAppStore';
-import { BACKUP_VERSION, buildBackup, parseBackup, serializeBackup } from './backup';
+import { BACKUP_MAX_BYTES, BACKUP_VERSION, buildBackup, parseBackup, serializeBackup } from './backup';
 
 const DEFAULT_SETTINGS = { dailyGoal: 20, leaderboardOptIn: false, leaderboardNickname: '' } as const;
 
@@ -233,6 +233,28 @@ describe('backup', () => {
   it('拒绝非法 JSON 并给出中文提示', () => {
     expect(() => parseBackup('not json')).toThrow('文件不是有效的 JSON');
     expect(() => parseBackup('')).toThrow('文件不是有效的 JSON');
+  });
+
+  it('拒绝过大的备份文件与超限集合', () => {
+    expect(() => parseBackup('x'.repeat(BACKUP_MAX_BYTES + 1))).toThrow('备份文件过大（最大 2 MB）');
+    expect(() => parseBackup('数'.repeat(Math.ceil(BACKUP_MAX_BYTES / 2)))).toThrow('备份文件过大（最大 2 MB）');
+    const base = JSON.parse(serializeBackup(sample)) as Record<string, unknown>;
+    expect(() =>
+      parseBackup(
+        JSON.stringify({
+          ...base,
+          favorites: Array.from({ length: 1001 }, (_, index) => `ch1-${index}`),
+        }),
+      ),
+    ).toThrow('备份数据过多（favorites 最多 1000 条）');
+    expect(() =>
+      parseBackup(
+        JSON.stringify({
+          ...base,
+          answerLog: Array.from({ length: 5001 }, () => sample.answerLog[0]),
+        }),
+      ),
+    ).toThrow('备份数据过多（answerLog 最多 5000 条）');
   });
 
   it('拒绝版本不符、字段缺失或结构错误的备份', () => {
