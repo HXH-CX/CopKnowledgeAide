@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ListChecks, RotateCcw, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, ListChecks, RotateCcw, XCircle } from 'lucide-react';
 import { isAutoGradedType, isFillType, isSubjectiveType, type Question } from '../content/schema';
 import { DIFFICULTY_LABELS, TYPE_LABELS } from '../content/labels';
 import type { UserAnswer } from '../core/grading';
@@ -62,6 +62,7 @@ export function QuestionRunner({
   const clearSession = sessionKind === 'retry' ? clearRetry : clearPractice;
   const [index, setIndex] = useState(() => session?.index ?? 0);
   const [phase, setPhase] = useState<'running' | 'summary'>(() => session?.phase ?? 'running');
+  const [showCard, setShowCard] = useState(false);
   const [attempts, setAttempts] = useState<Record<string, Attempt>>(() => session?.attempts ?? {});
   const [viewedIds, setViewedIds] = useState<Record<string, boolean>>(() => session?.viewedIds ?? {});
   const [selfMastered, setSelfMastered] = useState<Record<string, boolean>>(() => session?.selfMastered ?? {});
@@ -323,12 +324,72 @@ export function QuestionRunner({
         </div>
       </div>
 
-      <div className="mb-5 h-1.5 w-full overflow-hidden rounded-full bg-line">
-        <div
-          className="h-full rounded-full bg-primary transition-all"
-          style={{ width: `${((index + 1) / total) * 100}%` }}
-        />
+      <div className="mb-5 flex items-center gap-3">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+          <div
+            className="h-full rounded-full bg-primary transition-all"
+            style={{ width: `${((index + 1) / total) * 100}%` }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowCard((value) => !value)}
+          aria-expanded={showCard}
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-btn border border-line bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-primary hover:text-primary"
+        >
+          <LayoutGrid size={13} />
+          答题卡
+        </button>
       </div>
+
+      {showCard && (
+        <section className="mb-5 rounded-card border border-line bg-surface p-4 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">答题卡</h2>
+            <span className="text-xs text-ink-secondary">点击题号跳转 · 已答 {Object.keys(attempts).length} / {total}</span>
+          </div>
+          <div className="mt-3 grid max-h-64 grid-cols-5 gap-2 overflow-y-auto pr-1 sm:grid-cols-10">
+            {questions.map((question, questionIndex) => {
+              const questionAttempt = attempts[question.id];
+              const viewed = Boolean(viewedIds[question.id]);
+              const currentQuestion = questionIndex === index;
+              const tone = currentQuestion
+                ? 'border-primary bg-primary text-white'
+                : questionAttempt?.correct === true
+                  ? 'border-success bg-success-soft text-success'
+                  : questionAttempt?.correct === false
+                    ? 'border-danger bg-danger-soft text-danger'
+                    : questionAttempt || viewed
+                      ? 'border-primary bg-primary-soft text-primary'
+                      : 'border-line bg-surface text-ink-secondary';
+              return (
+                <button
+                  key={question.id}
+                  type="button"
+                  aria-label={`第 ${questionIndex + 1} 题`}
+                  aria-current={currentQuestion ? 'step' : undefined}
+                  onClick={() => {
+                    jumpTo(question.id);
+                    setShowCard(false);
+                  }}
+                  className={cn(
+                    'flex h-9 items-center justify-center rounded-btn border text-xs font-medium tabular-nums transition-colors hover:border-primary',
+                    tone,
+                  )}
+                >
+                  {questionIndex + 1}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-secondary">
+            <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-success bg-success-soft" />答对</span>
+            <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-danger bg-danger-soft" />答错</span>
+            <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-primary bg-primary-soft" />已对照 / 已看答案</span>
+            <span className="inline-flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm border border-line bg-surface" />未答</span>
+          </div>
+        </section>
+      )}
 
       <article className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <div className="mb-4 flex flex-wrap items-center gap-2">

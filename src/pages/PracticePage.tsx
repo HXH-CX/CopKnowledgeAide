@@ -6,6 +6,12 @@ import { getQuestionById, getQuestionsByChapter } from '../content';
 import { TYPE_LABELS } from '../content/labels';
 import { QUESTION_TYPES, type Question, type QuestionType } from '../content/schema';
 import { shuffle } from '../core/shuffle';
+import {
+  PRACTICE_SCOPE_META,
+  filterPracticeQuestions,
+  practiceScopeCounts,
+  type PracticeScope,
+} from '../core/practiceFilter';
 import { QuestionRunner } from '../components/QuestionRunner';
 import { useAppStore } from '../store/useAppStore';
 import { cn } from '../lib/cn';
@@ -27,10 +33,21 @@ export function PracticePage() {
   const activePractice = useAppStore((state) => state.activePractice);
   const startPractice = useAppStore((state) => state.startPractice);
   const clearPractice = useAppStore((state) => state.clearPractice);
+  const answerLog = useAppStore((state) => state.answerLog);
+  const mistakes = useAppStore((state) => state.mistakes);
+  const favorites = useAppStore((state) => state.favorites);
+  const fillSubmitted = useAppStore((state) => state.fillSubmitted);
+  const subjectiveViewed = useAppStore((state) => state.subjectiveViewed);
   const [phase, setPhase] = useState<'setup' | 'running'>('setup');
   const [order, setOrder] = useState<OrderMode>('sequential');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [scopeFilter, setScopeFilter] = useState<PracticeScope>('all');
   const [practiceList, setPracticeList] = useState<Question[]>([]);
+
+  const source = useMemo(
+    () => ({ answerLog, mistakes, favorites, fillSubmitted, subjectiveViewed }),
+    [answerLog, mistakes, favorites, fillSubmitted, subjectiveViewed],
+  );
 
   const sessionQuestions = useMemo(() => {
     if (!activePractice || !chapter || activePractice.chapterId !== chapter.id) return [];
@@ -63,7 +80,12 @@ export function PracticePage() {
   if (!chapter) return <Navigate to="/practice" replace />;
 
   const availableTypes = QUESTION_TYPES.filter((type) => typeCounts[type] > 0);
-  const filtered = typeFilter === 'all' ? questions : questions.filter((q) => q.type === typeFilter);
+  const typeFiltered = typeFilter === 'all' ? questions : questions.filter((q) => q.type === typeFilter);
+  const scopeCounts = useMemo(() => practiceScopeCounts(typeFiltered, source), [typeFiltered, source]);
+  const filtered = useMemo(
+    () => filterPracticeQuestions(typeFiltered, source, scopeFilter),
+    [typeFiltered, source, scopeFilter],
+  );
 
   const resetSession = () => {
     clearPractice();
@@ -172,6 +194,23 @@ export function PracticePage() {
             </div>
             <p className="mt-2.5 text-xs text-ink-secondary">
               当前筛选下共 {filtered.length} 题。单选 / 多选 / 判断提交后即时判分；填空题提交后列出你的答案与内置答案自行核对；简答 / 计算题不自动判分，先独立作答，再点「显示答案」核对参考答案。填空与简答 / 计算题均可手动加入错题本或收藏。
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-sm font-semibold">练习范围</h2>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {(Object.keys(PRACTICE_SCOPE_META) as PracticeScope[]).map((scope) => (
+                <FilterChip
+                  key={scope}
+                  active={scopeFilter === scope}
+                  label={`${PRACTICE_SCOPE_META[scope].label} ${scopeCounts[scope]}`}
+                  onClick={() => setScopeFilter(scope)}
+                />
+              ))}
+            </div>
+            <p className="mt-2.5 text-xs text-ink-secondary">
+              「未做」按章节进度口径排除已作答的自动判分题、已提交填空题与已看答案主观题；「错题」取错题本内题目；「收藏」取收藏夹内题目。可与题型筛选叠加。
             </p>
           </section>
         </div>

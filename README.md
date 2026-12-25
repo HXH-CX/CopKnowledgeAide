@@ -8,7 +8,7 @@
 ![Vite 5](https://img.shields.io/badge/Vite-5-646cff)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06b6d4)
-![Vitest](https://img.shields.io/badge/Vitest-157_tests-6da55f)
+![Vitest](https://img.shields.io/badge/Vitest-163_tests-6da55f)
 ![Supabase](https://img.shields.io/badge/Supabase-Edge_Function-3ecf8e)
 
 面向《计算机组成原理》（白中英、戴志涛 · 科学出版社 第六版，第 1–8 章）期末复习的刷题 Web 应用（桌面端优先，并适配手机 / 平板）。**562 道题**覆盖章节练习、模拟考试、每日复习、错题本、收藏、学习报告、题目搜索与**刷题激励**，并提供一个带规则审核与安全防护的**匿名评论区**与可选的**每周匿名排行榜**。
@@ -45,7 +45,7 @@
 - **有治理的匿名评论区**：免登录发帖（含图片）、一级回复、点赞、举报、每日 Top3 转精选保留 3 天；规则审核智能体（前端预检 + 服务端强制）覆盖违法、色情、暴恐、赌博诈骗、毒品、广告代考、隐私联系方式、辱骂、刷屏及零宽 / 繁简 / 分隔变体，拒绝时不回显命中词；图片压缩去 EXIF + 服务端魔数 / 结构校验 + 私有存储代理输出；3 个不同设备举报自动隐藏；管理员通过服务端 Secret `ADMIN_KEY` 恢复 / 删除。
 - **请求与爬虫防护**：所有非 OPTIONS 接口强制合法 `Origin` 白名单，按 IP 做分钟 / 小时限流（通用 300 次/分、3000 次/小时；写入 60 次/分、600 次/小时），每日北京时间 00:00 惰性维护清理；站点 `robots.txt`、页面 `noindex` 与接口 / 图片 `X-Robots-Tag` 禁止收录。
 - **桌面与手机都可用**：桌面端 ≥1280px 保持双栏与完整导航；窄屏自动切换为汉堡菜单与单列布局，模拟考试答题卡、评论区侧栏落到正文下方，宽表格在卡片内横向滚动；触屏隐藏键盘快捷键提示，小屏表单 16px 字号避免 iOS 自动缩放。
-- **工程化保障**：核心算法全部收敛在 `src/core/` 纯函数中；157 条 Vitest 测试、题库 Zod 校验脚本、内容审计脚本、统一 `npm run verify` 入口与 GitHub Actions CI；评论区与刷题激励页独立懒加载。
+- **工程化保障**：核心算法全部收敛在 `src/core/` 纯函数中；163 条 Vitest 测试、题库 Zod 校验脚本、内容审计脚本、统一 `npm run verify` 入口与 GitHub Actions CI；评论区与刷题激励页独立懒加载。
 
 ## 界面预览
 
@@ -79,7 +79,8 @@
 
 ### 章节练习与解析
 
-- 按教材 8 章逐章练习，支持**顺序 / 随机**出题与**题型筛选**；离开页面后再次进入自动恢复上次题号、作答结果与练习小结，首页「继续练习」可一键回到上次位置。
+- 按教材 8 章逐章练习，支持**顺序 / 随机**出题、**题型筛选**与**练习范围**（全部题目 / 未做 / 错题 / 收藏，可叠加并显示各自题数）；离开页面后再次进入自动恢复上次题号、作答结果与练习小结，首页「继续练习」可一键回到上次位置。
+- 答题页提供可展开的**答题卡**：按题号展示未答 / 答对 / 答错 / 已对照或已看答案状态，点击题号直接跳题，长章节不必逐题翻页。
 - **自动判分题（单选 / 多选 / 判断）**：提交后即时判分（多选全对才得分），并展示分层提示：
   - `hint` 思路提示（不剧透答案）→ `steps` 关键步骤（逐条揭示）→ `analysis` 完整解答 → `pitfalls` 易错点。
   - 答错默认只展开思路提示；答对或结果回顾默认展开完整答案。
@@ -214,7 +215,7 @@ npm run preview             # 预览构建产物（默认 http://localhost:4173�
 | `npm run dev` | Vite 开发服务器，浏览器实点验证 |
 | `npm run build` | `tsc --noEmit` + 生产构建，输出 `dist/`（`base: './'`） |
 | `npm run preview` | 本地预览构建产物 |
-| `npm run test` | Vitest 单测 + 组件测试（157 条） |
+| `npm run test` | Vitest 单测 + 组件测试（163 条） |
 | `npm run validate:bank` | 校验 562 题字段联动、id 唯一性并输出分布 |
 | `npm run audit:bank` | 题库内容审计（公式 / 提示 / 答案引用 / 重复题干） |
 | `npm run verify` | 本地与 CI 的统一验收入口 |
@@ -224,9 +225,9 @@ npm run preview             # 预览构建产物（默认 http://localhost:4173�
 
 ## 测试与质量保障
 
-- **`npm run test`：157 条 Vitest 测试（30 个测试文件）**
-  - 核心逻辑：自动判分（多选、填空 / 主观题不判分）、组卷配额、考试摘要、错题状态机、统计口径（近 7 天趋势与题型正确率）、刷题激励（北京时间去重、目标回退、连续打卡、周积分封顶、17 成就与昵称预检）、每日复习队列与薄弱章专项（同日稳定、错题优先、补足规则）、题目搜索与知识点聚合、规则版助手、重练会话恢复、备份导入（v7 与 v1–v6 兼容）。
-  - 组件与页面：`MarkdownView`（KaTeX 与 XSS 清理）、`QuestionRunner`（即时判分、答错默认折叠、填空对照、快捷键）、`QuestionCard` / `SubjectiveCard`（AI 推导徽标、显示答案、手动错题 / 收藏与掌握移出）、`App`（题库按需加载）、`HomePage`（今日复习与一键专项）、`ReviewPage`（今日复习 / 薄弱章专项）、`MistakeBookPage`（原因 / 笔记编辑与组合筛选）、`MistakeRetryPage`（筛选参数与续答）、`useAppStore`（错题元信息）、`AboutPage`、`PracticePage`、`QuestionSearchPage`、`MotivationPage`（打卡/成就/目标切换、排行榜未配置降级、开启上榜与昵称校验、自动同步、退出删除确认）与 `AppShell`（9 入口移动端导航展开、跳转收起与 Esc 关闭）。
+- **`npm run test`：163 条 Vitest 测试（31 个测试文件）**
+  - 核心逻辑：自动判分（多选、填空 / 主观题不判分）、组卷配额、考试摘要、错题状态机、统计口径（近 7 天趋势与题型正确率）、刷题激励（北京时间去重、目标回退、连续打卡、周积分封顶、17 成就与昵称预检）、每日复习队列与薄弱章专项（同日稳定、错题优先、补足规则）、章节练习范围筛选（未做 / 错题 / 收藏口径与计数）、题目搜索与知识点聚合、规则版助手、重练会话恢复、备份导入（v7 与 v1–v6 兼容及体积 / 数量上限）。
+  - 组件与页面：`MarkdownView`（KaTeX 与 XSS 清理）、`QuestionRunner`（即时判分、答错默认折叠、填空对照、快捷键、答题卡跳题）、`QuestionCard` / `SubjectiveCard`（AI 推导徽标、显示答案、手动错题 / 收藏与掌握移出）、`App`（题库按需加载）、`HomePage`（今日复习与一键专项）、`ReviewPage`（今日复习 / 薄弱章专项）、`MistakeBookPage`（原因 / 笔记编辑与组合筛选）、`MistakeRetryPage`（筛选参数与续答）、`useAppStore`（错题元信息）、`AboutPage`、`PracticePage`（范围筛选、答题卡跳题与续答恢复）、`QuestionSearchPage`、`MotivationPage`（打卡/成就/目标切换、排行榜未配置降级、开启上榜与昵称校验、自动同步、退出删除确认）与 `AppShell`（9 入口移动端导航展开、跳转收起与 Esc 关闭）。
   - 评论区与排行榜：规则审核（正常 / 广告隐私 / 零宽 / 繁体 / 辱骂 / 脚本 / 刷屏 / 链接 / 英文不误杀）、文本清理与长度、北京时间与 Top3 精选、图片魔数与结构校验（合法 PNG / JPEG / WebP 与 EXIF / 动画 / 尾随 / 过小 / 超限 / SVG 拒绝）、Edge Function 发帖限额 / 幂等 / 回复点赞举报 / 自动隐藏 / 管理员恢复删除 / 维护清理 / 图片代理安全头 / 强制 Origin 与 IP 分钟小时限流、排行榜上报校验 / 规则拦截 / 排序 / 积分单调 / 改昵称 / 退出 / 跨周清理 / Top 50 截断与不暴露设备哈希、前端 API 请求头与错误映射、按周缓存、评论页缓存直显 / 预检拦截 / 发帖 / 点赞乐观更新与失败回滚 / 回复追加 / 管理员恢复。
 - **`npm run validate:bank`**：用 Zod 校验全部题目字段联动与 id 唯一性，并输出各章题量、题型、难度与知识点分布。
 - **`npm run audit:bank`**：检查全库 KaTeX 公式解析、未配对 `$`、占位 / 样板文案、判断题旧模板提示、单选 hint 剧透、答案引用、判断题结论与重复题干。
@@ -243,7 +244,7 @@ scripts/validate-bank.mjs   题库校验与分布统计脚本
 scripts/audit-bank.mjs      题库内容审计脚本（KaTeX / 提示 / 答案引用 / 重复题干）
 .github/workflows/ci.yml    GitHub Actions：npm run verify
 src/content/                章节配置、题目 Schema、标签、关于页文案与题库（bank/ch1..8.json）
-src/core/                   纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor / motivation / reviewQueue）
+src/core/                   纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor / motivation / reviewQueue / practiceFilter）
 src/store/                  Zustand 持久化 store（version 7，含错题元信息与 settings）
 src/components/             通用组件（QuestionRunner / SubjectiveCard / LayeredHint / LeaderboardPanel / CommentComposer / CommentPostCard / CommentAdminPanel 等）
 src/pages/                  路由页面（首页 / 今日复习 / 章节 / 练习 / 题目搜索 / 单题练习 / 考试 / 错题本 / 收藏 / 报告 / 刷题激励 / 评论区 / 关于）
@@ -305,7 +306,7 @@ npx serve dist     # 或使用任意静态服务器
 | 编号 | 验收项 | 状态 |
 | --- | --- | --- |
 | A1 | 题库加载与公式渲染 | ✅ |
-| A2 | 章节练习（顺序 / 随机、题型筛选、即时判分、填空对照、主观题看答案、续答恢复） | ✅ |
+| A2 | 章节练习（顺序 / 随机、题型与范围筛选、答题卡跳题、即时判分、填空对照、主观题看答案、续答恢复） | ✅ |
 | A3 | 分层提示（思路 → 步骤 → 答案 → 易错点）与主观题参考答案 | ✅ |
 | A4 | 模拟组卷（章节配额、题量时长、题量不足提示） | ✅ |
 | A5 | 模拟考试（倒计时、答题卡、交卷确认、自动交卷、刷新恢复、历史考试） | ✅ |

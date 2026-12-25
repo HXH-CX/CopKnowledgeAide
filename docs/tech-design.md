@@ -463,6 +463,12 @@ interface TutorProvider {
 - **稳定性**：`seededKey` 使用 FNV-1a 对 `seed + id` 取 32 位哈希并拼题号比较，`day = beijingDayKey(now)`，同一天内列表顺序不变、跨天重新生成。
 - 单测覆盖空数据生成 15 道新题与同日稳定、错题优先排序、薄弱章与收藏补足、薄弱专项空队列与仅薄弱章出题且错题优先。
 
+### 5.10 `core/practiceFilter.ts`（章节练习范围筛选）
+
+- **范围**：`PracticeScope = 'all' | 'unanswered' | 'wrong' | 'favorite'`；`PRACTICE_SCOPE_META` 提供中文标签（全部题目 / 未做 / 错题 / 收藏）。
+- **口径**：`doneQuestionIds` 与章节进度 / 有效刷题一致（自动判分题看 `answerLog`、填空看 `fillSubmitted`、主观题看 `subjectiveViewed`，仅统计传入题目且忽略题库外记录）；错题取 `mistakes` 中存在的题，收藏取 `favorites` 中存在的题；`filterPracticeQuestions(questions, source, scope)` 返回筛选后题目，`practiceScopeCounts` 返回四类计数。
+- 单测覆盖未做去重口径、错题 / 收藏交集、计数与筛选一致及忽略题库外历史记录。
+
 ## 6. 路由与页面/组件设计
 
 | 路由（HashRouter） | 页面组件 | 说明 |
@@ -470,7 +476,7 @@ interface TutorProvider {
 | `/` | `HomePage` | 概览卡片 + 继续练习 + 今日复习摘要卡 + 一键专项（只练错题 / 只练收藏 / 只练薄弱章，无数据时置灰）+ 薄弱章节摘要 |
 | `/review` | `ReviewPage` | 今日复习（`?mode=weak` 为薄弱章专项）：调用 `buildReviewQueue` 预览构成与清单，开始后复用 `QuestionRunner`（来源 `mistake-retry`、`sessionKind="retry"`），会话写入 `activeRetry`（`daily-review` / `weak-review` + `filterKey`），当天刷新自动恢复；不占导航入口 |
 | `/practice` | `ChapterListPage` | 8 张章节卡片（题目统计来自 `chapterStats`） |
-| `/practice/:chapterId` | `PracticePage` | 设置态（顺序/随机、题型筛选）→ 答题态（逐题即时反馈）；会话持久化在 `activePractice`，进入章节/首页「继续练习」自动恢复上次题号与作答，答题页可「重新设置」返回设置态 |
+| `/practice/:chapterId` | `PracticePage` | 设置态（顺序/随机、题型筛选、练习范围全部题目/未做/错题/收藏，范围逻辑在 `core/practiceFilter.ts`）→ 答题态（逐题即时反馈）；会话持久化在 `activePractice`，进入章节/首页「继续练习」自动恢复上次题号与作答，答题页可「重新设置」返回设置态 |
 | `/practice/search` | `QuestionSearchPage` | 关键词 + 按章节分组的「章节::知识点」下拉筛选，匹配逻辑在 `core/searchQuestions.ts`（`searchQuestions` 多词 AND、主字段命中优先于仅选项命中；`collectTopics` 按章节聚合题数）；筛选条件同步 URL 的 `q` / `topic` / `chapter`；空输入引导、无结果空状态与清空筛选；结果最多展示 50 条并跳转单题练习 |
 | `/practice/item/:questionId` | `QuestionItemPage` | 从全库按 id 取单题，复用 `QuestionRunner`（单题数组、来源 `practice`、不持久化章节会话）；「返回搜索」按 URL 参数还原搜索页条件；题目不存在时重定向 `/practice/search` |
 | `/exam` | `ExamSetupPage` | 章节多选、题量、时长（默认全选/20 题/30 分钟）；若有 `activeExam` 提示"有未交卷考试：继续/放弃重开"；下方「历史考试」按交卷时间倒序列出 `examRecords`（`core/examHistory.ts` 摘要），点击回到 `/exam/:id/result` |
@@ -496,7 +502,7 @@ interface TutorProvider {
 - `MarkdownView`：`react-markdown` + remark-math + rehype-katex + rehype-sanitize 封装。
 - `ExplanationPanel`：判分/对照结果条（自动判分题显示对错，填空题显示「你的答案 / 内置答案」）+ `LayeredHint` + 收藏按钮；填空题额外提供手动错题与重练掌握移出。
 - `LayeredHint`：四级折叠条（思路提示 / 关键步骤[逐条揭示] / 完整答案 / 易错点），对接 `TutorProvider`。
-- `QuestionRunner`：通用答题流（题序、当前索引、作答记录、上一题/下一题、结束小结），被章节练习/错题重练/收藏重练复用；`session`（`SessionProgress`）用于初始化与持久化同步，`sessionKind`（`practice` / `retry`）决定调用章节练习或重练的 store actions；`onResetSession` 供章节练习返回设置页。
+- `QuestionRunner`：通用答题流（题序、当前索引、作答记录、上一题/下一题、结束小结、可展开答题卡按题号跳题并展示未答/答对/答错/已对照状态），被章节练习/错题重练/收藏重练/今日复习复用；`session`（`SessionProgress`）用于初始化与持久化同步，`sessionKind`（`practice` / `retry`）决定调用章节练习或重练的 store actions；`onResetSession` 供章节练习返回设置页。
 - `ExamAnswerCard`、`CountdownTimer`、`Sentence? no`、`StatBar`、`EmptyState`、`ConfirmDialog`、`Badge`（题型/难度/状态标签）。
 
 ## 7. 状态管理设计（`src/store/useAppStore.ts`）
@@ -629,6 +635,7 @@ CopKnowledgeAide/
   - `examHistory`：仅统计自动判分题、填空单列、忽略主观/未知题、无自动判分题时正确率为 null。
   - `mistakeBook`：入本、累加、streak 1→2 移出、答错归零、非重练答对不改状态、手动移出、填空/主观题手动加入。
   - `reviewQueue`：空数据生成 15 道新题且同日稳定、错题优先排序、薄弱章与收藏补足、薄弱专项空队列与仅薄弱章出题且错题优先。
+  - `practiceFilter`：未做口径、错题 / 收藏范围、范围计数与忽略题库外记录。
   - `stats`：正确率/进度/薄弱判定/知识点 Top 的阈值与口径，填空题提交与主观题看答案进度口径，`dailyActivity` 本地日期聚合与 `typeStats` 题型口径。
   - `backup`：v7 导出导入（含错题原因与笔记、settings、daily-review / weak-review 与 filterKey）、v6 及 v1–v5 兼容升级、settings 结构校验与非法结构（含非法原因、超长笔记）拒绝。
   - `motivation`：有效刷题北京时间去重、每日目标回退、连续打卡延续/断档、单日 100 与周 700 封顶、上报载荷、17 成就解锁与门槛、昵称预检。
@@ -654,7 +661,7 @@ CopKnowledgeAide/
   - `PracticePage`：章节练习离开后恢复题号与作答、重新设置清空会话。
   - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话、按错误原因筛选并记录 `filterKey`。
   - `QuestionSearchPage`：输入关键词搜索并展示结果、点击进入单题练习、返回后保留搜索条件；无匹配展示空状态并可清空筛选。
-  - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现（当前共 157 条测试 / 30 个测试文件）。
+  - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现（当前共 163 条测试 / 31 个测试文件）。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
 - **构建**：`npm run build` 成功，检查 `dist/` 体积合理（目标首包 JS gzip < 300KB，评论页与 KaTeX 按需加载），本地 `npm run preview` 可运行。
@@ -700,7 +707,7 @@ CopKnowledgeAide/
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试当前共 157 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13、14 条）。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试当前共 163 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13、14 条）。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片：有未交卷模拟考试时优先恢复考试；否则恢复 `activePractice` 进行中的章节练习（显示题号进度，点击自动回到上次题目与作答）；无进行中会话时回退到 `core/stats.ts` 的 `latestPractice`（最近作答或看答案的章节），无记录时引导选择章节。
