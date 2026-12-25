@@ -181,5 +181,5 @@ src/test/    单测（或与 core 同目录 *.test.ts）
 - 修复 **章节练习离开后无法继续**：新增 `activePractice` 持久化会话（章节、顺序/筛选、题序、当前题号、phase、作答/看答案/掌握状态），store 新增 `startPractice` / `setPracticePosition` / `recordPracticeAttempt` / `markPracticeViewed` / `markPracticeMastered` / `restartPractice` / `clearPractice`；`PracticePage` 进入章节时自动恢复上次会话并渲染 `QuestionRunner`，答题页提供「重新设置」返回设置页；首页「继续练习」优先恢复未交卷考试与进行中章节练习（显示题号进度/小结）；持久化与备份升级为 version 4（`BACKUP_VERSION = 4`），`migrate` 与 `parseBackup` 兼容 v1/v2/v3 并补 `activePractice: null`；同步 PRD F2/F8 与 A2/A10、tech-design、README 与 AGENTS §4；新增 `PracticePage` 恢复测试与备份 v3 兼容测试。
   - 验证：`npm run verify` 全通过（validate 519 题 + audit + test 68/68 + build，主 JS gzip 246.17 kB）；内置浏览器清空数据后走通第一章开始练习→答对→下一题→返回首页显示「继续第一章 · 第 2 / 61 题」→点击继续回到第 2 题→上一题恢复「回答正确」→刷新仍恢复→点「重新设置」回到设置页；注入 v3 本地数据刷新后正常迁移到 v4 并保留统计，控制台无报错。
   - 提交号：`b9805bd`。
-  - 遗留问题：线上站点尚未重新发布（含本次修复）。
+  - 线上发布：Qoder Sites 更新现有站点（actionId `c813272f-091c-4b58-88c0-fd87599f384a`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建（`index-Cs13RBjG.js`）、第一章开始练习→答对→下一题→首页显示继续卡片→点击恢复第 2 题，控制台无报错。
 - 里程碑 M1–M3 已全部完成，题库现为 519 题（客观 420 + 主观 99，主观题仅显示参考答案与手动错题/收藏），可部署静态产物（`npm run build` → `dist/`，`base:'./'` + HashRouter 免服务端重写）。
