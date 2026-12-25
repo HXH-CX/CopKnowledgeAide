@@ -2,8 +2,8 @@
 
 在线体验：**https://cop-quiz-f75gxhr5rba.qoder.zone**
 
-[![Online Demo](https://img.shields.io/badge/在线体验-cop--quiz-f75gxhr5rba.qoder.zone-2563eb)](https://cop-quiz-f75gxhr5rba.qoder.zone)
-[![CI](https://github.com/HXH-CX/CopKnowledgeAide/actions/workflows/ci.yml/badge.svg)](https://github.com/HXH-CX/CopKnowledgeAide/actions/workflows/ci.yml)
+[![Online Demo](https://img.shields.io/badge/在线体验-cop--quiz--f75gxhr5rba.qoder.zone-2563eb)](https://cop-quiz-f75gxhr5rba.qoder.zone)
+[![CI](https://img.shields.io/github/actions/workflow/status/HXH-CX/CopKnowledgeAide/ci.yml)](https://github.com/HXH-CX/CopKnowledgeAide/actions/workflows/ci.yml)
 ![React 18](https://img.shields.io/badge/React-18-149eca)
 ![Vite 5](https://img.shields.io/badge/Vite-5-646cff)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
