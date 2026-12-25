@@ -28,6 +28,10 @@ export const LIMITS: Readonly<{
   likesPerDeviceDay: number;
   likesPerIpDay: number;
   reportsPerDeviceDay: number;
+  ipRequestsPerMinute: number;
+  ipRequestsPerHour: number;
+  ipWritesPerMinute: number;
+  ipWritesPerHour: number;
   reportHideThreshold: number;
   topPostsPerDay: number;
   curatedKeepDays: number;

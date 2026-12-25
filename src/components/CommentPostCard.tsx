@@ -170,7 +170,12 @@ export function CommentPostCard({
                 onClick={() => onImageClick(url)}
                 className="overflow-hidden rounded-btn border border-line bg-bg transition-shadow hover:shadow-card"
               >
-                <img src={url} alt={`${post.title} 配图 ${index + 1}`} className="h-32 w-full object-cover" />
+                <img
+                  src={url}
+                  alt={`${post.title} 配图 ${index + 1}`}
+                  crossOrigin="anonymous"
+                  className="h-32 w-full object-cover"
+                />
               </button>
             );
           })}

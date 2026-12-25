@@ -199,7 +199,7 @@
   - 内置**规则审核智能体**（服务端强制执行；前端用同一套规则做即时预检）：对标题 + 正文、回复先做规范化（NFKC、去零宽/控制字符、去空白与标点分隔、大小写归一），再按词库与正则检测：违法违规、色情低俗、暴恐自残、赌博诈骗、毒品违禁、广告引流、个人隐私（手机号 / 身份证 / 邮箱 / QQ / 微信 / 外链）、辱骂骚扰、灌水刷屏等。
   - 命中高风险或多项中风险直接拒绝发布，返回「未通过原因类别 + 修改建议」，不回显命中词；通过后保存审核摘要（分值/类别，不公开原文命中项）。
   - 图片防护：前端先将图片压缩转为 WebP（必要时 JPEG）并去除 EXIF；服务端再校验大小、真实格式（魔数）、像素尺寸（16–1600px）、PNG/JPEG/WebP 文件结构完整性、拒绝 EXIF/XMP/ICC/注释/动图与尾部附加数据、拒绝 SVG/GIF 与脚本特征；图片存于 Supabase 私有 bucket，只能通过 Edge Function 按帖子的可见性读取，响应强制 `X-Content-Type-Options: nosniff`、`Content-Security-Policy: sandbox`、`Content-Disposition: inline` 与受控 `Content-Type`。
-  - 传输与接口：前端只调用 Supabase Edge Function；CORS 仅允许本站来源（及本地开发来源），不使用 Cookie，写请求需带 `X-Device-Id` 与 JSON/图片类型；限制请求体大小、字段白名单与长度；统一安全错误码，不向前端泄露数据库/存储原始错误。
+  - 传输与接口：前端只调用 Supabase Edge Function；所有接口强制校验合法 `Origin` 白名单（缺失或非法直接 403），不使用 Cookie，写请求需带 `X-Device-Id` 与 JSON/图片类型；限制请求体大小、字段白名单与长度；除每日设备/IP 额度外，所有接口按 IP 做分钟/小时限流（通用 300 次/分、3000 次/小时；写入 60 次/分、600 次/小时）；站点提供 `robots.txt`（Disallow: /）并设置 `noindex, nofollow`，接口与图片响应带 `X-Robots-Tag: noindex, nofollow`；统一安全错误码，不向前端泄露数据库/存储原始错误。
   - 举报与管理员治理：每设备对同一帖子/回复可举报 1 次；同一目标累计 3 个不同设备举报后自动隐藏（不进入公开列表、不参与精选）。管理员在页面「管理模式」输入管理密钥（仅服务端 Supabase Secret `ADMIN_KEY`，常量时间比较），可查看隐藏内容并恢复/删除帖子或回复；普通用户看不到管理入口所需密钥。
   - 数据保留：评论、回复、点赞、举报、图片元数据存 Supabase Postgres（开启 RLS，普通角色无任何直接读写权限，仅 Edge Function 使用 service role）；过期/隐藏清理时同步删除关联记录与 Storage 对象。
 

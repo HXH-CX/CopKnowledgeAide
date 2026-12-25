@@ -96,6 +96,7 @@ describe('comments API：发帖、回复、点赞、举报与管理员', () => {
     const config = await call(app, '/config');
     expect(config.status).toBe(200);
     expect(config.data.adminEnabled).toBe(true);
+    expect(config.headers.get('x-robots-tag')).toBe('noindex, nofollow');
 
     const first = await post(app, DEV_A);
     expect(first.status).toBe(201);
@@ -168,7 +169,7 @@ describe('comments API：发帖、回复、点赞、举报与管理员', () => {
     expect(backend.state.comment_posts.some((row) => row.id === otherId)).toBe(false);
   });
 
-  it('未配置管理员密钥时管理接口返回 admin_not_configured；CORS 仅允许白名单来源', async () => {
+  it('未配置管理员密钥时管理接口返回 admin_not_configured；强制 Origin 且仅允许白名单来源', async () => {
     const { app } = setup({});
     const deniedConfig = await call(app, '/config');
     expect(deniedConfig.data.adminEnabled).toBe(false);
@@ -180,6 +181,10 @@ describe('comments API：发帖、回复、点赞、举报与管理员', () => {
     expect(blocked.status).toBe(403);
     expect(blocked.data.error).toBe('origin_not_allowed');
 
+    const missingOrigin = await call(app, '/feed', { origin: null, device: DEV_A });
+    expect(missingOrigin.status).toBe(403);
+    expect(missingOrigin.data.error).toBe('origin_not_allowed');
+
     const preflight = await call(app, '/posts', { method: 'OPTIONS', origin: ORIGIN });
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get('access-control-allow-origin')).toBe(ORIGIN);
@@ -188,6 +193,41 @@ describe('comments API：发帖、回复、点赞、举报与管理员', () => {
     const prefixed = await call(app, '/feed', { device: DEV_A, basePath: '/comments-api' });
     expect(prefixed.status).toBe(200);
     expect(prefixed.data.ok).toBe(true);
+  });
+
+  it('所有接口按 IP 分钟/小时限流，写入接口另有更严格限流', async () => {
+    const { app, setNow } = setup();
+    const ip = '203.0.113.77';
+    for (let i = 0; i < LIMITS.ipRequestsPerMinute; i += 1) {
+      const response = await call(app, '/config', { ip });
+      expect(response.status).toBe(200);
+    }
+    const limited = await call(app, '/config', { ip });
+    expect(limited.status).toBe(429);
+    expect(limited.data.error).toBe('rate_limited');
+    expect((await call(app, '/config', { ip: '203.0.113.78' })).status).toBe(200);
+
+    setNow('2026-12-25T04:01:10Z');
+    expect((await call(app, '/config', { ip })).status).toBe(200);
+
+    const writeIp = '203.0.113.88';
+    for (let i = 0; i < LIMITS.ipWritesPerMinute; i += 1) {
+      const response = await call(app, '/posts', {
+        method: 'POST',
+        ip: writeIp,
+        device: DEV_A,
+        body: { tag: 'other', title: 'x', body: 'x' },
+      });
+      expect(response.status).toBe(400);
+    }
+    const writeLimited = await call(app, '/posts', {
+      method: 'POST',
+      ip: writeIp,
+      device: DEV_A,
+      body: { tag: 'other', title: 'x', body: 'x' },
+    });
+    expect(writeLimited.status).toBe(429);
+    expect(writeLimited.data.error).toBe('rate_limited');
   });
 
   it('校验标题/正文/标签/回复长度、每日回复限频与请求体大小', async () => {
@@ -239,23 +279,25 @@ describe('comments API：图片上传与安全隔离', () => {
     const feed = await call(app, '/feed', { device: DEV_A });
     expect(feed.data.todayPosts[0]).toMatchObject({ id: posted.data.postId, images: [{ id: imageId, width: 32, height: 32 }] });
 
-    const image = await call(app, `/images/${imageId}`, { origin: null });
+    const image = await call(app, `/images/${imageId}`);
     expect(image.status).toBe(200);
     expect(image.headers.get('content-type')).toBe('image/png');
     expect(image.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(image.headers.get('x-robots-tag')).toBe('noindex, nofollow');
     expect(image.headers.get('content-security-policy')).toContain('sandbox');
     expect(Array.from(image.data as Uint8Array)).toEqual(Array.from(png));
+    expect((await call(app, `/images/${imageId}`, { origin: null })).status).toBe(403);
 
     const pending = await call(app, '/images', { method: 'POST', device: DEV_B, rawBody: fixture('sample.webp'), contentType: 'image/webp' });
     expect(pending.status).toBe(201);
     const pendingId = pending.data.image.id as string;
     expect((await call(app, `/images/${pendingId}`, { method: 'DELETE', device: DEV_A })).status).toBe(404);
-    expect((await call(app, `/images/${pendingId}`, { origin: null })).status).toBe(404);
+    expect((await call(app, `/images/${pendingId}`)).status).toBe(404);
     expect((await call(app, `/images/${pendingId}`, { method: 'DELETE', device: DEV_B })).status).toBe(200);
     expect(backend.objects.has(`comments/${pendingId}.webp`)).toBe(false);
 
     await call(app, `/admin/posts/${posted.data.postId}`, { method: 'DELETE', admin: 'test-admin-key' });
-    expect((await call(app, `/images/${imageId}`, { origin: null })).status).toBe(404);
+    expect((await call(app, `/images/${imageId}`)).status).toBe(404);
     expect(backend.objects.size).toBe(0);
   });
 

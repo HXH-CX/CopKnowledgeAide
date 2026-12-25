@@ -67,7 +67,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 - 只在系统边界做校验（题库加载、导入数据）；内部调用不写多余防御和 try/catch。
 - 不写解释"代码在做什么"的注释；仅保留必要的一句式说明（如非显然约束、口径定义）。UI 文案用中文。
 - 不添加 PRD 范围外的功能（评论以外的后端、账号、移动端适配、拍照搜题、主观题自动批改、真实 LLM、其他社交等）；P1 项只在 M3 工期允许时做。主观题仅保留「显示参考答案 + 手动错题/收藏」形态。
-- 匿名评论区（PRD F11）约定：免登录；每浏览器每天 1 条新帖（设备哈希 + 北京日期唯一约束，客户端 localStorage + 服务端 IP 限频，属软限制）；回复/点赞不占发帖额度但限频；北京时间 00:00 惰性清理，前一日按「赞 + 回复」Top3（同分先发）转精选保留 3 个自然日、最多同时 9 条，保留期可继续点赞/回复；标签限 bug/question/suggestion；一级回复；用户文本一律纯文本渲染，不解析 Markdown/HTML；图片限 PNG/JPEG/WebP、≤1MiB、≤2 张/帖，客户端压缩去 EXIF、服务端严格校验魔数/尺寸/结构/尾部数据，存私有 bucket 经 Function 代理输出；规则审核（服务端强制 + 前端预检）覆盖违法、色情、暴恐、赌博诈骗、毒品、广告隐私、辱骂、刷屏及零宽/分隔变体，拒绝时只返回类别与建议、不回显命中词；3 个不同设备举报自动隐藏；`ADMIN_KEY` 仅服务端 Secret，管理员可隐藏内容恢复/删除；不得放宽这些口径或绕过 RLS/CORS/限频。
+- 匿名评论区（PRD F11）约定：免登录；每浏览器每天 1 条新帖（设备哈希 + 北京日期唯一约束，客户端 localStorage + 服务端 IP 限频，属软限制）；回复/点赞不占发帖额度但限频；北京时间 00:00 惰性清理，前一日按「赞 + 回复」Top3（同分先发）转精选保留 3 个自然日、最多同时 9 条，保留期可继续点赞/回复；标签限 bug/question/suggestion；一级回复；用户文本一律纯文本渲染，不解析 Markdown/HTML；图片限 PNG/JPEG/WebP、≤1MiB、≤2 张/帖，客户端压缩去 EXIF、服务端严格校验魔数/尺寸/结构/尾部数据，存私有 bucket 经 Function 代理输出；规则审核（服务端强制 + 前端预检）覆盖违法、色情、暴恐、赌博诈骗、毒品、广告隐私、辱骂、刷屏及零宽/分隔变体，拒绝时只返回类别与建议、不回显命中词；3 个不同设备举报自动隐藏；`ADMIN_KEY` 仅服务端 Secret，管理员可隐藏内容恢复/删除；所有非 OPTIONS 接口强制合法 `Origin` 白名单，按 IP 限流（通用 300 次/分与 3000 次/小时、写入 60 次/分与 600 次/小时，过期记录由维护任务清理），站点 `robots.txt` + `noindex` 与接口 `X-Robots-Tag` 禁止爬虫收录；不得放宽这些口径或绕过 RLS/CORS/限频。
 - 评论区服务端错误只返回安全错误码，不记录/回传数据库或 Storage 原始错误、设备标识、IP、管理密钥或签名 URL；GET 不写业务状态，清理通过 `POST /maintenance` 与写操作前执行。
 
 ## 5. 题库与录题规范
@@ -218,3 +218,6 @@ dev/                                本地调试脚本（fake Supabase/Storage�
   - 提交号：`d3056af`。
   - 线上发布：Qoder Sites 更新现有站点（actionId `e68c4d61-6389-4a5f-af24-c25388734b64`，access_mode public），`https://cop-quiz-f75gxhr5rba.qoder.zone` 验证加载新构建与 `/comments` 页、导航 8 个入口、评论区加载线上 feed（200）且控制台无报错。至此 M4 验收 A14 完成（管理员真实密钥由用户自行在线上验证）。
   - 遗留问题：线上管理员模式仅验证了 `ADMIN_KEY` 生效与错误密钥 401，真实密钥恢复/删除流程待用户自行实测；`comments-api` 部署命令与 `service_role` 授权已写入 README 与迁移文件。
+- 已完成 **评论区请求/爬虫防护加固**：所有非 OPTIONS 接口强制合法 `Origin`（缺失或不在白名单返回 403 `origin_not_allowed`）；新增 `comment_rate_limits` 表与 `consume_comment_rate_limit` PL/pgSQL 原子计数函数（`service_role` 授权、匿名无权限），通用 IP 限流 300 次/分与 3000 次/小时、写入接口 60 次/分与 600 次/小时，过期记录由 `runMaintenance` 清理；图片请求改用 `crossOrigin="anonymous"` 携带 Origin；新增 `public/robots.txt`（Disallow: /）、`index.html` 的 `noindex, nofollow` meta 与 JSON/图片响应 `X-Robots-Tag: noindex, nofollow`；同步 README/tech-design/PRD 说明与测试（commentsApp 新增 Origin 缺失与限流测试）。
+  - 验证：`npm run verify` 全通过（validate 562 题 + audit + test 111/111（22 个测试文件）+ build，主 JS gzip 250.68 kB + CommentsPage chunk 17.39 kB）；本地 fake 后端 + 浏览器验证图片在强制 Origin 下加载正常；线上应用迁移并通过 `--use-api --no-verify-jwt` 部署函数，验证无 Origin/非法 Origin 403、合法 Origin 200 与 `x-robots-tag`、`robots.txt` 与线上 `meta robots`、限流表落入记录、带 `crossOrigin` 图片在新后端下正常加载；线上测试数据与 Storage 对象已清理；前端再次发布（actionId `8d6cff28-fd97-477e-b464-d089290d7a02`）。
+  - 遗留问题：限流配置（300/分、3000/小时、写入 60/分、600/小时）为平衡校园共享 IP 场景的初始值，后续可按实际流量调整；真实密钥管理员流程仍待用户线上确认。

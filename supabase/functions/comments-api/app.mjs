@@ -98,6 +98,17 @@ export function createApp({ db, storage, env = {}, now = () => new Date() }) {
     return result.count;
   }
 
+  async function consumeIpRateLimit(ipHash, bucket, limit, windowSeconds, nowDate) {
+    const result = await db.rpc('consume_comment_rate_limit', {
+      p_key: `${ipHash}:${bucket}:${windowSeconds}`,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+      p_now: nowDate.toISOString(),
+    });
+    if (result?.error) dbFail(result.error);
+    return result?.data === true;
+  }
+
   async function readBytes(request, maxBytes) {
     const declared = Number(request.headers.get('content-length') || 0);
     if (Number.isFinite(declared) && declared > maxBytes) fail('payload_too_large', 413);
@@ -203,9 +214,13 @@ export function createApp({ db, storage, env = {}, now = () => new Date() }) {
 
   async function runMaintenance(nowDate) {
     const today = beijingDayKey(nowDate);
+    const nowIso = nowDate.toISOString();
     let removedPendingImages = 0;
     let curatedPosts = 0;
     let removedPosts = 0;
+
+    const staleLimits = await db.from('comment_rate_limits').delete().lt('expires_at', nowIso);
+    if (staleLimits?.error) dbFail(staleLimits.error);
 
     const cutoffIso = new Date(nowDate.getTime() - LIMITS.pendingImageTtlMs).toISOString();
     const pending = unwrap(await db.from('comment_images').select('id,object_path').eq('status', 'pending').lt('created_at', cutoffIso).limit(200)) || [];
@@ -384,6 +399,7 @@ export function createApp({ db, storage, env = {}, now = () => new Date() }) {
       ...cors,
       'cache-control': 'private, max-age=60',
       'x-content-type-options': 'nosniff',
+      'x-robots-tag': 'noindex, nofollow',
       'content-security-policy': "default-src 'none'; sandbox",
       'cross-origin-resource-policy': 'cross-origin',
     };
@@ -396,22 +412,20 @@ export function createApp({ db, storage, env = {}, now = () => new Date() }) {
     const requestId = crypto.randomUUID();
     const origin = request.headers.get('origin');
     const allowed = allowedOrigins(env);
-    const baseHeaders = { 'cache-control': 'no-store' };
-    if (origin && !allowed.has(origin)) {
+    const baseHeaders = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
+    if (!origin || !allowed.has(origin)) {
       return new Response(JSON.stringify({ ok: false, error: 'origin_not_allowed', requestId }), {
         status: 403,
-        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', vary: 'Origin' },
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', vary: 'Origin' },
       });
     }
-    const cors = origin
-      ? {
-          'access-control-allow-origin': origin,
-          vary: 'Origin',
-          'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
-          'access-control-allow-headers': 'Content-Type, apikey, authorization, x-client-info, x-supabase-api-version, x-device-id, x-admin-key',
-          'access-control-max-age': '600',
-        }
-      : {};
+    const cors = {
+      'access-control-allow-origin': origin,
+      vary: 'Origin',
+      'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+      'access-control-allow-headers': 'Content-Type, apikey, authorization, x-client-info, x-supabase-api-version, x-device-id, x-admin-key',
+      'access-control-max-age': '600',
+    };
 
     const json = (data, status = 200, extraHeaders = {}) =>
       new Response(JSON.stringify(data), {
@@ -427,6 +441,14 @@ export function createApp({ db, storage, env = {}, now = () => new Date() }) {
       const url = new URL(request.url);
       const path = normalizePath(url.pathname);
       const ipHash = await sha256Hex(`ip:${clientIp(request)}`);
+      const withinMinute = await consumeIpRateLimit(ipHash, 'all', LIMITS.ipRequestsPerMinute, 60, nowDate);
+      const withinHour = await consumeIpRateLimit(ipHash, 'all', LIMITS.ipRequestsPerHour, 3600, nowDate);
+      if (!withinMinute || !withinHour) fail('rate_limited', 429);
+      if (request.method === 'POST' || request.method === 'DELETE') {
+        const writeMinute = await consumeIpRateLimit(ipHash, 'write', LIMITS.ipWritesPerMinute, 60, nowDate);
+        const writeHour = await consumeIpRateLimit(ipHash, 'write', LIMITS.ipWritesPerHour, 3600, nowDate);
+        if (!writeMinute || !writeHour) fail('rate_limited', 429);
+      }
 
       if (path === '/config' && request.method === 'GET') {
         return json({ ok: true, adminEnabled: Boolean(env.ADMIN_KEY), limits: publicLimits(), tags: POST_TAGS });

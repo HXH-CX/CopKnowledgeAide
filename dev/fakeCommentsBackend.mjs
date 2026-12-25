@@ -51,6 +51,7 @@ export function createFakeBackend() {
     comment_likes: [],
     comment_reports: [],
     comment_images: [],
+    comment_rate_limits: [],
   };
   const objects = new Map();
 
@@ -165,7 +166,27 @@ export function createFakeBackend() {
     return builder;
   }
 
-  const db = { from };
+  async function rpc(name, params = {}) {
+    if (name !== 'consume_comment_rate_limit') return { data: null, error: makeError('unsupported') };
+    const key = String(params.p_key);
+    const limit = Number(params.p_limit);
+    const nowMs = Date.parse(String(params.p_now));
+    if (!key || !Number.isFinite(limit) || !Number.isFinite(nowMs)) return { data: null, error: makeError('invalid_rpc') };
+    const windowEnd = new Date(nowMs + Number(params.p_window_seconds) * 1000).toISOString();
+    let row = state.comment_rate_limits.find((item) => item.key === key);
+    if (!row) {
+      row = { key, hit_count: 1, expires_at: windowEnd };
+      state.comment_rate_limits.push(row);
+    } else if (Date.parse(String(row.expires_at)) <= nowMs) {
+      row.hit_count = 1;
+      row.expires_at = windowEnd;
+    } else {
+      row.hit_count = Number(row.hit_count) + 1;
+    }
+    return { data: Number(row.hit_count) <= limit, error: null };
+  }
+
+  const db = { from, rpc };
 
   const storage = {
     async upload(objectPath, bytes, contentType) {

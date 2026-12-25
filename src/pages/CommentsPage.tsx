@@ -447,6 +447,7 @@ export default function CommentsPage() {
           <img
             src={lightboxUrl}
             alt="帖子配图预览"
+            crossOrigin="anonymous"
             className="max-h-[85vh] max-w-[88vw] rounded-card border border-white/20 object-contain shadow-card"
             onClick={(event) => event.stopPropagation()}
           />
