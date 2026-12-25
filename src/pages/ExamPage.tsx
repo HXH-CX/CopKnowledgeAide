@@ -64,8 +64,8 @@ export function ExamPage() {
 
   return (
     <div className="mx-auto max-w-[1100px]">
-      <div className="mb-4 flex items-end justify-between gap-6">
-        <div>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+        <div className="min-w-0">
           <Link to="/exam" className="inline-flex items-center gap-1 text-sm text-ink-secondary hover:text-primary">
             <ArrowLeft size={16} />
             模拟考试
@@ -77,7 +77,7 @@ export function ExamPage() {
         </div>
         <div
           className={cn(
-            'flex items-center gap-2.5 rounded-card px-5 py-2.5',
+            'flex items-center gap-2.5 self-start rounded-card px-4 py-2 sm:self-auto sm:px-5 sm:py-2.5',
             urgent ? 'bg-danger-soft text-danger' : 'bg-primary-soft text-primary',
           )}
         >
@@ -89,9 +89,9 @@ export function ExamPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_264px] items-start gap-5">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_264px] lg:gap-5">
         <div>
-          <article className="rounded-card border border-line bg-surface p-6 shadow-card">
+          <article className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <Badge tone="primary">{TYPE_LABELS[currentQuestion.type]}</Badge>
               <Badge>{DIFFICULTY_LABELS[currentQuestion.difficulty]}</Badge>
@@ -124,24 +124,24 @@ export function ExamPage() {
             />
           </article>
 
-          <div className="mt-4 flex items-center justify-between">
+          <div className="mt-4 flex items-center justify-between gap-2 sm:gap-4">
             <button
               type="button"
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
               disabled={index === 0}
-              className={SECONDARY_BTN}
+              className={cn(SECONDARY_BTN, 'flex-1 px-3 sm:flex-none sm:px-4')}
             >
               <ChevronLeft size={16} />
               上一题
             </button>
-            <span className="text-sm text-ink-secondary">
+            <span className="shrink-0 text-sm text-ink-secondary">
               第 <span className="font-semibold text-primary">{index + 1}</span> / {total} 题
             </span>
             <button
               type="button"
               onClick={() => setIndex((i) => Math.min(total - 1, i + 1))}
               disabled={index === total - 1}
-              className={SECONDARY_BTN}
+              className={cn(SECONDARY_BTN, 'flex-1 px-3 sm:flex-none sm:px-4')}
             >
               下一题
               <ChevronRight size={16} />
@@ -149,14 +149,14 @@ export function ExamPage() {
           </div>
         </div>
 
-        <aside className="sticky top-[84px] rounded-card border border-line bg-surface p-5 shadow-card">
+        <aside className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5 lg:sticky lg:top-[84px]">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">答题卡</h2>
             <span className="text-xs text-ink-secondary">
               已答 {answeredCount} / {total}
             </span>
           </div>
-          <div className="mt-3 grid grid-cols-5 gap-2">
+          <div className="mt-3 grid grid-cols-5 gap-1.5 sm:gap-2">
             {exam.questionIds.map((questionId, i) => {
               const answered = exam.answers[questionId] !== undefined;
               const isCurrent = i === index;
@@ -169,7 +169,7 @@ export function ExamPage() {
                   aria-current={isCurrent ? 'step' : undefined}
                   onClick={() => setIndex(i)}
                   className={cn(
-                    'relative flex h-9 items-center justify-center rounded-btn border text-sm font-medium transition-colors',
+                    'relative flex h-10 items-center justify-center rounded-btn border text-sm font-medium transition-colors sm:h-9',
                     answered
                       ? 'border-primary bg-primary-soft text-primary'
                       : 'border-line bg-surface text-ink-secondary hover:border-primary hover:text-primary',
@@ -205,7 +205,7 @@ export function ExamPage() {
           <button
             type="button"
             onClick={() => setConfirmOpen(true)}
-            className="mt-5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-btn bg-primary text-sm font-medium text-white transition-opacity hover:opacity-90"
+            className="mt-5 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-btn bg-primary text-sm font-medium text-white transition-opacity hover:opacity-90 sm:h-10"
           >
             <Send size={15} />
             交卷

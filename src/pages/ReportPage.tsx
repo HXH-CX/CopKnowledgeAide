@@ -127,7 +127,7 @@ export function ReportPage() {
   return (
     <div className="mx-auto max-w-[1040px]">
       <div>
-        <h1 className="text-2xl font-semibold">学习报告</h1>
+        <h1 className="text-xl font-semibold sm:text-2xl">学习报告</h1>
         <p className="mt-1 text-sm text-ink-secondary">
           基于本机全部作答记录（章节练习、模拟考试、错题重练、收藏重练）实时统计；正确率、近 7 天趋势、题型正确率、知识点 Top 与薄弱章节仅统计自动判分题（单选 / 多选 / 判断），填空题与简答 / 计算题单列核对进度。
         </p>
@@ -161,7 +161,7 @@ export function ReportPage() {
       {report.overview.attempts === 0 &&
       report.overview.subjectiveViewedTotal === 0 &&
       report.overview.fillSubmittedTotal === 0 ? (
-        <div className="mt-6 rounded-card border border-line bg-surface p-10 text-center shadow-card">
+        <div className="mt-6 rounded-card border border-line bg-surface p-6 text-center shadow-card sm:p-10">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
             <BarChart3 size={24} />
           </div>
@@ -175,7 +175,7 @@ export function ReportPage() {
         </div>
       ) : (
         <>
-          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+          <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold">填空题对照进度</h2>
@@ -183,7 +183,7 @@ export function ReportPage() {
                   填空题不自动判分：提交后列出你的答案与内置答案，计入进度，不计正确率、知识点 Top 与薄弱判定。
                 </p>
               </div>
-              <div className="text-right">
+              <div className="sm:text-right">
                 <div className="text-2xl font-semibold text-primary">
                   {report.overview.fillSubmittedTotal}
                   <span className="text-sm font-normal text-ink-secondary"> / {report.overview.fillTotal}</span>
@@ -205,7 +205,7 @@ export function ReportPage() {
             </div>
           </section>
 
-          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+          <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold">主观题看答案进度</h2>
@@ -213,7 +213,7 @@ export function ReportPage() {
                   简答 / 计算题不自动判分：首次点击「显示答案」计入进度，不计正确率、知识点 Top 与薄弱判定。
                 </p>
               </div>
-              <div className="text-right">
+              <div className="sm:text-right">
                 <div className="text-2xl font-semibold text-primary">
                   {report.overview.subjectiveViewedTotal}
                   <span className="text-sm font-normal text-ink-secondary"> / {report.overview.subjectiveTotal}</span>
@@ -235,7 +235,7 @@ export function ReportPage() {
             </div>
           </section>
 
-          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+          <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold">近 7 天答题趋势</h2>
@@ -249,7 +249,7 @@ export function ReportPage() {
                 <span className="font-medium text-primary">{formatPercent(weekAccuracy)}</span>
               </div>
             </div>
-            <div className="mt-5 flex items-end gap-3">
+            <div className="mt-5 flex items-end gap-1 sm:gap-3">
               {report.daily.map((day) => (
                 <div key={day.date} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
                   <span className="h-4 text-xs font-medium tabular-nums text-ink-secondary">
@@ -257,7 +257,7 @@ export function ReportPage() {
                   </span>
                   <div className="flex h-28 w-full items-end justify-center">
                     <div
-                      className={cn('w-9 rounded-t-btn transition-all', day.attempts > 0 ? 'bg-primary' : 'bg-line')}
+                      className={cn('w-6 rounded-t-btn transition-all sm:w-9', day.attempts > 0 ? 'bg-primary' : 'bg-line')}
                       style={{
                         height: day.attempts > 0 ? `${Math.max(Math.round((day.attempts / maxDailyAttempts) * 100), 8)}%` : '2px',
                       }}
@@ -280,12 +280,12 @@ export function ReportPage() {
             )}
           </section>
 
-          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+          <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
             <h2 className="text-base font-semibold">按题型正确率</h2>
             <p className="mt-1 text-sm text-ink-secondary">
               按题型汇总全部作答记录中的自动判分题；正确率 = 答对次数 ÷ 总作答次数，填空题与简答 / 计算题不计入。
             </p>
-            <div className="mt-4 grid grid-cols-3 gap-4">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
               {report.types.map((row) => (
                 <div key={row.type} className="rounded-card border border-line bg-bg p-4">
                   <div className="flex items-center justify-between gap-2">
@@ -319,7 +319,7 @@ export function ReportPage() {
               </p>
             </div>
             {report.weak.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                 {report.weak.map((stat) => {
                   const chapter = getChapterById(stat.chapterId);
                   if (!chapter) return null;
@@ -336,7 +336,7 @@ export function ReportPage() {
                           </div>
                           <h3 className="mt-1.5 text-base font-semibold">{chapter.title}</h3>
                         </div>
-                        <div className="text-right">
+                        <div className="sm:text-right">
                           <div className="text-2xl font-semibold text-warning">
                             {formatPercent(stat.accuracy)}
                           </div>
@@ -368,12 +368,13 @@ export function ReportPage() {
             )}
           </section>
 
-          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+          <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
             <h2 className="text-base font-semibold">章节维度</h2>
             <p className="mt-1 text-sm text-ink-secondary">
               正确率 = 答对次数 ÷ 总作答次数（仅单选 / 多选 / 判断）；进度 = 已做过的不同题目数 ÷ 章节总题数（含填空提交与主观题看答案）。
             </p>
-            <table className="mt-4 w-full text-sm">
+            <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-secondary">
                   <th className="py-2 font-medium">章节</th>
@@ -445,15 +446,17 @@ export function ReportPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </section>
 
-          <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+          <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
             <h2 className="text-base font-semibold">知识点错误 Top</h2>
             <p className="mt-1 text-sm text-ink-secondary">
               按知识点标签聚合自动判分题作答；仅纳入作答次数 ≥ 3 的知识点，按错误次数降序展示前 10 个。
             </p>
             {report.topics.length > 0 ? (
-              <table className="mt-4 w-full text-sm">
+              <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[600px] text-sm">
                 <thead>
                   <tr className="border-b border-line text-left text-xs text-ink-secondary">
                     <th className="w-14 py-2 font-medium">排名</th>
@@ -491,6 +494,7 @@ export function ReportPage() {
                   })}
                 </tbody>
               </table>
+              </div>
             ) : (
               <p className="mt-4 rounded-btn bg-bg px-4 py-3 text-sm text-ink-secondary">
                 暂无满足条件（作答次数 ≥ 3）的知识点，多练几题后再来看看。
@@ -500,7 +504,7 @@ export function ReportPage() {
         </>
       )}
 
-      <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+      <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -511,12 +515,12 @@ export function ReportPage() {
               全部学习数据仅保存在本机浏览器中。可导出 JSON 备份用于换浏览器迁移，或清空后重新开始。
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={handleExport} disabled={!hasAnyData} className={SECONDARY_BTN}>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <button type="button" onClick={handleExport} disabled={!hasAnyData} className={cn(SECONDARY_BTN, 'w-full sm:w-auto')}>
               <Download size={15} />
               导出备份
             </button>
-            <button type="button" onClick={() => fileInputRef.current?.click()} className={SECONDARY_BTN}>
+            <button type="button" onClick={() => fileInputRef.current?.click()} className={cn(SECONDARY_BTN, 'w-full sm:w-auto')}>
               <Upload size={15} />
               导入备份
             </button>
@@ -524,7 +528,7 @@ export function ReportPage() {
               type="button"
               onClick={() => setConfirmClear(true)}
               disabled={!hasAnyData}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-btn border border-danger bg-surface px-4 text-sm font-medium text-danger transition-colors hover:bg-danger hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-btn border border-danger bg-surface px-4 text-sm font-medium text-danger transition-colors hover:bg-danger hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               <Trash2 size={15} />
               清空全部学习数据

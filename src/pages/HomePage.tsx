@@ -44,17 +44,17 @@ export function HomePage() {
 
   return (
     <div>
-      <section className="rounded-card border border-line bg-surface p-8 shadow-card">
-        <div className="flex items-center justify-between gap-8">
-          <div>
+      <section className="rounded-card border border-line bg-surface p-5 shadow-card sm:p-8">
+        <div className="flex items-center justify-between gap-5 sm:gap-8">
+          <div className="min-w-0">
             <span className="inline-flex rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary">
               计算机组成原理 · 第六版（白中英、戴志涛）第 1–8 章
             </span>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight">期末刷题，一章一章过</h1>
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">期末刷题，一章一章过</h1>
             <p className="mt-2 max-w-[560px] text-[15px] leading-relaxed text-ink-secondary">
               按章节练习高频考点或组卷模拟考试，单选 / 多选 / 判断即时判分并展示关键步骤与易错点，填空题提交后对照内置答案，简答 / 计算题可自行作答后核对参考答案。错题、收藏与学习记录自动保存在本机浏览器中，无需登录。
             </p>
-            <div className="mt-6 flex items-center gap-4">
+            <div className="mt-6 flex flex-wrap items-center gap-3 sm:gap-4">
               <Link
                 to="/practice"
                 className="inline-flex h-11 items-center gap-2 rounded-btn bg-primary px-6 text-sm font-medium text-white transition-opacity hover:opacity-90"
@@ -65,14 +65,14 @@ export function HomePage() {
               <span className="text-xs text-ink-secondary">当前题库共 {QUESTIONS.length} 道题</span>
             </div>
           </div>
-          <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+          <div className="hidden h-32 w-32 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary sm:flex">
             <BookOpenCheck size={56} />
           </div>
         </div>
       </section>
 
-      <section className="mt-6 rounded-card border border-line bg-primary-soft p-5 shadow-card">
-        <div className="flex items-center justify-between gap-6">
+      <section className="mt-6 rounded-card border border-line bg-primary-soft p-4 shadow-card sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div className="flex min-w-0 items-center gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-btn bg-primary text-white">
               {activeExam ? <Clock size={22} /> : <BookOpenCheck size={22} />}
@@ -126,7 +126,7 @@ export function HomePage() {
           {activeExam ? (
             <Link
               to={`/exam/${activeExam.id}`}
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+              className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 sm:w-auto"
             >
               继续考试
               <ArrowRight size={15} />
@@ -134,7 +134,7 @@ export function HomePage() {
           ) : activePractice && activePracticeChapter ? (
             <Link
               to={`/practice/${activePracticeChapter.id}`}
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+              className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 sm:w-auto"
             >
               {activePractice.phase === 'summary' ? '查看小结' : '继续练习'}
               <ArrowRight size={15} />
@@ -142,7 +142,7 @@ export function HomePage() {
           ) : recent && recentChapter ? (
             <Link
               to={`/practice/${recentChapter.id}`}
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+              className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 sm:w-auto"
             >
               继续练习
               <ArrowRight size={15} />
@@ -150,7 +150,7 @@ export function HomePage() {
           ) : (
             <Link
               to="/practice"
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+              className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 sm:w-auto"
             >
               去选择章节
               <ArrowRight size={15} />
@@ -160,7 +160,7 @@ export function HomePage() {
       </section>
 
       <section>
-        <div className="mb-3 mt-8 flex items-end justify-between">
+        <div className="mb-3 mt-8 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <div>
             <h2 className="text-lg font-semibold">学习概览</h2>
             <p className="mt-1 text-sm text-ink-secondary">
@@ -168,10 +168,10 @@ export function HomePage() {
             </p>
           </div>
         </div>
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <Link
             to="/practice"
-            className="rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+            className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5 transition-colors hover:border-primary"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm text-ink-secondary">已做题数</span>
@@ -187,7 +187,7 @@ export function HomePage() {
               {stats.subjectiveTotal > 0 ? ` · 大题看答案 ${stats.subjectiveViewedTotal} 题` : ''}
             </div>
           </Link>
-          <div className="rounded-card border border-line bg-surface p-5 shadow-card">
+          <div className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
             <div className="flex items-center justify-between">
               <span className="text-sm text-ink-secondary">自动判分正确率</span>
               <Target size={18} className="text-primary" />
@@ -199,7 +199,7 @@ export function HomePage() {
           </div>
           <Link
             to="/mistakes"
-            className="rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+            className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5 transition-colors hover:border-primary"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm text-ink-secondary">错题数</span>
@@ -210,7 +210,7 @@ export function HomePage() {
           </Link>
           <Link
             to="/favorites"
-            className="rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+            className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5 transition-colors hover:border-primary"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm text-ink-secondary">收藏数</span>
@@ -223,7 +223,7 @@ export function HomePage() {
       </section>
 
       <section className="mt-8">
-        <div className="mb-4 flex items-end justify-between">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <div>
             <h2 className="text-lg font-semibold">薄弱章节</h2>
             <p className="mt-1 text-sm text-ink-secondary">
@@ -237,12 +237,12 @@ export function HomePage() {
           </Link>
         </div>
         {weak.length > 0 ? (
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {weak.map((stat) => {
               const chapter = getChapterById(stat.chapterId);
               if (!chapter) return null;
               return (
-                <div key={stat.chapterId} className="rounded-card border border-line bg-surface p-5 shadow-card">
+                <div key={stat.chapterId} className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-primary">{chapter.label}</span>
                     <Badge tone="warning">薄弱</Badge>
@@ -274,7 +274,7 @@ export function HomePage() {
       </section>
 
       <section className="mt-8">
-        <div className="mb-4 flex items-end justify-between">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <div>
             <h2 className="text-lg font-semibold">章节速览</h2>
             <p className="mt-1 text-sm text-ink-secondary">共 8 章，点击卡片直接进入对应章节的练习设置。</p>
@@ -284,14 +284,14 @@ export function HomePage() {
             <ArrowRight size={15} />
           </Link>
         </div>
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {CHAPTERS.map((chapter) => {
             const count = getQuestionsByChapter(chapter.id).length;
             return (
               <Link
                 key={chapter.id}
                 to={`/practice/${chapter.id}`}
-                className="group rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+                className="group rounded-card border border-line bg-surface p-4 shadow-card sm:p-5 transition-colors hover:border-primary"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-primary">{chapter.label}</span>

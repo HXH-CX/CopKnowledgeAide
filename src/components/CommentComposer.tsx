@@ -123,7 +123,7 @@ export function CommentComposer({ limits, quota, tags, onPosted }: CommentCompos
 
   if (!quota.canPostToday) {
     return (
-      <section className="rounded-card border border-line bg-surface p-5 shadow-card">
+      <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
             <CheckCircle2 size={18} />
@@ -140,8 +140,8 @@ export function CommentComposer({ limits, quota, tags, onPosted }: CommentCompos
   }
 
   return (
-    <section className="rounded-card border border-line bg-surface p-5 shadow-card">
-      <div className="flex items-center justify-between gap-3">
+    <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold text-ink">发布新帖</h2>
           <p className="mt-0.5 text-xs text-ink-secondary">匿名发布，无需登录；每个浏览器每天 1 条新帖。</p>
@@ -160,7 +160,7 @@ export function CommentComposer({ limits, quota, tags, onPosted }: CommentCompos
               aria-pressed={tag === item.value}
               onClick={() => setTag(item.value)}
               className={cn(
-                'rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                'rounded-full border px-3.5 py-2 text-xs font-medium transition-colors sm:py-1.5',
                 tag === item.value
                   ? 'border-primary bg-primary text-white'
                   : 'border-line bg-bg text-ink-secondary hover:border-primary hover:text-primary',
@@ -217,7 +217,7 @@ export function CommentComposer({ limits, quota, tags, onPosted }: CommentCompos
             <label
               htmlFor="comment-image-input"
               className={cn(
-                'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-btn border border-line bg-surface px-3.5 text-xs font-medium text-ink transition-colors hover:border-primary hover:text-primary',
+                'inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-btn border border-line bg-surface px-3.5 text-xs font-medium text-ink transition-colors hover:border-primary hover:text-primary sm:h-9',
                 (submitting || picking || images.length >= limits.imagesPerPost) && 'pointer-events-none opacity-40',
               )}
             >
@@ -239,7 +239,7 @@ export function CommentComposer({ limits, quota, tags, onPosted }: CommentCompos
           </div>
           {imageError ? <p className="mt-2 text-xs text-danger">{imageError}</p> : null}
           {images.length ? (
-            <div className="mt-3 grid max-w-[420px] grid-cols-2 gap-3">
+            <div className="mt-3 grid max-w-full grid-cols-2 gap-2.5 sm:max-w-[420px] sm:gap-3">
               {images.map((image, index) => (
                 <div key={`${image.previewUrl}-${index}`} className="relative overflow-hidden rounded-btn border border-line bg-bg">
                   <img src={image.previewUrl} alt={`待上传图片 ${index + 1}`} className="h-28 w-full object-cover" />

@@ -47,31 +47,31 @@ export function AboutPage() {
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <section className="rounded-card border border-line bg-surface p-8 shadow-card">
-        <div className="flex items-start justify-between gap-8">
+      <section className="rounded-card border border-line bg-surface p-5 shadow-card sm:p-8">
+        <div className="flex items-start justify-between gap-4 sm:gap-8">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary">
               <Info size={13} />
               关于本站
             </span>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight">关于计组刷题助手</h1>
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">关于计组刷题助手</h1>
             <p className="mt-2 max-w-[600px] text-[15px] leading-relaxed text-ink-secondary">
               把期末复习拆成一道道可以搞定的小题。
             </p>
             <div className="mt-5 flex flex-wrap gap-2 text-xs text-ink-secondary">
               <span className="rounded-full border border-line bg-bg px-3 py-1">计算机组成原理 · 第六版</span>
               <span className="rounded-full border border-line bg-bg px-3 py-1">纯前端静态 SPA</span>
-              <span className="rounded-full border border-line bg-bg px-3 py-1">桌面端学习工具</span>
+              <span className="rounded-full border border-line bg-bg px-3 py-1">桌面 / 手机自适应</span>
             </div>
           </div>
-          <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+          <div className="hidden h-28 w-28 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary sm:flex">
             <GraduationCap size={52} />
           </div>
         </div>
 
-        <div className="mt-7 grid grid-cols-4 gap-4 border-t border-line pt-6">
+        <div className="mt-7 grid grid-cols-2 gap-3 border-t border-line pt-6 sm:grid-cols-4 sm:gap-4">
           {stats.map((item) => (
-            <div key={item.label} className="rounded-card bg-bg px-4 py-3.5">
+            <div key={item.label} className="rounded-card bg-bg px-3 py-3 sm:px-4 sm:py-3.5">
               <div className="text-xl font-semibold text-primary">{item.value}</div>
               <div className="mt-1 text-xs leading-5 text-ink-secondary">{item.label}</div>
             </div>
@@ -79,7 +79,7 @@ export function AboutPage() {
         </div>
       </section>
 
-      <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+      <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <BookOpen size={18} className="text-primary" />
           为什么做这个站
@@ -91,7 +91,7 @@ export function AboutPage() {
         </div>
       </section>
 
-      <div className="mt-6 grid grid-cols-2 gap-4">
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
         <CreditSection icon={<Users size={18} className="text-primary" />} title="创作者" items={CREATORS} />
         <CreditSection
           icon={<HeartHandshake size={18} className="text-primary" />}
@@ -109,7 +109,7 @@ export function AboutPage() {
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">几句来自计组知识点的土味鼓励，学累了就抬头看一眼。</p>
         </div>
-        <div className="mb-4 flex items-center justify-between gap-4 rounded-card border border-line bg-primary-soft px-5 py-4">
+        <div className="mb-4 flex flex-col gap-3 rounded-card border border-line bg-primary-soft px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5">
           <div className="flex min-w-0 items-start gap-3">
             <Dices size={19} className="mt-0.5 shrink-0 text-primary" />
             <div className="min-w-0">
@@ -120,13 +120,13 @@ export function AboutPage() {
           <button
             type="button"
             onClick={() => setCheerIndex((index) => (index + 1) % CHEER_LINES.length)}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-btn border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-primary hover:text-primary"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-btn border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-primary hover:text-primary sm:h-9 sm:self-auto"
           >
             <RefreshCw size={14} />
             换一句
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           {MOTIVATIONAL_QUOTES.map((quote) => (
             <article key={quote.text} className="rounded-card border border-line bg-surface p-5 shadow-card">
               <Quote size={18} className="text-primary opacity-50" />
@@ -147,7 +147,7 @@ export function AboutPage() {
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">纯属虚构；如有雷同，一定是知识点太难记了。</p>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           {FUNNY_STORIES.map((story) => (
             <article key={story.title} className="flex flex-col rounded-card border border-line bg-surface p-5 shadow-card">
               <h3 className="text-[15px] font-semibold text-ink">{story.title}</h3>
@@ -168,7 +168,7 @@ export function AboutPage() {
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">一些看起来像彩蛋、考试却可能真的用得到的知识点。</p>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           {FUN_FACTS.map((fact) => (
             <article key={fact.text} className="flex items-start gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
               <span className="mt-0.5 shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-medium text-primary">
@@ -188,7 +188,7 @@ export function AboutPage() {
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">考场上要写正经定义，生活里不妨偶尔用大白话记一记。</p>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           {GLOSSARY_JOKES.map((item) => (
             <article key={item.term} className="rounded-card border border-line bg-surface p-5 shadow-card">
               <div className="flex items-center gap-2">
@@ -204,7 +204,7 @@ export function AboutPage() {
 
       <PersonaQuiz />
 
-      <section className="mt-7 rounded-card border border-line bg-surface p-6 shadow-card">
+      <section className="mt-7 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold">
@@ -215,7 +215,7 @@ export function AboutPage() {
           </div>
           <Database size={20} className="shrink-0 text-primary" />
         </div>
-        <dl className="mt-5 grid grid-cols-3 gap-4">
+        <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
           {TECH_HIGHLIGHTS.map((item) => (
             <div key={item.label} className="rounded-card bg-bg p-4">
               <dt className="text-xs text-ink-secondary">{item.label}</dt>
@@ -235,7 +235,7 @@ export function AboutPage() {
           <Link to="/report" className={SECONDARY_BTN}>
             查看学习报告
           </Link>
-          <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-ink-secondary">
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink-secondary sm:ml-auto">
             <Sparkles size={14} className="text-primary" />
             版本持续更新中
           </span>
@@ -263,7 +263,7 @@ function PersonaQuiz() {
   };
 
   return (
-    <section className="mt-7 rounded-card border border-line bg-surface p-6 shadow-card">
+    <section className="mt-7 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
       <div className="mb-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Brain size={20} className="text-primary" />
@@ -277,7 +277,7 @@ function PersonaQuiz() {
             <p className="text-sm font-medium text-ink">
               {questionIndex + 1}. {item.question}
             </p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {item.options.map((option) => {
                 const selected = answers[questionIndex] === option.persona;
                 return (
@@ -311,7 +311,7 @@ function PersonaQuiz() {
         </div>
       )}
 
-      <div className="mt-4 flex items-center justify-between gap-4">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <span className="text-xs text-ink-secondary">
           {complete ? '测完啦，换个心情也可以再测一次。' : `已完成 ${answers.filter((answer) => answer !== null).length} / ${PERSONA_QUESTIONS.length} 题`}
         </span>
@@ -350,7 +350,7 @@ interface CreditSectionProps {
 
 function CreditSection({ icon, title, subtitle, items }: CreditSectionProps) {
   return (
-    <section className="rounded-card border border-line bg-surface p-6 shadow-card">
+    <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
       <h2 className="flex items-center gap-2 text-base font-semibold">
         {icon}
         {title}

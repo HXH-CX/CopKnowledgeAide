@@ -81,8 +81,8 @@ export function QuestionSearchPage() {
         返回章节练习
       </Link>
 
-      <div className="mt-3 rounded-card border border-line bg-surface p-6 shadow-card">
-        <h1 className="text-2xl font-semibold">题库搜索</h1>
+      <div className="mt-3 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
+        <h1 className="text-xl font-semibold sm:text-2xl">题库搜索</h1>
         <p className="mt-1 text-sm text-ink-secondary">
           在全库 {QUESTIONS.length} 题中按关键词或知识点查找题目；关键词匹配题干、选项、知识点与题号，多个关键词用空格分隔按「同时包含」匹配。
         </p>
@@ -108,7 +108,7 @@ export function QuestionSearchPage() {
               id="question-search-topic"
               value={topicKey}
               onChange={(event) => setTopicKey(event.target.value)}
-              className="h-10 max-w-[420px] rounded-btn border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors focus:border-primary"
+              className="h-10 w-full min-w-0 rounded-btn border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors focus:border-primary sm:w-auto sm:max-w-[420px]"
             >
               <option value="">全部知识点</option>
               {topicGroups.map(({ chapter, topics: list }) => (
@@ -146,7 +146,7 @@ export function QuestionSearchPage() {
       </div>
 
       {!hasQuery ? (
-        <div className="mt-6 rounded-card border border-line bg-surface p-10 text-center shadow-card">
+        <div className="mt-6 rounded-card border border-line bg-surface p-6 text-center shadow-card sm:p-10">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
             <Search size={24} />
           </div>
@@ -156,7 +156,7 @@ export function QuestionSearchPage() {
           </p>
         </div>
       ) : results.length === 0 ? (
-        <div className="mt-6 rounded-card border border-line bg-surface p-10 text-center shadow-card">
+        <div className="mt-6 rounded-card border border-line bg-surface p-6 text-center shadow-card sm:p-10">
           <h2 className="text-lg font-semibold">没有找到匹配的题目</h2>
           <p className="mt-2 text-sm text-ink-secondary">试试更换关键词、减少关键词数量，或清空知识点筛选后重新搜索。</p>
           <button
@@ -169,7 +169,7 @@ export function QuestionSearchPage() {
         </div>
       ) : (
         <div className="mt-6">
-          <div className="mb-3 flex items-center justify-between text-sm text-ink-secondary">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-ink-secondary">
             <span>
               共命中 <span className="font-semibold text-primary">{results.length}</span> 题
             </span>
@@ -184,7 +184,7 @@ export function QuestionSearchPage() {
                 <Link
                   key={question.id}
                   to={`/practice/item/${question.id}${backQuery}`}
-                  className="block rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+                  className="block rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-primary sm:p-5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="primary">{TYPE_LABELS[question.type]}</Badge>

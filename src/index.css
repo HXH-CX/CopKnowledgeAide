@@ -21,9 +21,11 @@
 @layer base {
   body {
     @apply bg-bg font-sans text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
   html {
     scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
   }
 }
 
@@ -48,7 +50,7 @@
 
 @layer components {
   .md-body {
-    @apply text-[15px] leading-[1.8] text-ink;
+    @apply break-words text-[15px] leading-[1.8] text-ink;
   }
   .md-body p {
     @apply my-1;
@@ -94,6 +96,21 @@
 }
 
 .katex-display {
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+}
+
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  .md-body table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
 }

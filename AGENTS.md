@@ -11,7 +11,7 @@
 ## 1. 项目速览
 
 - 定位：计算机组成原理（白中英/戴志涛·科学出版社 第六版，第 1–8 章）期末复习刷题 Web 应用。
-- 形态：静态前端 SPA（仅桌面端 ≥1280px，中文界面，无登录、无学习数据云同步）+ 匿名评论区 Supabase 后端（Postgres + 私有 Storage + Edge Function，仅存评论区内容）。
+- 形态：静态前端 SPA（桌面端优先 ≥1280px，并响应式适配手机 / 平板 ≥360px；中文界面，无登录、无学习数据云同步）+ 匿名评论区 Supabase 后端（Postgres + 私有 Storage + Edge Function，仅存评论区内容）。
 - 技术栈：React 18 + Vite + TypeScript + Tailwind CSS + React Router（HashRouter）+ Zustand（persist）+ react-markdown/KaTeX + Zod + Vitest；评论区后端使用 Supabase Free（`supabase/functions/comments-api` + `supabase/migrations`）。
 - 数据：学习数据存浏览器 localStorage（key `copknow:v1`）；题库是打包进前端的 JSON（`src/content/bank/ch1..8.json`）；评论区数据存 Supabase（RLS 开启，浏览器只经 Edge Function 访问）；匿名设备标识存 `localStorage` 键 `copknow:comments-device`。
 - 智能体助手：讲题为规则版（`core/tutor.ts` 的 `RuleTutorProvider`）；评论区内置规则审核智能体（`supabase/functions/comments-api/rules.mjs`，前端复用做预检）；均不接真实大模型。
@@ -62,11 +62,12 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 - 目录内文件命名：组件/页面 PascalCase；工具与 core 模块 camelCase；常量 UPPER_SNAKE。
 - 路由固定为 HashRouter，路由表与 PRD 第 3 节一致；不得新增 PRD 外的导航入口。
 - 样式只用 Tailwind 工具类 + 设计令牌（清爽学院风，色值见 tech-design 第 8 节）；不引入第三方 UI 组件库；状态色（绿/红/黄）只用于判分与状态标签。
+- 响应式约定（M5）：移动端优先补 `sm:`/`md:`/`lg:` 类；桌面端 ≥1280px 布局保持不变，双栏（评论区、模拟考试答题卡）与横向导航在 `lg`（1024px）恢复，`<lg` 单列 + 汉堡菜单；宽表格用卡片内横向滚动；`<sm` 隐藏键盘快捷键提示、表单控件保持 16px 防 iOS 缩放；触控按钮不低于约 40px 高。
 - 公式与上下标统一用 Markdown + `$...$` / `$$...$$`（KaTeX），题干/解析禁止内嵌原始 HTML；所有渲染走 `MarkdownView`。
 - 持久化：key `copknow:v1`（当前数据结构 `version: 5`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry`）；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1/v2/v3/v4）；`answerLog` 上限 5000 条滚动丢弃最旧。
 - 只在系统边界做校验（题库加载、导入数据）；内部调用不写多余防御和 try/catch。
 - 不写解释"代码在做什么"的注释；仅保留必要的一句式说明（如非显然约束、口径定义）。UI 文案用中文。
-- 不添加 PRD 范围外的功能（评论以外的后端、账号、移动端适配、拍照搜题、主观题自动批改、真实 LLM、其他社交等）；P1 项只在 M3 工期允许时做。主观题仅保留「显示参考答案 + 手动错题/收藏」形态。
+- 不添加 PRD 范围外的功能（评论以外的后端、账号、原生移动端 App/小程序、拍照搜题、主观题自动批改、真实 LLM、其他社交等）；P1 项只在 M3 工期允许时做。主观题仅保留「显示参考答案 + 手动错题/收藏」形态。
 - 匿名评论区（PRD F11）约定：免登录；每浏览器每天 1 条新帖（设备哈希 + 北京日期唯一约束，客户端 localStorage + 服务端 IP 限频，属软限制）；回复/点赞不占发帖额度但限频；北京时间 00:00 惰性清理，前一日按「赞 + 回复」Top3（同分先发）转精选保留 3 个自然日、最多同时 9 条，保留期可继续点赞/回复；标签限 bug/question/suggestion；一级回复；用户文本一律纯文本渲染，不解析 Markdown/HTML；图片限 PNG/JPEG/WebP、≤1MiB、≤2 张/帖，客户端压缩去 EXIF、服务端严格校验魔数/尺寸/结构/尾部数据，存私有 bucket 经 Function 代理输出；规则审核（服务端强制 + 前端预检）覆盖违法、色情、暴恐、赌博诈骗、毒品、广告隐私、辱骂、刷屏及零宽/分隔变体，拒绝时只返回类别与建议、不回显命中词；3 个不同设备举报自动隐藏；`ADMIN_KEY` 仅服务端 Secret，管理员可隐藏内容恢复/删除；所有非 OPTIONS 接口强制合法 `Origin` 白名单，按 IP 限流（通用 300 次/分与 3000 次/小时、写入 60 次/分与 600 次/小时，过期记录由维护任务清理），站点 `robots.txt` + `noindex` 与接口 `X-Robots-Tag` 禁止爬虫收录；不得放宽这些口径或绕过 RLS/CORS/限频。
 - 评论区服务端错误只返回安全错误码，不记录/回传数据库或 Storage 原始错误、设备标识、IP、管理密钥或签名 URL；GET 不写业务状态，清理通过 `POST /maintenance` 与写操作前执行。
 
@@ -89,6 +90,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 | M2 模拟考试+错题本+收藏 | 组卷算法、考试页（倒计时/答题卡/恢复/自动交卷）、结果页、错题本状态机与重练、收藏与重练、首页真实统计 | A4、A5、A6、A7、A8 |
 | M3 分层提示+学情报告+打磨 | `TutorProvider` 与 `LayeredHint` 四级揭示、学习报告（章节+知识点+薄弱章）、视觉打磨、清空数据、P1 可选项 | A3、A9、A11 + P1 |
 | M4 匿名评论区（追加） | Supabase 迁移 + Edge Function（规则审核/图片/限频/维护/管理员）+ `/comments` 页面、导航入口、发帖/回复/点赞/举报/精选/管理模式 | A14 |
+| M5 移动端响应式适配（追加） | 顶部导航折叠菜单；首页/练习/考试/错题本/收藏/报告/搜索/评论区/关于页响应式布局；双栏转单列、宽表格横向滚动、触屏隐藏快捷键提示、小屏表单 16px 字号 | A11（扩展）、A2/A5/A6/A9/A12/A13/A14 移动端宽度 |
 
 - 不跳里程碑、不提前把后续里程碑的代码塞进当前提交。
 - 每个里程碑结束前更新本文件的"当前进度"小节（完成项、提交号、遗留问题）。
@@ -106,7 +108,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 
 - 禁止修改或删除 `raw/` 中的原始资料。
 - 禁止提交 `node_modules/`、`dist/`、`.env`、`.env.local` 或任何密钥（含 Supabase service role key、`ADMIN_KEY`、数据库密码）。
-- 禁止擅自扩大范围（评论以外的后端、账号、云同步、移动端适配、主观题、真实 LLM 接入等）。
+- 禁止擅自扩大范围（评论以外的后端、账号、云同步、原生移动端 App/小程序、主观题、真实 LLM 接入等）。
 - 禁止提交半成品或留 `TODO` 占位功能；未完成就明说未完成。
 - 禁止在未告知用户的情况下更改 PRD 验收口径（如错题连对次数、薄弱阈值、默认组卷参数）。
 - 禁止用正则/手写解析处理 Markdown/公式，统一走 `MarkdownView` 的插件链。

@@ -45,21 +45,21 @@ export function FavoritesPage() {
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <div className="flex items-end justify-between gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
         <div>
-          <h1 className="text-2xl font-semibold">收藏</h1>
+          <h1 className="text-xl font-semibold sm:text-2xl">收藏</h1>
           <p className="mt-1 text-sm text-ink-secondary">
             在解析区、主观题参考答案区或模拟考试结果回顾中收藏题目（含简答 / 计算题），按章节筛选后可集中重练。
           </p>
         </div>
-        <button type="button" onClick={startRetry} disabled={visible.length === 0} className={PRIMARY_BTN}>
+        <button type="button" onClick={startRetry} disabled={visible.length === 0} className={cn(PRIMARY_BTN, 'w-full sm:w-auto')}>
           <PlayCircle size={16} />
           开始重练（{visible.length} 题）
         </button>
       </div>
 
       {entries.length === 0 ? (
-        <div className="mt-6 rounded-card border border-line bg-surface p-10 text-center shadow-card">
+        <div className="mt-6 rounded-card border border-line bg-surface p-6 text-center shadow-card sm:p-10">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
             <Heart size={24} />
           </div>
@@ -90,7 +90,7 @@ export function FavoritesPage() {
           </div>
 
           {visible.length === 0 ? (
-            <div className="mt-4 rounded-card border border-line bg-surface p-8 text-center shadow-card">
+            <div className="mt-4 rounded-card border border-line bg-surface p-5 text-center shadow-card sm:p-8">
               <p className="text-sm text-ink-secondary">当前章节暂无收藏题目。</p>
               <button
                 type="button"
@@ -107,9 +107,9 @@ export function FavoritesPage() {
                 return (
                   <article
                     key={question.id}
-                    className="rounded-card border border-line bg-surface p-5 shadow-card"
+                    className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5"
                   >
-                    <div className="flex items-start justify-between gap-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge tone="primary">{TYPE_LABELS[question.type]}</Badge>
@@ -124,7 +124,7 @@ export function FavoritesPage() {
                           <MarkdownView inline>{question.stem.replace(/\s+/g, ' ')}</MarkdownView>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center justify-end gap-2">
                         <FavoriteButton questionId={question.id} />
                       </div>
                     </div>
@@ -146,7 +146,7 @@ function FilterChip({ active, label, onClick }: { active: boolean; label: string
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'h-9 rounded-full border px-4 text-sm transition-colors',
+        'h-10 rounded-full border px-4 text-sm transition-colors sm:h-9',
         active
           ? 'border-primary bg-primary text-white'
           : 'border-line bg-surface text-ink-secondary hover:border-primary hover:text-primary',

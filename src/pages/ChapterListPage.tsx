@@ -25,22 +25,22 @@ export function ChapterListPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-end justify-between gap-6">
+      <div className="mb-6 flex flex-col items-stretch gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
         <div>
-          <h1 className="text-2xl font-semibold">章节练习</h1>
+          <h1 className="text-xl font-semibold sm:text-2xl">章节练习</h1>
           <p className="mt-1 text-sm text-ink-secondary">
             按教材第 1–8 章逐章练习，可选择顺序或随机出题，并按题型筛选。进度含自动判分题作答、填空题提交与主观题看答案。
           </p>
         </div>
         <Link
           to="/practice/search"
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:border-primary hover:text-primary"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-btn border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:border-primary hover:text-primary sm:self-auto"
         >
           <Search size={15} />
           搜索题目
         </Link>
       </div>
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {CHAPTERS.map((chapter) => {
           const stat: ChapterStat = statByChapter.get(chapter.id) ?? {
             chapterId: chapter.id,
@@ -61,7 +61,7 @@ export function ChapterListPage() {
           return (
             <div
               key={chapter.id}
-              className="flex flex-col rounded-card border border-line bg-surface p-5 shadow-card transition-colors hover:border-primary"
+              className="flex flex-col rounded-card border border-line bg-surface p-4 shadow-card sm:p-5 transition-colors hover:border-primary"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-primary">{chapter.label}</span>
@@ -124,7 +124,7 @@ export function ChapterListPage() {
               </div>
               <Link
                 to={`/practice/${chapter.id}`}
-                className="mt-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-btn bg-primary-soft text-sm font-medium text-primary transition-colors hover:bg-primary hover:text-white"
+                className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-btn bg-primary-soft text-sm font-medium text-primary transition-colors hover:bg-primary hover:text-white"
               >
                 <ListChecks size={15} />
                 开始练习

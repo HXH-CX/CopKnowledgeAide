@@ -105,14 +105,14 @@ export function PracticePage() {
         返回章节列表
       </Link>
 
-      <div className="mt-3 rounded-card border border-line bg-surface p-6 shadow-card">
-        <div className="flex items-start justify-between gap-6">
-          <div>
+      <div className="mt-3 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
+        <div className="flex items-start justify-between gap-4 sm:gap-6">
+          <div className="min-w-0">
             <div className="text-sm font-medium text-primary">{chapter.label}</div>
-            <h1 className="mt-1 text-2xl font-semibold">{chapter.title}</h1>
+            <h1 className="mt-1 text-xl font-semibold sm:text-2xl">{chapter.title}</h1>
             <p className="mt-1.5 text-sm text-ink-secondary">{chapter.description}</p>
           </div>
-          <div className="shrink-0 rounded-card bg-bg px-5 py-3 text-center">
+          <div className="shrink-0 rounded-card bg-bg px-4 py-2.5 text-center sm:px-5 sm:py-3">
             <div className="text-2xl font-semibold text-primary">{questions.length}</div>
             <div className="mt-0.5 text-xs text-ink-secondary">本章题数</div>
           </div>
@@ -121,7 +121,7 @@ export function PracticePage() {
         <div className="mt-7 space-y-6">
           <section>
             <h2 className="text-sm font-semibold">题目顺序</h2>
-            <div className="mt-2.5 grid grid-cols-2 gap-3">
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
               {ORDER_OPTIONS.map((option) => {
                 const Icon = option.icon;
                 const active = order === option.value;
@@ -176,15 +176,15 @@ export function PracticePage() {
           </section>
         </div>
 
-        <div className="mt-8 flex items-center justify-end gap-3 border-t border-line pt-5">
-          <Link to="/practice" className="rounded-btn px-4 py-2 text-sm text-ink-secondary hover:text-ink">
+        <div className="mt-8 flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+          <Link to="/practice" className="inline-flex h-10 items-center justify-center rounded-btn px-4 text-sm text-ink-secondary hover:text-ink">
             取消
           </Link>
           <button
             type="button"
             onClick={start}
             disabled={filtered.length === 0}
-            className="inline-flex h-10 items-center gap-2 rounded-btn bg-primary px-6 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-btn bg-primary px-6 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-auto"
           >
             <ListChecks size={16} />
             开始练习（{filtered.length} 题）
@@ -201,7 +201,7 @@ function FilterChip({ active, label, onClick }: { active: boolean; label: string
       type="button"
       onClick={onClick}
       className={cn(
-        'h-9 rounded-full border px-4 text-sm transition-colors',
+        'h-10 rounded-full border px-4 text-sm transition-colors sm:h-9',
         active ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink-secondary hover:border-primary hover:text-primary',
       )}
     >

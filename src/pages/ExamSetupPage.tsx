@@ -41,10 +41,10 @@ export function ExamSetupPage() {
   if (activeExam) {
     return (
       <div className="mx-auto max-w-[860px]">
-        <h1 className="text-2xl font-semibold">模拟考试</h1>
+        <h1 className="text-xl font-semibold sm:text-2xl">模拟考试</h1>
         <p className="mt-1 text-sm text-ink-secondary">按章节组卷、限时作答、交卷后统一判分并生成结果报告。</p>
 
-        <div className="mt-5 rounded-card border border-line bg-surface p-6 shadow-card">
+        <div className="mt-5 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
           <div className="flex items-start gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
               <AlertTriangle size={22} />
@@ -58,12 +58,12 @@ export function ExamSetupPage() {
               <p className="mt-1 text-xs text-ink-secondary">可以继续作答，或放弃本场考试后重新组卷。</p>
             </div>
           </div>
-          <div className="mt-6 flex items-center justify-end gap-3 border-t border-line pt-5">
-            <button type="button" onClick={() => setConfirmAbandon(true)} className={SECONDARY_BTN}>
+          <div className="mt-6 flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+            <button type="button" onClick={() => setConfirmAbandon(true)} className={cn(SECONDARY_BTN, 'w-full sm:w-auto')}>
               <RotateCcw size={16} />
               放弃并重新组卷
             </button>
-            <Link to={`/exam/${activeExam.id}`} className={PRIMARY_BTN}>
+            <Link to={`/exam/${activeExam.id}`} className={cn(PRIMARY_BTN, 'w-full sm:w-auto')}>
               <PlayCircle size={16} />
               继续考试
             </Link>
@@ -108,18 +108,18 @@ export function ExamSetupPage() {
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <h1 className="text-2xl font-semibold">模拟考试</h1>
+      <h1 className="text-xl font-semibold sm:text-2xl">模拟考试</h1>
       <p className="mt-1 text-sm text-ink-secondary">
         勾选章节模块、选择题量与时长，一键生成一份随机模拟卷。模拟考试从单选 / 多选 / 判断 / 填空中抽题，简答 / 计算题不参与组卷；其中填空题交卷后对照内置答案、不计分。
       </p>
 
-      <div className="mt-5 rounded-card border border-line bg-surface p-6 shadow-card">
+      <div className="mt-5 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <section>
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">章节模块</h2>
             <span className="text-xs text-ink-secondary">已选 {selectedChapters.length} 章 · 共 {selectedTotal} 题</span>
           </div>
-          <div className="mt-3 grid grid-cols-4 gap-3">
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4">
             {CHAPTERS.map((chapter) => {
               const active = selectedChapters.includes(chapter.id);
               const total = chapterQuestionCounts.get(chapter.id) ?? 0;
@@ -130,7 +130,7 @@ export function ExamSetupPage() {
                   aria-pressed={active}
                   onClick={() => toggleChapter(chapter.id)}
                   className={cn(
-                    'rounded-card border px-4 py-3 text-left transition-colors',
+                    'rounded-card border px-3 py-3 text-left transition-colors sm:px-4',
                     active ? 'border-primary bg-primary-soft' : 'border-line bg-surface hover:border-primary',
                   )}
                 >
@@ -205,19 +205,19 @@ export function ExamSetupPage() {
           </div>
         </section>
 
-        <div className="mt-8 flex items-center justify-between gap-4 border-t border-line pt-5">
-          <div className="flex items-center gap-2 text-sm text-ink-secondary">
+        <div className="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
             <Timer size={16} />
             本次试卷：{selectedChapters.length} 个章节 · {actualCount} 题 · {duration} 分钟
           </div>
-          <button type="button" onClick={handleStart} disabled={selectedTotal === 0} className={PRIMARY_BTN}>
+          <button type="button" onClick={handleStart} disabled={selectedTotal === 0} className={cn(PRIMARY_BTN, 'w-full sm:w-auto')}>
             <PlayCircle size={16} />
             开始考试（{actualCount} 题）
           </button>
         </div>
       </div>
 
-      <section className="mt-6 rounded-card border border-line bg-surface p-6 shadow-card">
+      <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <History size={18} className="text-primary" />
@@ -240,7 +240,7 @@ export function ExamSetupPage() {
                 <Link
                   key={record.id}
                   to={`/exam/${record.id}/result`}
-                  className="flex items-center justify-between gap-4 rounded-btn border border-line bg-bg px-4 py-3 transition-colors hover:border-primary"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-line bg-bg px-4 py-3 transition-colors hover:border-primary sm:gap-4"
                 >
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-ink">
@@ -252,7 +252,7 @@ export function ExamSetupPage() {
                       {formatClock(record.usedSec)}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-3">
+                  <div className="ml-auto flex shrink-0 items-center gap-3">
                     <span className="text-lg font-semibold text-primary">{formatPercent(summary.accuracy)}</span>
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
                       查看结果
@@ -276,7 +276,7 @@ function OptionChip({ active, label, onClick }: { active: boolean; label: string
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'h-9 rounded-full border px-4 text-sm transition-colors',
+        'h-10 rounded-full border px-4 text-sm transition-colors sm:h-9',
         active
           ? 'border-primary bg-primary text-white'
           : 'border-line bg-surface text-ink-secondary hover:border-primary hover:text-primary',

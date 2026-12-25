@@ -147,7 +147,7 @@ export function QuestionCard({
                 disabled={submitted}
                 onClick={() => handleOptionClick(option.key)}
                 className={cn(
-                  'flex w-full items-start gap-3 rounded-btn border px-4 py-3 text-left transition-colors',
+                  'flex w-full items-start gap-3 rounded-btn border px-3 py-3 text-left transition-colors sm:px-4',
                   optionClass(option.key),
                 )}
               >
@@ -169,12 +169,12 @@ export function QuestionCard({
       )}
 
       {question.type === 'multiple' && !submitted && !live && (
-        <div className="mt-5 flex items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <button
             type="button"
             disabled={selected.length === 0}
             onClick={() => onSubmit?.(selected)}
-            className="h-10 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-11 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-10"
           >
             确认答案
           </button>
@@ -210,7 +210,7 @@ export function QuestionCard({
 
       {question.type === 'fill' && (
         <form className="mt-5" onSubmit={handleFillSubmit}>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
             <input
               value={text}
               onChange={(event) => {
@@ -220,13 +220,13 @@ export function QuestionCard({
               }}
               disabled={submitted}
               placeholder={live ? '请输入答案，填写后自动保存' : '请输入答案，按回车或点击提交'}
-              className="h-11 flex-1 rounded-btn border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-secondary focus:border-primary disabled:bg-bg"
+              className="h-11 w-full flex-1 rounded-btn border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-secondary focus:border-primary disabled:bg-bg"
             />
             {!live && (
               <button
                 type="submit"
                 disabled={submitted || !text.trim()}
-                className="h-11 rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-11 w-full rounded-btn bg-primary px-5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
               >
                 提交答案
               </button>

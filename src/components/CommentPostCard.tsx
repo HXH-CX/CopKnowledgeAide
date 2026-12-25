@@ -141,7 +141,7 @@ export function CommentPostCard({
   }
 
   return (
-    <article className="rounded-card border border-line bg-surface p-5 shadow-card">
+    <article className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-medium', TAG_STYLES[post.tag] ?? 'bg-bg text-ink-secondary')}>
           {post.tagLabel}

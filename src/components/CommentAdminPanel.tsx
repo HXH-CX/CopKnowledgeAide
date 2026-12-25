@@ -77,7 +77,7 @@ export function CommentAdminPanel({
   }
 
   return (
-    <section className="rounded-card border border-line bg-surface p-5 shadow-card">
+    <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck size={17} className="text-primary" />
@@ -109,7 +109,7 @@ export function CommentAdminPanel({
                 onChange={(event) => setKeyInput(event.target.value)}
                 placeholder="输入管理密钥"
                 autoComplete="off"
-                className="h-9 w-full rounded-btn border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-secondary/70 focus:border-primary focus:outline-none"
+                className="h-10 w-full rounded-btn border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-secondary/70 focus:border-primary focus:outline-none sm:h-9"
                 disabled={entering}
               />
               {error ? <p className="text-xs text-danger">{error}</p> : null}

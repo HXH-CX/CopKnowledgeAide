@@ -39,14 +39,14 @@ export function ExamResultPage() {
 
   return (
     <div className="mx-auto max-w-[960px]">
-      <section className="rounded-card border border-line bg-surface p-8 shadow-card">
-        <div className="flex items-start justify-between gap-6">
+      <section className="rounded-card border border-line bg-surface p-5 shadow-card sm:p-8">
+        <div className="flex items-start justify-between gap-4 sm:gap-6">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary">
               <Trophy size={14} />
               模拟考试结果
             </span>
-            <h1 className="mt-3 text-2xl font-semibold">
+            <h1 className="mt-3 text-xl font-semibold sm:text-2xl">
               自动判分答对 {autoCorrect} / {autoTotal} 题
             </h1>
             <p className="mt-2 text-sm text-ink-secondary">
@@ -59,13 +59,13 @@ export function ExamResultPage() {
               </p>
             )}
           </div>
-          <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full bg-primary-soft text-primary">
+          <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full bg-primary-soft text-primary sm:h-20 sm:w-20">
             <span className="text-xl font-semibold">{formatPercent(accuracy)}</span>
             <span className="text-[11px]">正确率</span>
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-3 gap-4">
+        <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
           <ResultStat label="答对题数" value={`${autoCorrect} / ${autoTotal} 题`} tone="success" />
           <ResultStat label="正确率" value={formatPercent(accuracy)} tone="primary" />
           <ResultStat label="用时" value={formatClock(record.usedSec)} tone="neutral" />
@@ -85,7 +85,7 @@ export function ExamResultPage() {
               : '自动判分题全部答对，没有新增错题。'}
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-2 sm:gap-3">
           <Link to="/exam" className={PRIMARY_BTN}>
             <RotateCcw size={16} />
             再考一次
@@ -96,19 +96,20 @@ export function ExamResultPage() {
               <ArrowRight size={15} />
             </Link>
           )}
-          <Link to="/" className="ml-auto text-sm text-ink-secondary transition-colors hover:text-primary">
+          <Link to="/" className="w-full text-center text-sm text-ink-secondary transition-colors hover:text-primary sm:ml-auto sm:w-auto sm:text-left">
             返回首页
           </Link>
         </div>
       </section>
 
-      <section className="mt-5 rounded-card border border-line bg-surface p-6 shadow-card">
+      <section className="mt-5 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <h2 className="text-base font-semibold">各章节自动判分正确率</h2>
         <p className="mt-1 text-xs text-ink-secondary">仅统计单选 / 多选 / 判断，不含填空题。</p>
         {chapterRows.length === 0 ? (
           <p className="mt-4 text-sm text-ink-secondary">本次没有自动判分题。</p>
         ) : (
-          <table className="mt-2 w-full text-sm">
+          <div className="-mx-1 mt-2 overflow-x-auto px-1">
+          <table className="w-full min-w-[560px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs text-ink-secondary">
                 <th className="py-2 font-medium">章节</th>
@@ -142,6 +143,7 @@ export function ExamResultPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 
@@ -155,7 +157,7 @@ export function ExamResultPage() {
             const chapter = getChapterById(question.chapterId);
             return (
               <div key={question.id}>
-                <article className="rounded-card border border-line bg-surface p-6 shadow-card">
+                <article className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
                   <div className="mb-4 flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-primary">第 {index + 1} 题</span>
                     {isFillType(question.type) ? (
@@ -199,8 +201,8 @@ function ResultStat({ label, value, tone }: { label: string; value: string; tone
         ? 'bg-primary-soft text-primary'
         : 'bg-bg text-ink';
   return (
-    <div className={cn('rounded-card px-4 py-4', toneClass)}>
-      <div className="text-2xl font-semibold">{value}</div>
+    <div className={cn('rounded-card px-3 py-3 sm:px-4 sm:py-4', toneClass)}>
+      <div className="text-lg font-semibold sm:text-2xl">{value}</div>
       <div className="mt-1 text-xs opacity-80">{label}</div>
     </div>
   );

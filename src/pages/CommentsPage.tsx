@@ -288,7 +288,7 @@ export default function CommentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">评论区</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">评论区</h1>
           <p className="mt-1 text-sm text-ink-secondary">
             匿名分享 Bug、讨论题目与提建议；每天 00:00 清理，赞与回复前 3 名保留 3 天。
           </p>
@@ -317,7 +317,7 @@ export default function CommentsPage() {
       ) : null}
 
       {!configured ? (
-        <section className="rounded-card border border-line bg-surface p-8 text-center shadow-card">
+        <section className="rounded-card border border-line bg-surface p-5 text-center shadow-card sm:p-8">
           <h2 className="text-base font-semibold text-ink">评论区暂未开放</h2>
           <p className="mt-2 text-sm text-ink-secondary">请稍后再试。</p>
         </section>
@@ -327,7 +327,7 @@ export default function CommentsPage() {
           正在加载评论区…
         </div>
       ) : loadError || !feed ? (
-        <section className="rounded-card border border-danger/20 bg-danger-soft p-6 shadow-card">
+        <section className="rounded-card border border-danger/20 bg-danger-soft p-4 shadow-card sm:p-6">
           <h2 className="text-base font-semibold text-danger">评论区加载失败</h2>
           <p className="mt-2 text-sm leading-relaxed text-danger">{loadError ?? '评论服务暂时不可用。'}</p>
           <button type="button" onClick={() => void loadFeed('initial')} className={cn(SECONDARY_BTN, 'mt-4')}>
@@ -335,7 +335,7 @@ export default function CommentsPage() {
           </button>
         </section>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-6">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
           <div className="min-w-0 space-y-5">
             <CommentComposer limits={feed.limits} quota={feed.quota} tags={feed.tags} onPosted={handlePosted} />
 
@@ -414,7 +414,7 @@ export default function CommentsPage() {
             </section>
           </div>
 
-          <aside className="sticky top-[84px] space-y-5">
+          <aside className="space-y-5 lg:sticky lg:top-[84px]">
             <section className="rounded-card border border-line bg-surface p-5 shadow-card">
               <h2 className="text-base font-semibold text-ink">社区规则</h2>
               <ul className="mt-3 space-y-2 text-xs leading-relaxed text-ink-secondary">
@@ -478,7 +478,7 @@ export default function CommentsPage() {
 
       {lightboxUrl ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(15,23,42,0.78)] p-8"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(15,23,42,0.78)] p-3 sm:p-8"
           role="dialog"
           aria-modal="true"
           aria-label="图片预览"
@@ -488,7 +488,7 @@ export default function CommentsPage() {
             type="button"
             aria-label="关闭图片预览"
             onClick={() => setLightboxUrl(null)}
-            className="absolute right-5 top-5 rounded-full bg-surface/90 p-2 text-ink transition-opacity hover:opacity-80"
+            className="absolute right-3 top-3 rounded-full bg-surface/90 p-2 text-ink transition-opacity hover:opacity-80 sm:right-5 sm:top-5"
           >
             <X size={18} />
           </button>
@@ -496,7 +496,7 @@ export default function CommentsPage() {
             src={lightboxUrl}
             alt="帖子配图预览"
             crossOrigin="anonymous"
-            className="max-h-[85vh] max-w-[88vw] rounded-card border border-white/20 object-contain shadow-card"
+            className="max-h-[85vh] max-w-[94vw] rounded-card border border-white/20 object-contain shadow-card sm:max-w-[88vw]"
             onClick={(event) => event.stopPropagation()}
           />
         </div>

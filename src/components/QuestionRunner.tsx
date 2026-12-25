@@ -209,7 +209,7 @@ export function QuestionRunner({
     ];
     return (
       <div className="mx-auto max-w-[760px]">
-        <div className="rounded-card border border-line bg-surface p-8 text-center shadow-card">
+        <div className="rounded-card border border-line bg-surface p-5 text-center shadow-card sm:p-8">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
             <ListChecks size={24} />
           </div>
@@ -223,10 +223,7 @@ export function QuestionRunner({
           {masteredCount > 0 && (
             <p className="mt-2 text-sm font-medium text-success">已掌握并移出错题本 {masteredCount} 题</p>
           )}
-          <div
-            className="mt-6 grid gap-4"
-            style={{ gridTemplateColumns: `repeat(${Math.max(summaryCards.length, 1)}, minmax(0, 1fr))` }}
-          >
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:justify-center sm:gap-4">
             {summaryCards.map((card) => (
               <Stat key={card.label} label={card.label} value={card.value} tone={card.tone} />
             ))}
@@ -236,19 +233,19 @@ export function QuestionRunner({
               填空题与主观题仅记录完成进度，不计入自动判分正确率。
             </p>
           )}
-          <div className="mt-7 flex items-center justify-center gap-3">
+          <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
             {wrongQuestions.length > 0 && (
-              <button type="button" onClick={() => jumpTo(wrongQuestions[0].id)} className={SECONDARY_BTN}>
+              <button type="button" onClick={() => jumpTo(wrongQuestions[0].id)} className={cn(SECONDARY_BTN, 'w-full sm:w-auto')}>
                 回看错题
               </button>
             )}
-            <button type="button" onClick={restart} className={SECONDARY_BTN}>
+            <button type="button" onClick={restart} className={cn(SECONDARY_BTN, 'w-full sm:w-auto')}>
               <RotateCcw size={16} />
               再练一遍
             </button>
             <Link
               to={backHref}
-              className={PRIMARY_BTN}
+              className={cn(PRIMARY_BTN, 'w-full sm:w-auto')}
               onClick={() => {
                 if (session) clearSession();
               }}
@@ -259,7 +256,7 @@ export function QuestionRunner({
         </div>
 
         {wrongQuestions.length > 0 && (
-          <div className="mt-5 rounded-card border border-line bg-surface p-5 shadow-card">
+          <div className="mt-5 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
             <h2 className="mb-3 text-sm font-semibold">错题一览</h2>
             <ul className="space-y-1.5">
               {wrongQuestions.map((q) => (
@@ -296,15 +293,15 @@ export function QuestionRunner({
 
   return (
     <div className="mx-auto max-w-[860px]">
-      <div className="mb-4 flex items-end justify-between">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div>
           <Link to={backHref} className="inline-flex items-center gap-1 text-sm text-ink-secondary hover:text-primary">
             <ArrowLeft size={16} />
             {backLabel}
           </Link>
-          <h1 className="mt-1 text-xl font-semibold">{title}</h1>
+          <h1 className="mt-1 text-lg font-semibold sm:text-xl">{title}</h1>
         </div>
-        <div className="text-right">
+        <div className="sm:text-right">
           <div className="text-sm text-ink-secondary">
             第 <span className="font-semibold text-primary">{index + 1}</span> / {total} 题
           </div>
@@ -333,7 +330,7 @@ export function QuestionRunner({
         />
       </div>
 
-      <article className="rounded-card border border-line bg-surface p-6 shadow-card">
+      <article className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Badge tone="primary">{TYPE_LABELS[current.type]}</Badge>
           <Badge>{DIFFICULTY_LABELS[current.difficulty]}</Badge>
@@ -376,13 +373,13 @@ export function QuestionRunner({
         />
       )}
 
-      <div className="mt-5 flex items-center justify-between gap-4">
-        <button type="button" onClick={goPrev} disabled={index === 0} className={SECONDARY_BTN}>
+      <div className="mt-5 flex items-center justify-between gap-3 sm:gap-4">
+        <button type="button" onClick={goPrev} disabled={index === 0} className={cn(SECONDARY_BTN, 'flex-1 px-3 sm:flex-none sm:px-4')}>
           <ArrowLeft size={16} />
           上一题
         </button>
-        <span className="text-xs text-ink-secondary">{shortcutHint}</span>
-        <button type="button" onClick={goNext} className={PRIMARY_BTN}>
+        <span className="hidden text-xs text-ink-secondary sm:inline">{shortcutHint}</span>
+        <button type="button" onClick={goNext} className={cn(PRIMARY_BTN, 'flex-1 px-3 sm:flex-none sm:px-5')}>
           {index === total - 1 ? '完成练习' : '下一题'}
           {index !== total - 1 && <ArrowRight size={16} />}
         </button>
@@ -395,8 +392,8 @@ function Stat({ label, value, tone }: { label: string; value: string; tone: 'suc
   const toneClass =
     tone === 'success' ? 'bg-success-soft text-success' : tone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-primary-soft text-primary';
   return (
-    <div className={cn('rounded-card px-4 py-4', toneClass)}>
-      <div className="text-2xl font-semibold">{value}</div>
+    <div className={cn('rounded-card px-3 py-3 sm:min-w-[140px] sm:flex-1 sm:px-4 sm:py-4', toneClass)}>
+      <div className="text-xl font-semibold sm:text-2xl">{value}</div>
       <div className="mt-1 text-xs opacity-80">{label}</div>
     </div>
   );

@@ -26,13 +26,13 @@ export function ConfirmDialog({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(15,23,42,0.45)] px-6"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(15,23,42,0.45)] px-4 py-4 sm:px-6"
       role="dialog"
       aria-modal="true"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-[420px] rounded-card border border-line bg-surface p-6 shadow-card"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-[420px] overflow-y-auto rounded-card border border-line bg-surface p-5 shadow-card sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -47,11 +47,11 @@ export function ConfirmDialog({
           </button>
         </div>
         <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{description}</p>
-        <div className="mt-6 flex justify-end gap-3">
-          <button type="button" onClick={onCancel} className={SECONDARY_BTN}>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+          <button type="button" onClick={onCancel} className={cn(SECONDARY_BTN, 'w-full sm:w-auto')}>
             {cancelLabel}
           </button>
-          <button type="button" onClick={onConfirm} className={cn(PRIMARY_BTN, danger && 'bg-danger hover:opacity-90')}>
+          <button type="button" onClick={onConfirm} className={cn(PRIMARY_BTN, 'w-full sm:w-auto', danger && 'bg-danger hover:opacity-90')}>
             {confirmLabel}
           </button>
         </div>

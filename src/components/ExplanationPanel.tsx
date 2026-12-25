@@ -44,7 +44,7 @@ export function ExplanationPanel({
   };
 
   return (
-    <section className="mt-5 rounded-card border border-line bg-surface p-6 shadow-card">
+    <section className="mt-5 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
       <div
         className={cn(
           'flex flex-wrap items-center gap-x-6 gap-y-2 rounded-btn px-4 py-3 text-sm',
