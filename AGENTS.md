@@ -259,3 +259,4 @@ dev/                                本地调试脚本（fake Supabase/Storage�
   - 遗留问题：真实 iOS Safari / 微信内置浏览器人工走查与线上 `ADMIN_KEY` 管理员流程仍待用户本人验证；排行榜成绩为客户端本地上报属轻量激励（沿用 M6 风险说明）；CSP、PWA、首页题库数据按需加载等属后续可选优化（未实施）。
 - 已完成 **友情链接模块**：新增 `src/content/friends.ts` 与 `FriendsPage`（`/friends` 独立懒加载，不经过 `BankGate`、不加载题库）；顶部导航新增第 10 个入口「友情链接」（位于「关于」前），移动端菜单改为手机 2 列 / `sm` 起 3 列并适配 10 项；页面为标题卡 + 三张外链卡片（数据结构刷题助手、镇在画中、DS-Visu），展示名称、标签、简介与域名，整卡新窗口打开并带 `noopener noreferrer`；桌面 3 列、平板 2 列、手机单列；同步 PRD F16 / A19 / A11、技术设计与 README。
   - 验证：相关测试 6/6 通过；`npm run verify` 全通过（validate 562 题 + audit + test 166/166（32 个测试文件）+ build，主 JS gzip 92.46 kB）；无头 Chrome 13/13 项检查通过：1280 三列且无溢出、1024 桌面 10 入口不溢出、390 移动菜单 10 项 2 列且跳转收起、友情链接页 390 单列 / 360 无溢出、外链 href / target / rel 与域名正确、0 控制台报错。
+  - 提交号：`0ad7055`；线上重新发布（actionId `ed4b08d7-57e5-4501-be54-d188c9214c6b`，published=true，线上入口 `index-XNjYuFfb.js`，`FriendsPage-RVzpxG8O.js` 与 `index-Brg0SkXS.css` 200）。
