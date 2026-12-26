@@ -34,14 +34,17 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: /去选择章节/ })).toBeTruthy();
   });
 
-  it('可直接进入友情链接页并展示三个外链卡片', async () => {
+  it('可直接进入友情链接页并展示三个站点与三个仓库卡片', async () => {
     window.location.hash = '#/friends';
     render(<App />);
     expect(await screen.findByRole('heading', { level: 1, name: '友情链接' }, { timeout: 5000 })).toBeTruthy();
     const main = screen.getByRole('main');
-    expect(within(main).getAllByRole('link')).toHaveLength(3);
+    expect(within(main).getAllByRole('link')).toHaveLength(6);
     expect(within(main).getByText('数据结构刷题助手')).toBeTruthy();
     expect(within(main).getByText('镇在画中')).toBeTruthy();
     expect(within(main).getByText('DS-Visu · 数据结构可视化教学站')).toBeTruthy();
+    expect(within(main).getByText('CopKnowledgeAide · GitHub')).toBeTruthy();
+    expect(within(main).getByText('CopKnowledgeAide · AtomGit')).toBeTruthy();
+    expect(within(main).getByText('CopKnowledgeAide · Gitee')).toBeTruthy();
   });
 });

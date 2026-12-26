@@ -260,3 +260,5 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 - 已完成 **友情链接模块**：新增 `src/content/friends.ts` 与 `FriendsPage`（`/friends` 独立懒加载，不经过 `BankGate`、不加载题库）；顶部导航新增第 10 个入口「友情链接」（位于「关于」前），移动端菜单改为手机 2 列 / `sm` 起 3 列并适配 10 项；页面为标题卡 + 三张外链卡片（数据结构刷题助手、镇在画中、DS-Visu），展示名称、标签、简介与域名，整卡新窗口打开并带 `noopener noreferrer`；桌面 3 列、平板 2 列、手机单列；同步 PRD F16 / A19 / A11、技术设计与 README。
   - 验证：相关测试 6/6 通过；`npm run verify` 全通过（validate 562 题 + audit + test 166/166（32 个测试文件）+ build，主 JS gzip 92.46 kB）；无头 Chrome 13/13 项检查通过：1280 三列且无溢出、1024 桌面 10 入口不溢出、390 移动菜单 10 项 2 列且跳转收起、友情链接页 390 单列 / 360 无溢出、外链 href / target / rel 与域名正确、0 控制台报错。
   - 提交号：`0ad7055`；线上重新发布（actionId `ed4b08d7-57e5-4501-be54-d188c9214c6b`，published=true，线上入口 `index-XNjYuFfb.js`，`FriendsPage-RVzpxG8O.js` 与 `index-Brg0SkXS.css` 200）。
+- 已完成 **友情链接追加开源仓库**：`src/content/friends.ts` 新增 CopKnowledgeAide · GitHub / AtomGit / Gitee 三张「开源仓库」卡片，整卡新窗口打开并带 `noopener noreferrer`；页面现为 6 张卡片（三个站点 + 三个仓库，桌面两行三列、平板两列、手机单列）；同步更新 `FriendsPage` 测试、`App` 测试、README 截图与 PRD F16 / A19、技术设计。
+  - 验证：相关测试 6/6；无头 Chrome 6/6 项检查通过（6 卡片、链接 / 域名 / 新窗口属性、1280 三列无溢出、390 单列无溢出、360 无溢出、0 控制台报错）；`npm run verify` 全通过（166/166，32 个测试文件）。

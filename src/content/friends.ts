@@ -35,4 +35,29 @@ export const FRIEND_LINKS: FriendLink[] = [
     url: 'https://37meb78qgkwxcrcbuhb.traesite.cn/',
     domain: '37meb78qgkwxcrcbuhb.traesite.cn',
   },
+  {
+    id: 'repo-github',
+    name: 'CopKnowledgeAide · GitHub',
+    tag: '开源仓库',
+    description:
+      '项目主仓库：完整源码、562 道题库、PRD / 技术设计与测试；欢迎 Star、提 Issue 或参与改进。',
+    url: 'https://github.com/HXH-CX/CopKnowledgeAide',
+    domain: 'github.com/HXH-CX/CopKnowledgeAide',
+  },
+  {
+    id: 'repo-atomgit',
+    name: 'CopKnowledgeAide · AtomGit',
+    tag: '开源仓库',
+    description: 'AtomGit 镜像仓库，与 GitHub 内容同步，提供国内访问备用入口。',
+    url: 'https://atomgit.com/2602_95337256/CopKnowledgeAide',
+    domain: 'atomgit.com/2602_95337256/CopKnowledgeAide',
+  },
+  {
+    id: 'repo-gitee',
+    name: 'CopKnowledgeAide · Gitee',
+    tag: '开源仓库',
+    description: 'Gitee 镜像仓库，与 GitHub 内容同步，国内访问更稳定；代码采用 MIT 许可。',
+    url: 'https://gitee.com/crunchy-sucking-tubes/cop-knowledge-aide',
+    domain: 'gitee.com/crunchy-sucking-tubes/cop-knowledge-aide',
+  },
 ];

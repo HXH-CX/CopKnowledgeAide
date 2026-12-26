@@ -490,7 +490,7 @@ interface TutorProvider {
 | `/about` | `AboutPage` | 关于页：站点信息、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明；文案配置在 `src/content/about.ts` |
 | `/motivation` | `MotivationPage` | 刷题激励（位于 `BankGate` 内，独立懒加载 chunk + Suspense 加载态）：标签页「打卡与成就」（今日目标与进度、目标切换、连续/最长打卡、近 7 天打卡、17 徽章）与「每周排行榜」（`LeaderboardPanel`：可选匿名上榜、昵称预检、本周积分摘要、Top 50、同步昵称、退出并删除、刷新与缓存）；无 Supabase 环境变量时排行榜显示未开放提示，本地打卡仍可用 |
 | `/comments` | `CommentsPage` | 匿名评论区（独立懒加载 chunk，不经过 `BankGate`）：今日发帖表单（标签/标题/正文/图片 + 规则预检）、今日讨论/往期精选、点赞、一级回复、举报、图片预览、管理模式；无 Supabase 环境变量时显示未配置提示 |
-| `/friends` | `FriendsPage` | 友情链接（独立懒加载 chunk，不经过 `BankGate`，不加载题库）：标题卡片 + 三张外链卡片（数据结构刷题助手 / 镇在画中 / DS-Visu），展示标签、简介与域名，整卡新窗口打开；文案配置在 `src/content/friends.ts` |
+| `/friends` | `FriendsPage` | 友情链接（独立懒加载 chunk，不经过 `BankGate`，不加载题库）：标题卡片 + 六个外链卡片（数据结构刷题助手 / 镇在画中 / DS-Visu + GitHub / AtomGit / Gitee 开源仓库），展示标签、简介与域名，整卡新窗口打开；文案配置在 `src/content/friends.ts` |
 
 **共享组件（`src/components/`）**
 
@@ -728,4 +728,4 @@ CopKnowledgeAide/
 17. 本地持久化 version 6（`settings` 增加每日目标、排行榜参与开关与昵称，兼容旧版迁移与 v1–v5 备份导入）；`core/motivation.ts` 纯派生每日有效刷题、每日目标、连续打卡、近 7 天、周积分与 17 个成就徽章；新增 `/motivation` 页面（`MotivationPage` + `LeaderboardPanel`）与顶部导航第 9 个入口「刷题激励」（移动端 3 列菜单）；可选匿名周榜接入 `comments-api`（`/leaderboard`、`/leaderboard/report`、`/leaderboard/me`）与 `leaderboard_entries` 迁移，复用 Origin 白名单、限频、设备哈希与共享昵称规则审核；`runMaintenance` 清理旧周数据；线上已验证排行榜接口、规则拦截、积分单调、退出删除与 RLS 拒绝匿名直连。
 18. 本地持久化 version 7（错题记录新增可选 `reason` / `note`，`activeRetry` 支持 `daily-review` / `weak-review` 与 `filterKey`，备份 v7 兼容 v1–v6）；`core/reviewQueue.ts` 实现每日 15 题稳定复习队列与薄弱章专项；新增 `/review`（今日复习 / `?mode=weak` 薄弱章专项，不占导航）、首页今日复习卡与一键专项、学习报告「只练薄弱章」；错题本支持原因标签、≤200 字笔记行内编辑与章节 / 原因 / 知识点组合筛选，筛选参数传入 `/mistakes/retry`；`MotivationPage` 改为独立懒加载 chunk（主包 JS gzip 265.23 kB，激励页 chunk gzip 7.63 kB），测试共 157 条 / 30 个文件全绿；开发服务器、`npm run preview` 与线上站点各 35/35 项无头 Chrome 检查通过（桌面 1280 与 768 / 390 / 360 响应式、0 控制台报错），线上重新发布（actionId `a92e0e9f-5c19-4804-90ab-ae8f140507b2`）。
 19. 性能与安全加固：备份导入增加 2 MB 与集合数量上限；章节练习增加全部题目 / 未做 / 错题 / 收藏范围筛选（`core/practiceFilter.ts`）与答题卡跳题；路由页面全部改为 `lazy` 懒加载（首页保持同步首屏，其余页面由 `BankGate` 内 `Suspense` 提供加载态），Markdown/KaTeX 拆为独立按需 chunk，主 JS gzip 从 266.55 kB 降至 92.39 kB（MarkdownView chunk 135.72 kB gzip），测试共 163 条 / 31 个文件全绿。
-20. 友情链接（A19）：新增 `/friends` 独立懒加载页（`FriendsPage` + `src/content/friends.ts`，不经过 `BankGate` 不加载题库），顶部导航第 10 个入口「友情链接」位于「关于」前；三张卡片展示数据结构刷题助手 / 镇在画中 / DS-Visu 的名称、标签、简介与域名，整卡新窗口打开并带 `noopener noreferrer`；桌面 3 列、平板 2 列、手机单列，移动端菜单 10 项（手机 2 列、`sm` 起 3 列）。无头 Chrome 13/13 项检查通过（1280 / 1024 / 390 / 360，无横向溢出与 0 控制台报错）；测试共 166 条 / 32 个文件全绿。
+20. 友情链接（A19）：新增 `/friends` 独立懒加载页（`FriendsPage` + `src/content/friends.ts`，不经过 `BankGate` 不加载题库），顶部导航第 10 个入口「友情链接」位于「关于」前；六张卡片展示数据结构刷题助手 / 镇在画中 / DS-Visu 与 CopKnowledgeAide 的 GitHub / AtomGit / Gitee 开源仓库（名称、标签、简介与域名），整卡新窗口打开并带 `noopener noreferrer`；桌面 3 列（两行）、平板 2 列、手机单列，移动端菜单 10 项（手机 2 列、`sm` 起 3 列）。无头 Chrome 检查通过（1280 / 1024 / 390 / 360，无横向溢出与 0 控制台报错）；测试共 166 条 / 32 个文件全绿。
