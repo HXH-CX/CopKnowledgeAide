@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { to: '/report', label: '学习报告', end: false },
   { to: '/motivation', label: '刷题激励', end: false },
   { to: '/comments', label: '评论区', end: false },
+  { to: '/friends', label: '友情链接', end: false },
   { to: '/about', label: '关于', end: false },
 ];
 
@@ -44,7 +45,7 @@ export function AppShell() {
               计组刷题助手
             </span>
           </NavLink>
-          <nav className="hidden items-center gap-1 lg:flex">
+          <nav className="hidden items-center gap-0.5 lg:flex">
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
@@ -52,7 +53,7 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-btn px-3.5 py-1.5 text-sm transition-colors',
+                    'rounded-btn px-3 py-1.5 text-sm transition-colors xl:px-3.5',
                     isActive ? 'bg-primary-soft font-medium text-primary' : 'text-ink-secondary hover:text-ink',
                   )
                 }
@@ -76,7 +77,7 @@ export function AppShell() {
               id="mobile-nav"
               className="absolute inset-x-0 top-full border-b border-line bg-surface px-4 pb-4 pt-2 shadow-card lg:hidden"
             >
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {NAV_ITEMS.map((item) => (
                   <NavLink
                     key={item.to}

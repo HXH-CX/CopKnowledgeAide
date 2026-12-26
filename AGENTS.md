@@ -3,7 +3,7 @@
 本文件是 AI 编码代理在本仓库工作的行为准则。开始任何编码前，先读 `docs/` 下三份文档：
 
 - `docs/research.md` — 需求研究（定位、范围、竞品）
-- `docs/PRD.md` — 产品需求文档（功能、页面、验收标准 A1–A18）
+- `docs/PRD.md` — 产品需求文档（功能、页面、验收标准 A1–A19）
 - `docs/tech-design.md` — 技术设计（架构、数据模型、算法、里程碑）
 
 文档与代码冲突时以文档为准；需要变更设计时先改文档并告知用户，再改代码。
@@ -41,7 +41,7 @@ npx supabase --version # 评论区部署工具（需登录；迁移 SQL 可在 S
 docs/        三阶段文档（只随设计变更更新）
 raw/         用户提供的原始资料（PPT/真题/作业），只读，禁止修改或删除
 scripts/     validate-bank.mjs 等工具脚本
-src/content/ chapters.ts / schema.ts / index.ts / bank/ch1..8.json
+src/content/ chapters.ts / schema.ts / index.ts / friends.ts / bank/ch1..8.json
 src/core/    纯函数业务逻辑（grading / assembleExam / examHistory / mistakeBook / searchQuestions / stats / tutor / motivation / reviewQueue / practiceFilter），不 import React 与 store
 src/store/   Zustand store（useAppStore.ts）与派生选择器
 src/components/ 展示与交互组件（AppShell、QuestionCard、ExplanationPanel、LayeredHint、QuestionRunner 等）
@@ -64,7 +64,7 @@ dev/                                本地调试脚本（fake Supabase/Storage�
 - 目录内文件命名：组件/页面 PascalCase；工具与 core 模块 camelCase；常量 UPPER_SNAKE。
 - 路由固定为 HashRouter，路由表与 PRD 第 3 节一致；不得新增 PRD 外的导航入口。
 - 样式只用 Tailwind 工具类 + 设计令牌（清爽学院风，色值见 tech-design 第 8 节）；不引入第三方 UI 组件库；状态色（绿/红/黄）只用于判分与状态标签。
-- 响应式约定（M5）：移动端优先补 `sm:`/`md:`/`lg:` 类；桌面端 ≥1280px 布局保持不变，双栏（评论区、模拟考试答题卡）与横向导航在 `lg`（1024px）恢复，`<lg` 单列 + 汉堡菜单（3 列 9 个入口）；宽表格用卡片内横向滚动；`<sm` 隐藏键盘快捷键提示、表单控件保持 16px 防 iOS 缩放；触控按钮不低于约 40px 高。
+- 响应式约定（M5）：移动端优先补 `sm:`/`md:`/`lg:` 类；桌面端 ≥1280px 布局保持不变，双栏（评论区、模拟考试答题卡）与横向导航在 `lg`（1024px）恢复，`<lg` 单列 + 汉堡菜单（10 个入口；手机 2 列、`sm` 起 3 列）；宽表格用卡片内横向滚动；`<sm` 隐藏键盘快捷键提示、表单控件保持 16px 防 iOS 缩放；触控按钮不低于约 40px 高。
 - 公式与上下标统一用 Markdown + `$...$` / `$$...$$`（KaTeX），题干/解析禁止内嵌原始 HTML；所有渲染走 `MarkdownView`。
 - 持久化：key `copknow:v1`（当前数据结构 `version: 7`，含 `subjectiveViewed`、`fillSubmitted`、`activePractice`、`activeRetry`（4 种 `kind`：`mistake-retry` / `favorite-retry` / `daily-review` / `weak-review`，可选 `filterKey`）、错题可选 `reason`/`note`（纯文本 ≤200 字）与 `settings`：`dailyGoal`（10/20/30/50，默认 20）、`leaderboardOptIn`（默认 false）、`leaderboardNickname`（≤12 字符））；任何字段结构变更必须 `version++` 并写 `migrate`；备份导入需兼容旧版（v1–v6），且限制文件 ≤2 MB（按 UTF-8 字节）与集合上限（`answerLog` ≤5000、其余集合 ≤1000），超限在解析前拒绝；`answerLog` 上限 5000 条滚动丢弃最旧。
 - 只在系统边界做校验（题库加载、导入数据）；内部调用不写多余防御和 try/catch。
@@ -257,3 +257,5 @@ dev/                                本地调试脚本（fake Supabase/Storage�
   - **路由级懒加载与渲染拆分**（提交号 `fda8454`）：仅 `HomePage` 同步加载，其余页面（含 `ReviewPage` / `MotivationPage` / `CommentsPage`）全部 `lazy` + 命名导出包装，`BankGate` 内用 `Suspense` 兜底；Markdown/KaTeX 拆为独立 chunk；主 JS gzip 92.39 kB（原 265.23 kB），`MarkdownView` chunk gzip 135.72 kB；路由懒加载冒烟检查 7/7 通过。
   - 验证与发布（文档提交 `4308839`）：`npm run verify` 全通过（validate 562 题 + audit 717 处公式 + test 163/163（31 个测试文件）+ build）；线上重新发布（actionId `3da9d0ac-04a5-472b-86c8-66f111816829`，published=true，线上入口 `index-D-Mvndjg.js`，`MarkdownView-6QeFp802.js` 与 `PracticePage-UqiiDbll.js` 均 200）；README / PRD / tech-design 已同步并推送 GitHub（`main` 至 `4308839`）。
   - 遗留问题：真实 iOS Safari / 微信内置浏览器人工走查与线上 `ADMIN_KEY` 管理员流程仍待用户本人验证；排行榜成绩为客户端本地上报属轻量激励（沿用 M6 风险说明）；CSP、PWA、首页题库数据按需加载等属后续可选优化（未实施）。
+- 已完成 **友情链接模块**：新增 `src/content/friends.ts` 与 `FriendsPage`（`/friends` 独立懒加载，不经过 `BankGate`、不加载题库）；顶部导航新增第 10 个入口「友情链接」（位于「关于」前），移动端菜单改为手机 2 列 / `sm` 起 3 列并适配 10 项；页面为标题卡 + 三张外链卡片（数据结构刷题助手、镇在画中、DS-Visu），展示名称、标签、简介与域名，整卡新窗口打开并带 `noopener noreferrer`；桌面 3 列、平板 2 列、手机单列；同步 PRD F16 / A19 / A11、技术设计与 README。
+  - 验证：相关测试 6/6 通过；`npm run verify` 全通过（validate 562 题 + audit + test 166/166（32 个测试文件）+ build，主 JS gzip 92.46 kB）；无头 Chrome 13/13 项检查通过：1280 三列且无溢出、1024 桌面 10 入口不溢出、390 移动菜单 10 项 2 列且跳转收起、友情链接页 390 单列 / 360 无溢出、外链 href / target / rel 与域名正确、0 控制台报错。

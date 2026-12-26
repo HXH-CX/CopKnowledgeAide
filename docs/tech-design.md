@@ -490,13 +490,15 @@ interface TutorProvider {
 | `/about` | `AboutPage` | 关于页：站点信息、创作者、致敬测试人员、励志语句、搞笑小故事、技术/数据说明；文案配置在 `src/content/about.ts` |
 | `/motivation` | `MotivationPage` | 刷题激励（位于 `BankGate` 内，独立懒加载 chunk + Suspense 加载态）：标签页「打卡与成就」（今日目标与进度、目标切换、连续/最长打卡、近 7 天打卡、17 徽章）与「每周排行榜」（`LeaderboardPanel`：可选匿名上榜、昵称预检、本周积分摘要、Top 50、同步昵称、退出并删除、刷新与缓存）；无 Supabase 环境变量时排行榜显示未开放提示，本地打卡仍可用 |
 | `/comments` | `CommentsPage` | 匿名评论区（独立懒加载 chunk，不经过 `BankGate`）：今日发帖表单（标签/标题/正文/图片 + 规则预检）、今日讨论/往期精选、点赞、一级回复、举报、图片预览、管理模式；无 Supabase 环境变量时显示未配置提示 |
+| `/friends` | `FriendsPage` | 友情链接（独立懒加载 chunk，不经过 `BankGate`，不加载题库）：标题卡片 + 三张外链卡片（数据结构刷题助手 / 镇在画中 / DS-Visu），展示标签、简介与域名，整卡新窗口打开；文案配置在 `src/content/friends.ts` |
 
 **共享组件（`src/components/`）**
 
-- `AppShell`：顶部导航（9 个入口：含「刷题激励」）；`<lg` 折叠为 3 列菜单，≥1024px 横向展示；内容容器（max-width 1200px）。
+- `AppShell`：顶部导航（10 个入口：含「刷题激励」「评论区」「友情链接」）；`<lg` 折叠为菜单（手机 2 列、`sm` 起 3 列），≥1024px 横向展示；内容容器（max-width 1200px）。
 - `MotivationPage` / `LeaderboardPanel`：打卡与成就展示、每日目标切换；排行榜编排（缓存首屏 + 后台刷新、昵称预检、自动同步更高分、退出删除确认）；API 调用集中在 `lib/commentsApi.ts` 的 leaderboard 函数与按周内存缓存。
 - `CommentsPage` / `CommentComposer` / `CommentPostCard` / `CommentAdminPanel`：评论页编排、发帖表单与图片压缩、帖子/回复/点赞/举报展示、管理员密钥与隐藏内容治理；API 调用集中在 `lib/commentsApi.ts`，设备标识在 `lib/commentsDevice.ts`，图片预处理在 `lib/commentImage.ts`。
 - `AboutPage`：站点信息与数据速览、创作者/测试人员致敬卡、励志语句墙、搞笑小故事、技术小档案与快捷入口；内容读取 `src/content/about.ts`。
+- `FriendsPage`：友情链接标题卡 + 响应式卡片网格（手机单列 / 平板两列 / 桌面三列）；外链读自 `src/content/friends.ts`，整卡新窗口打开（`noopener noreferrer`），卡片含名称、标签、简介与域名。
 - `QuestionCard`：题干（Markdown/KaTeX 渲染）+ `AnswerInput`（单选/多选/判断/填空）+ 提交按钮；用于非主观题。
 - `SubjectiveCard`：主观题（简答/计算）题干 + 「显示答案/收起答案」（MarkdownView 渲染 `referenceAnswer`）+ 「加入错题本/移出错题本」+ 收藏按钮；错题重练场景提供「我已掌握，移出错题本」。
 - `MarkdownView`：`react-markdown` + remark-math + rehype-katex + rehype-sanitize 封装。
@@ -661,7 +663,7 @@ CopKnowledgeAide/
   - `PracticePage`：章节练习离开后恢复题号与作答、重新设置清空会话。
   - `MistakeRetryPage`：错题重练离开后恢复题号与作答、完成后返回清空会话、题型不匹配时新建会话、按错误原因筛选并记录 `filterKey`。
   - `QuestionSearchPage`：输入关键词搜索并展示结果、点击进入单题练习、返回后保留搜索条件；无匹配展示空状态并可清空筛选。
-  - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现（当前共 163 条测试 / 31 个测试文件）。
+  - 测试 setup 注入内存版 `localStorage`，避免 Node 24 实验性全局 `localStorage` 遮蔽 jsdom 实现（当前共 166 条测试 / 32 个测试文件）。
 - **题库内容审计**：`npm run audit:bank` 固化 KaTeX、答案引用、提示质量、占位模板与重复题干检查；`npm run verify` 串联 `validate:bank → audit:bank → test → build`，GitHub Actions（`.github/workflows/ci.yml`）在 push / PR 时执行同一命令。
 - **浏览器实点（每个里程碑后）**：用内置浏览器打开 dev server 实际操作主流程与边界（全错/全对、空数据空状态、刷新恢复、清空数据）。
 - **构建**：`npm run build` 成功，检查 `dist/` 体积合理（目标首包 JS gzip < 300KB，评论页与 KaTeX 按需加载），本地 `npm run preview` 可运行。
@@ -707,7 +709,7 @@ CopKnowledgeAide/
 
 ## 15. 当前状态 / 后续
 
-1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试当前共 163 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13、14 条）。
+1. M1–M3 与主观题（简答 / 计算）已完成：题库 562 题（客观 462 + 主观 100，其中 191 题为 `raw/` 无答案题目由 AI 推导并标记 `aiDerived`），单测与组件测试当前共 166 条全绿，`validate:bank`、`audit:bank` 与生产构建通过；M4 匿名评论区已实现并部署到 Supabase（详见第 13、14 条）。
 2. 已补 `README.md` 与静态部署说明；`dist/` 可直接部署到任意静态托管（`base:'./'` + HashRouter）。
 3. 题库参考答案、解析、知识点与难度仍建议人工抽查；`raw/` 中无答案或依赖框图/拍照上传的大题未录入。
 4. 首页已补「继续练习」卡片：有未交卷模拟考试时优先恢复考试；否则恢复 `activePractice` 进行中的章节练习（显示题号进度，点击自动回到上次题目与作答）；无进行中会话时回退到 `core/stats.ts` 的 `latestPractice`（最近作答或看答案的章节），无记录时引导选择章节。
@@ -726,3 +728,4 @@ CopKnowledgeAide/
 17. 本地持久化 version 6（`settings` 增加每日目标、排行榜参与开关与昵称，兼容旧版迁移与 v1–v5 备份导入）；`core/motivation.ts` 纯派生每日有效刷题、每日目标、连续打卡、近 7 天、周积分与 17 个成就徽章；新增 `/motivation` 页面（`MotivationPage` + `LeaderboardPanel`）与顶部导航第 9 个入口「刷题激励」（移动端 3 列菜单）；可选匿名周榜接入 `comments-api`（`/leaderboard`、`/leaderboard/report`、`/leaderboard/me`）与 `leaderboard_entries` 迁移，复用 Origin 白名单、限频、设备哈希与共享昵称规则审核；`runMaintenance` 清理旧周数据；线上已验证排行榜接口、规则拦截、积分单调、退出删除与 RLS 拒绝匿名直连。
 18. 本地持久化 version 7（错题记录新增可选 `reason` / `note`，`activeRetry` 支持 `daily-review` / `weak-review` 与 `filterKey`，备份 v7 兼容 v1–v6）；`core/reviewQueue.ts` 实现每日 15 题稳定复习队列与薄弱章专项；新增 `/review`（今日复习 / `?mode=weak` 薄弱章专项，不占导航）、首页今日复习卡与一键专项、学习报告「只练薄弱章」；错题本支持原因标签、≤200 字笔记行内编辑与章节 / 原因 / 知识点组合筛选，筛选参数传入 `/mistakes/retry`；`MotivationPage` 改为独立懒加载 chunk（主包 JS gzip 265.23 kB，激励页 chunk gzip 7.63 kB），测试共 157 条 / 30 个文件全绿；开发服务器、`npm run preview` 与线上站点各 35/35 项无头 Chrome 检查通过（桌面 1280 与 768 / 390 / 360 响应式、0 控制台报错），线上重新发布（actionId `a92e0e9f-5c19-4804-90ab-ae8f140507b2`）。
 19. 性能与安全加固：备份导入增加 2 MB 与集合数量上限；章节练习增加全部题目 / 未做 / 错题 / 收藏范围筛选（`core/practiceFilter.ts`）与答题卡跳题；路由页面全部改为 `lazy` 懒加载（首页保持同步首屏，其余页面由 `BankGate` 内 `Suspense` 提供加载态），Markdown/KaTeX 拆为独立按需 chunk，主 JS gzip 从 266.55 kB 降至 92.39 kB（MarkdownView chunk 135.72 kB gzip），测试共 163 条 / 31 个文件全绿。
+20. 友情链接（A19）：新增 `/friends` 独立懒加载页（`FriendsPage` + `src/content/friends.ts`，不经过 `BankGate` 不加载题库），顶部导航第 10 个入口「友情链接」位于「关于」前；三张卡片展示数据结构刷题助手 / 镇在画中 / DS-Visu 的名称、标签、简介与域名，整卡新窗口打开并带 `noopener noreferrer`；桌面 3 列、平板 2 列、手机单列，移动端菜单 10 项（手机 2 列、`sm` 起 3 列）。无头 Chrome 13/13 项检查通过（1280 / 1024 / 390 / 360，无横向溢出与 0 控制台报错）；测试共 166 条 / 32 个文件全绿。

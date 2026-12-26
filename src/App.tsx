@@ -20,6 +20,7 @@ const ReportPage = lazy(() => import('./pages/ReportPage').then((module) => ({ d
 const ReviewPage = lazy(() => import('./pages/ReviewPage').then((module) => ({ default: module.ReviewPage })));
 const MotivationPage = lazy(() => import('./pages/MotivationPage').then((module) => ({ default: module.MotivationPage })));
 const AboutPage = lazy(() => import('./pages/AboutPage').then((module) => ({ default: module.AboutPage })));
+const FriendsPage = lazy(() => import('./pages/FriendsPage').then((module) => ({ default: module.FriendsPage })));
 const CommentsPage = lazy(() => import('./pages/CommentsPage'));
 
 function LazyFallback({ label }: { label: string }) {
@@ -107,6 +108,14 @@ export function App() {
             <Route path="/about" element={<AboutPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
+          <Route
+            path="/friends"
+            element={
+              <Suspense fallback={<LazyFallback label="正在加载友情链接…" />}>
+                <FriendsPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/comments"
             element={
