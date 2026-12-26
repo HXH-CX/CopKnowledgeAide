@@ -262,3 +262,4 @@ dev/                                本地调试脚本（fake Supabase/Storage�
   - 提交号：`0ad7055`；线上重新发布（actionId `ed4b08d7-57e5-4501-be54-d188c9214c6b`，published=true，线上入口 `index-XNjYuFfb.js`，`FriendsPage-RVzpxG8O.js` 与 `index-Brg0SkXS.css` 200）。
 - 已完成 **友情链接追加开源仓库**：`src/content/friends.ts` 新增 CopKnowledgeAide · GitHub / AtomGit / Gitee 三张「开源仓库」卡片，整卡新窗口打开并带 `noopener noreferrer`；页面现为 6 张卡片（三个站点 + 三个仓库，桌面两行三列、平板两列、手机单列）；同步更新 `FriendsPage` 测试、`App` 测试、README 截图与 PRD F16 / A19、技术设计。
   - 验证：相关测试 6/6；无头 Chrome 6/6 项检查通过（6 卡片、链接 / 域名 / 新窗口属性、1280 三列无溢出、390 单列无溢出、360 无溢出、0 控制台报错）；`npm run verify` 全通过（166/166，32 个测试文件）。
+  - 提交号：`3584d9d`；线上重新发布（actionId `a85f30fa-12d8-41c4-b596-26563b10343a`，published=true，线上入口 `index-CiFWq0kq.js`，`FriendsPage-BpeUuVLW.js` 200，三个仓库地址均在线上 chunk 中）。
